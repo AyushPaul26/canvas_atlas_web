@@ -1,0 +1,318 @@
+{
+  "plan": {
+    "id": "eb287cf4-9714-4d94-9ea8-09faa545a3d3",
+    "version": 1,
+    "revision": 1,
+    "planId": "c7d29284-0d74-422a-b3ea-36194e47bf6d",
+    "planVersion": 1,
+    "conceptId": "energy-map",
+    "objects": [
+      {
+        "id": "plant",
+        "name": "Photosynthetic plant",
+        "representation": "plant",
+        "claimIds": [
+          "net"
+        ]
+      },
+      {
+        "id": "leaf",
+        "name": "Illuminated leaf",
+        "parentId": "plant",
+        "relation": "part-of",
+        "representation": "leaf",
+        "claimIds": [
+          "exchange"
+        ]
+      }
+    ],
+    "shots": [
+      {
+        "id": "orientation",
+        "purpose": "Introduce the guiding question: how can light drive the conversion of oxidized carbon into reduced organic matter? Preview the journey from leaf to chloroplast without front-loading explanations.",
+        "focusObjectId": "plant",
+        "scaleLabel": "Whole-plant overview; schematic, not to scale",
+        "representation": "diagram",
+        "claimIds": [],
+        "nextShotIds": []
+      }
+    ],
+    "claims": [
+      {
+        "id": "net",
+        "text": "A conventional net equation is 6 CO2 + 6 H2O + light energy → C6H12O6 + 6 O2. It summarizes carbohydrate-equivalent production rather than a single reaction or direct glucose synthesis by the Calvin cycle. Physiological net photosynthetic CO2 uptake also reflects carbon losses through respiration and photorespiration.",
+        "sourceRefs": []
+      },
+      {
+        "id": "exchange",
+        "text": "In a typical terrestrial leaf, CO2 enters through stomata, water is delivered through vascular tissue, and chlorophyll-containing photosystems absorb light. Photosynthesis releases oxygen and supplies organic carbon, while the leaf also respires.",
+        "sourceRefs": []
+      }
+    ]
+  },
+  "shot": {
+    "shotId": "orientation",
+    "beat": {
+      "narration": "Photosynthesis is an energy conversion problem: carbon dioxide is already highly oxidized, so making reduced organic carbon requires an energy input. We will map where that energy enters the chloroplast, where electrons and carbon go, and why the overall chemistry needs light. Start with the plant: light supplies energy, but carbon dioxide and water supply matter; the plant does not turn sunlight into atoms.",
+      "title": "Photosynthesis: energy in, matter rearranged",
+      "canvas": {
+        "mode": "replace",
+        "entities": [
+          {
+            "id": "stem",
+            "kind": "line",
+            "x": 500,
+            "y": 280,
+            "width": 0,
+            "height": 210,
+            "radius": null,
+            "text": null,
+            "label": null,
+            "points": null,
+            "stroke": "#3C9B80",
+            "fill": null,
+            "fontSize": null,
+            "strokeWidth": 8,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          },
+          {
+            "id": "leaf",
+            "kind": "ellipse",
+            "x": 500,
+            "y": 280,
+            "width": 145,
+            "height": 65,
+            "radius": null,
+            "text": null,
+            "label": null,
+            "points": null,
+            "stroke": "#3C9B80",
+            "fill": "#E9ECF5",
+            "fontSize": null,
+            "strokeWidth": 3,
+            "opacity": null,
+            "rotation": -25,
+            "semanticRole": null
+          },
+          {
+            "id": "leaf2",
+            "kind": "ellipse",
+            "x": 365,
+            "y": 350,
+            "width": 135,
+            "height": 60,
+            "radius": null,
+            "text": null,
+            "label": null,
+            "points": null,
+            "stroke": "#3C9B80",
+            "fill": "#E9ECF5",
+            "fontSize": null,
+            "strokeWidth": 3,
+            "opacity": null,
+            "rotation": 20,
+            "semanticRole": null
+          },
+          {
+            "id": "light",
+            "kind": "arrow",
+            "x": 310,
+            "y": 180,
+            "width": 225,
+            "height": 95,
+            "radius": null,
+            "text": null,
+            "label": null,
+            "points": null,
+            "stroke": "#D78A64",
+            "fill": null,
+            "fontSize": null,
+            "strokeWidth": 4,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          },
+          {
+            "id": "lightlabel",
+            "kind": "text",
+            "x": 180,
+            "y": 130,
+            "width": 300,
+            "height": 40,
+            "radius": null,
+            "text": "Light: energy input",
+            "label": null,
+            "points": null,
+            "stroke": null,
+            "fill": "#D78A64",
+            "fontSize": 26,
+            "strokeWidth": null,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          },
+          {
+            "id": "matter",
+            "kind": "text",
+            "x": 80,
+            "y": 440,
+            "width": 290,
+            "height": 90,
+            "radius": null,
+            "text": "Matter inputs\nCO₂ + H₂O",
+            "label": null,
+            "points": null,
+            "stroke": null,
+            "fill": "#27374D",
+            "fontSize": 27,
+            "strokeWidth": null,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          },
+          {
+            "id": "output",
+            "kind": "text",
+            "x": 675,
+            "y": 340,
+            "width": 260,
+            "height": 120,
+            "radius": null,
+            "text": "Reduced carbon\nstored in organics\n+ released O₂",
+            "label": null,
+            "points": null,
+            "stroke": null,
+            "fill": "#3C9B80",
+            "fontSize": 26,
+            "strokeWidth": null,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          },
+          {
+            "id": "heading",
+            "kind": "text",
+            "x": 70,
+            "y": 60,
+            "width": 850,
+            "height": 45,
+            "radius": null,
+            "text": "How does light make carbon reduction possible?",
+            "label": null,
+            "points": null,
+            "stroke": null,
+            "fill": "#27374D",
+            "fontSize": 30,
+            "strokeWidth": null,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          },
+          {
+            "id": "scale",
+            "kind": "text",
+            "x": 290,
+            "y": 555,
+            "width": 600,
+            "height": 35,
+            "radius": null,
+            "text": "Whole-plant overview • schematic, not to scale",
+            "label": null,
+            "points": null,
+            "stroke": null,
+            "fill": "#27374D",
+            "fontSize": 22,
+            "strokeWidth": null,
+            "opacity": null,
+            "rotation": null,
+            "semanticRole": null
+          }
+        ]
+      },
+      "simulation": null,
+      "question": null,
+      "next": "continue",
+      "chunks": [
+        {
+          "id": "a",
+          "text": "Photosynthesis is an energy conversion problem: carbon dioxide is already highly oxidized, so making reduced organic carbon requires an energy input. "
+        },
+        {
+          "id": "b",
+          "text": "We will map where that energy enters the chloroplast, where electrons and carbon go, and why the overall chemistry needs light. "
+        },
+        {
+          "id": "c",
+          "text": "Start with the plant: light supplies energy, but carbon dioxide and water supply matter; the plant does not turn sunlight into atoms."
+        }
+      ],
+      "cues": [
+        {
+          "id": "hide",
+          "chunkId": "a",
+          "at": "start",
+          "action": {
+            "type": "visibility",
+            "targetId": "matter",
+            "visible": false
+          }
+        },
+        {
+          "id": "h1",
+          "chunkId": "a",
+          "at": "start",
+          "action": {
+            "type": "highlight",
+            "targetId": "output",
+            "active": true
+          }
+        },
+        {
+          "id": "show",
+          "chunkId": "c",
+          "at": "start",
+          "action": {
+            "type": "visibility",
+            "targetId": "matter",
+            "visible": true
+          }
+        },
+        {
+          "id": "h2",
+          "chunkId": "c",
+          "at": "start",
+          "action": {
+            "type": "highlight",
+            "targetId": "lightlabel",
+            "active": true
+          }
+        }
+      ],
+      "spatialScene": null
+    },
+    "bindings": [
+      {
+        "objectId": "plant",
+        "memberIds": [
+          "stem",
+          "leaf",
+          "leaf2"
+        ]
+      },
+      {
+        "objectId": "leaf",
+        "memberIds": [
+          "leaf"
+        ]
+      }
+    ],
+    "focus": {
+      "objectId": "plant",
+      "chunkId": "c",
+      "at": "start",
+      "durationMs": 800
+    }
+  }
+}

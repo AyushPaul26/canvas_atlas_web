@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "labelStatus": "synthetic-provisional-not-human-reviewed",
+  "description": "Original provisional synthetic rubrics; requires human scientific review before any benchmark.",
+  "items": [
+    {
+      "id": "oxygen",
+      "version": 1,
+      "conceptKey": "synthetic:1:oxygen",
+      "prompt": "Where does the oxygen released during photosynthesis come from?",
+      "requiredIdeas": [
+        "Released oxygen originates from water."
+      ],
+      "misconceptionIds": [
+        "oxygen-from-carbon-dioxide",
+        "light-as-matter"
+      ],
+      "sourceRefs": []
+    },
+    {
+      "id": "inverse",
+      "version": 1,
+      "conceptKey": "synthetic:1:inverse",
+      "prompt": "A force is 1 N. What is it at twice the distance with unchanged masses?",
+      "requiredIdeas": [
+        "Force becomes one quarter of its previous value."
+      ],
+      "misconceptionIds": [
+        "linear-distance",
+        "distance-independent"
+      ],
+      "sourceRefs": [],
+      "numeric": {
+        "value": 0.25,
+        "tolerance": 0.001,
+        "unit": "N"
+      }
+    },
+    {
+      "id": "mass",
+      "version": 1,
+      "conceptKey": "synthetic:1:mass",
+      "prompt": "What happens to gravitational force when one mass doubles at fixed distance?",
+      "requiredIdeas": [
+        "The force doubles."
+      ],
+      "misconceptionIds": [],
+      "sourceRefs": []
+    }
+  ]
+}

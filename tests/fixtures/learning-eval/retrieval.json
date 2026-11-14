@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "labelStatus": "synthetic-provisional-not-human-reviewed",
+  "description": "Synthetic query/relevance/prediction pairs; no real retrieval run or human relevance labeling.",
+  "items": [
+    {
+      "id": "query-1",
+      "split": "development",
+      "query": "oxygen water origin",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-2",
+      "split": "development",
+      "query": "carbon dioxide carbon source",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-3",
+      "split": "development",
+      "query": "light energy not matter",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-4",
+      "split": "development",
+      "query": "chloroplast process",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-5",
+      "split": "development",
+      "query": "water split oxygen",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-6",
+      "split": "development",
+      "query": "double distance gravity",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-7",
+      "split": "development",
+      "query": "triple distance gravity",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-8",
+      "split": "development",
+      "query": "double mass gravity",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-9",
+      "split": "development",
+      "query": "force units newton",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-10",
+      "split": "development",
+      "query": "quantum consciousness out of corpus",
+      "relevantIds": [],
+      "retrievedIds": []
+    },
+    {
+      "id": "query-11",
+      "split": "held-out",
+      "query": "oxygen water origin paraphrase",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-12",
+      "split": "held-out",
+      "query": "carbon dioxide carbon source paraphrase",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-13",
+      "split": "held-out",
+      "query": "light energy not matter paraphrase",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-14",
+      "split": "held-out",
+      "query": "chloroplast process paraphrase",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-15",
+      "split": "held-out",
+      "query": "water split oxygen paraphrase",
+      "relevantIds": [
+        "source:photosynthesis"
+      ],
+      "retrievedIds": [
+        "source:photosynthesis"
+      ]
+    },
+    {
+      "id": "query-16",
+      "split": "held-out",
+      "query": "double distance gravity paraphrase",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-17",
+      "split": "held-out",
+      "query": "triple distance gravity paraphrase",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-18",
+      "split": "held-out",
+      "query": "double mass gravity paraphrase",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-19",
+      "split": "held-out",
+      "query": "force units newton paraphrase",
+      "relevantIds": [
+        "source:inverse-square"
+      ],
+      "retrievedIds": [
+        "source:inverse-square"
+      ]
+    },
+    {
+      "id": "query-20",
+      "split": "held-out",
+      "query": "quantum consciousness out of corpus paraphrase",
+      "relevantIds": [],
+      "retrievedIds": []
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "id": "ec9e7715-2d19-449a-8a33-4d19f1ef7bb7",
+  "narration": "We now enlarge one chloroplast to see its two linked stages; this is a schematic cutaway, not a journey at physical scale. In the thylakoid membranes, the light reactions capture sunlight and split water, releasing oxygen and charging helpers called ATP and NADPH with energy and reducing power. In the surrounding fluid, the stroma, the Calvin cycle uses those helpers and carbon dioxide to build small sugar precursors, which the plant can use to make sugars. Depleted helpers return to the light reactions; the cycle does not capture light directly, but depends on their supply. What does sunlight supply, and where does the released oxygen come from?",
+  "title": "Inside the chloroplast: two linked stages",
+  "canvas": {
+    "mode": "replace",
+    "entities": [
+      {
+        "id": "light-stage",
+        "kind": "text",
+        "x": 65,
+        "y": 75,
+        "width": 420,
+        "height": 100,
+        "text": "LIGHT REACTIONS\nThylakoid membranes\nLight + water → oxygen",
+        "fill": "#27374D",
+        "fontSize": 24
+      },
+      {
+        "id": "cycle-stage",
+        "kind": "text",
+        "x": 540,
+        "y": 75,
+        "width": 400,
+        "height": 100,
+        "text": "CALVIN CYCLE\nStroma (surrounding fluid)\nCarbon dioxide → sugar precursors",
+        "fill": "#3C9B80",
+        "fontSize": 22
+      },
+      {
+        "id": "forward",
+        "kind": "arrow",
+        "x": 320,
+        "y": 455,
+        "width": 360,
+        "height": 0,
+        "stroke": "#7775E7",
+        "strokeWidth": 3
+      },
+      {
+        "id": "helpers",
+        "kind": "text",
+        "x": 320,
+        "y": 415,
+        "width": 490,
+        "height": 35,
+        "text": "ATP + NADPH: charged helpers →",
+        "fill": "#7775E7",
+        "fontSize": 23
+      },
+      {
+        "id": "return",
+        "kind": "arrow",
+        "x": 680,
+        "y": 505,
+        "width": -360,
+        "height": 0,
+        "stroke": "#D78A64",
+        "strokeWidth": 3
+      },
+      {
+        "id": "return-label",
+        "kind": "text",
+        "x": 330,
+        "y": 515,
+        "width": 400,
+        "height": 35,
+        "text": "← Depleted helpers return",
+        "fill": "#D78A64",
+        "fontSize": 22
+      },
+      {
+        "id": "scale",
+        "kind": "text",
+        "x": 65,
+        "y": 570,
+        "width": 870,
+        "height": 30,
+        "text": "Selected chloroplast — schematic enlargement, not literal physical scale",
+        "fill": "#27374D",
+        "fontSize": 22
+      }
+    ]
+  },
+  "question": "What does sunlight supply, and where does the released oxygen come from?",
+  "next": "ask",
+  "chunks": [
+    {
+      "id": "c1",
+      "text": "We now enlarge one chloroplast to see its two linked stages; this is a schematic cutaway, not a journey at physical scale. "
+    },
+    {
+      "id": "c2",
+      "text": "In the thylakoid membranes, the light reactions capture sunlight and split water, releasing oxygen and charging helpers called ATP and NADPH with energy and reducing power. "
+    },
+    {
+      "id": "c3",
+      "text": "In the surrounding fluid, the stroma, the Calvin cycle uses those helpers and carbon dioxide to build small sugar precursors, which the plant can use to make sugars. "
+    },
+    {
+      "id": "c4",
+      "text": "Depleted helpers return to the light reactions; the cycle does not capture light directly, but depends on their supply. "
+    },
+    {
+      "id": "c5",
+      "text": "What does sunlight supply, and where does the released oxygen come from?"
+    }
+  ],
+  "cues": [
+    {
+      "id": "hide-cycle",
+      "chunkId": "c1",
+      "at": "start",
+      "action": {
+        "type": "visibility",
+        "targetId": "cycle-stage",
+        "visible": false
+      }
+    },
+    {
+      "id": "hide-return",
+      "chunkId": "c1",
+      "at": "start",
+      "action": {
+        "type": "visibility",
+        "targetId": "return",
+        "visible": false
+      }
+    },
+    {
+      "id": "hide-return-label",
+      "chunkId": "c1",
+      "at": "start",
+      "action": {
+        "type": "visibility",
+        "targetId": "return-label",
+        "visible": false
+      }
+    },
+    {
+      "id": "light-focus",
+      "chunkId": "c2",
+      "at": "start",
+      "action": {
+        "type": "highlight",
+        "targetId": "light-stage",
+        "active": true
+      }
+    },
+    {
+      "id": "cycle-reveal",
+      "chunkId": "c3",
+      "at": "start",
+      "action": {
+        "type": "visibility",
+        "targetId": "cycle-stage",
+        "visible": true
+      }
+    },
+    {
+      "id": "transfer",
+      "chunkId": "c3",
+      "at": "start",
+      "action": {
+        "type": "tween",
+        "targetId": "forward",
+        "property": "width",
+        "from": 0,
+        "to": 360,
+        "durationMs": 1800
+      }
+    },
+    {
+      "id": "return-reveal",
+      "chunkId": "c4",
+      "at": "start",
+      "action": {
+        "type": "visibility",
+        "targetId": "return",
+        "visible": true
+      }
+    },
+    {
+      "id": "return-label-reveal",
+      "chunkId": "c4",
+      "at": "start",
+      "action": {
+        "type": "visibility",
+        "targetId": "return-label",
+        "visible": true
+      }
+    },
+    {
+      "id": "return-motion",
+      "chunkId": "c4",
+      "at": "start",
+      "action": {
+        "type": "tween",
+        "targetId": "return",
+        "property": "width",
+        "from": 0,
+        "to": -360,
+        "durationMs": 1800
+      }
+    }
+  ],
+  "sourceRefs": []
+}

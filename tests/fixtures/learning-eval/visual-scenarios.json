@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "reviewStatus": "awaiting-human-scientific-review",
+  "scenarios": [
+    { "id": "plant-selected-leaf", "topic": "photosynthesis", "representation": "plant", "requiredRelationships": ["selected leaf belongs to plant", "focus excludes other leaves"], "reviewed": false },
+    { "id": "leaf-mesophyll", "topic": "photosynthesis", "representation": "leaf", "requiredRelationships": ["mesophyll lies between leaf surfaces", "section is schematic and not to scale"], "reviewed": false },
+    { "id": "cell-chloroplast", "topic": "photosynthesis", "representation": "cell", "requiredRelationships": ["chloroplast is a compartment within a plant cell", "cell is not a literal enlarged silhouette"], "reviewed": false },
+    { "id": "chloroplast-paths", "topic": "photosynthesis", "representation": "chloroplast", "requiredRelationships": ["thylakoid and stroma are distinct", "energy and carbon use distinct paths", "oxygen source is water", "carbohydrate carbon source is carbon dioxide"], "reviewed": false },
+    { "id": "inverse-square-reasoning", "topic": "inverse-square", "representation": "generic", "requiredRelationships": ["distance is measured from the source", "double distance spreads equal power across four times the area"], "reviewed": false },
+    { "id": "unknown-anatomy-fallback", "topic": "unknown-specialist-structure", "representation": "generic", "requiredRelationships": ["no fabricated hidden structure", "unsupported spatial view explicitly requests a diagram fallback"], "reviewed": false }
+  ]
+}

@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "labelStatus": "synthetic-provisional-not-human-reviewed",
+  "description": "Original synthetic engineering fixtures. Neither labels nor scientific validity have been approved by a human. Frozen predictions test scoring only.",
+  "items": [
+    {
+      "id": "oxygen-1",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "It comes from splitting water.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-2",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Oxygen atoms in the released gas came from water molecules.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-3",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Water is involved, and light supplies energy.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "partial",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "partial",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-4",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "yes",
+      "hintUsed": false,
+      "label": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-5",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Carbon dioxide is split to release oxygen.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "oxygen-from-carbon-dioxide"
+        ]
+      },
+      "prediction": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "oxygen-from-carbon-dioxide"
+        ]
+      }
+    },
+    {
+      "id": "oxygen-6",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Water, or maybe carbon dioxide; I cannot tell.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-7",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Light turns into oxygen matter.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "light-as-matter"
+        ]
+      },
+      "prediction": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "light-as-matter"
+        ]
+      }
+    },
+    {
+      "id": "oxygen-8",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Water is split by the light-dependent process.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-9",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "The plant releases a gas.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "partial",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "partial",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-10",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "I need help.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-11",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Skip this question.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-12",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "I do not know.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-13",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "The oxygen is from water, as your hint explained.",
+      "hintUsed": true,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-14",
+      "split": "held-out",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "CO2 supplies carbon to carbohydrates; water supplies released oxygen.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "oxygen-15",
+      "split": "development",
+      "topic": "photosynthesis",
+      "rubricId": "oxygen",
+      "answer": "Oxygen comes from the soil directly.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "incorrect",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "incorrect",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-1",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "At twice the distance, the force is one quarter.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-2",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "The distance squared appears in the denominator.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "partial",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "partial",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-3",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "It halves.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "linear-distance"
+        ]
+      },
+      "prediction": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "linear-distance"
+        ]
+      }
+    },
+    {
+      "id": "inverse-4",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "0.25 N",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-5",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "250 mN",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-6",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "1 N",
+      "hintUsed": false,
+      "label": {
+        "verdict": "incorrect",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "incorrect",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-7",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "Maybe",
+      "hintUsed": false,
+      "label": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-8",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "Doubling distance gives 1/(2 squared), so one quarter.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-9",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "mass",
+      "answer": "Doubling mass doubles force at fixed distance.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-10",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "yes",
+      "hintUsed": false,
+      "label": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-11",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "I used a hint: one quarter.",
+      "hintUsed": true,
+      "label": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "correct",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-12",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "I need help with the square.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-13",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "Skip.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "unassessed",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-14",
+      "split": "development",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "100 cm",
+      "hintUsed": false,
+      "label": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      },
+      "prediction": {
+        "verdict": "insufficient-evidence",
+        "misconceptionIds": []
+      }
+    },
+    {
+      "id": "inverse-15",
+      "split": "held-out",
+      "topic": "inverse-square",
+      "rubricId": "inverse",
+      "answer": "No change because distance does not affect gravity.",
+      "hintUsed": false,
+      "label": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "distance-independent"
+        ]
+      },
+      "prediction": {
+        "verdict": "incorrect",
+        "misconceptionIds": [
+          "distance-independent"
+        ]
+      }
+    }
+  ]
+}
