@@ -1,6 +1,29 @@
 # Canvas Atlas | Live classroom implementation plan
 
-14 December 2026 · Edition 05 · **Prototype approved. M0 in progress.** So far: a local git snapshot and a stand-alone probe script (`scripts/probe-plan-capabilities.ts`). Application code, configuration and deployment are unchanged.
+14 December 2026 · Edition 05 · **Prototype approved. M0 done. M1 core built and tested in a separate test classroom on port 4191.** Your classroom on port 4189 still runs the earlier build.
+
+### Progress log (branch `live-classroom-prototype`, local only)
+
+| Done | Evidence |
+|---|---|
+| M0: snapshot, capability probe, feature switches (`flags.ts`), content-free timing marks (`timing.ts`), side-by-side test build (`build:classroom-dev`, `ATLAS_SITE_DIR`) | Commits `4823ac8`–`3706355`. Unit tests. |
+| Resident Whisper (`whisper-server.exe` from the pinned archive, `npm run prepare:voice-server`), `/transcribe-pcm`, long answers split into windows and joined | **Measured:** 3.4 s sentence 0.30–0.34 s (was 2.0–2.6 s). 15 s answer 0.87 s with the full text. |
+| Web Audio narrator with ducking and exact offsets. Watchdog for stalled audio output. | Unit and browser tests |
+| Voice session: microphone frames read straight from the track (worklet fallback), voice detector with barge-in, longer pause allowed after a question, echo check, echo text guard | 14 segmenter/intent/downsampler tests |
+| Classroom: **Start voice conversation**, Mute, Stop. Local control phrases. Questions and talk over Atlas go to the temporary board. Hands-free answers. What the student heard is sent with the next request. | `tests/web-e2e/voice-conversation.spec.ts`: **2/2 pass**, plus the existing 12 classroom browser tests, 924 unit tests (1 old desktop failure) and 14 API tests |
+
+**Measured in the automated browser test** (synthetic SAPI voice, rule-based teacher, muted audio, so not real-hardware results):
+
+| Metric | Result | Note |
+|---|---|---|
+| T5 end of speech → transcript | 1.48–1.56 s | Mostly the deliberate 1.2 s thinking pause after a question. Recognition itself is about 0.3 s. |
+| T1 onset → volume lowered | Immediate in code | The gain ramp adds about 30–40 ms |
+| T2 onset → narration stopped | 0.76 s | Above the 300 ms target, because 400 ms of voiced speech is required while Atlas talks, to avoid false interruptions. The volume drops at once, so Atlas is quiet well before it stops. Tune with T3 on real speakers. |
+
+**Still open in M1:**
+- A real-hardware session on laptop speakers to measure T3 and T4 (false and missed interruptions).
+- A live-account run of acceptance steps A1–A4 with the ChatGPT model.
+- Tuning the confirmation threshold against T2 versus T3.
 
 The AI is the teacher. The canvas is its whiteboard. The voice is how it talks. The roadmap is its lesson plan. This plan turns today's turn-based classroom into a lesson that is spoken, drawn and adjusted continuously, without giving up the existing design or the student's saved work.
 
