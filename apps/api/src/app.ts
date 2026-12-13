@@ -31,8 +31,9 @@ type Options = {
   provider?: ReturnType<typeof providers>;
   local?: Parameters<typeof localRoutes>[2];
   serve?: boolean;
+  site?: string;
 };
-export async function makeApp({ env, repo, provider = providers(env), local, serve = true }: Options) {
+export async function makeApp({ env, repo, provider = providers(env), local, serve = true, site }: Options) {
   const app = Fastify({ logger: false, bodyLimit: 6 * 1024 * 1024, requestTimeout: 70000 });
   const origin = env.ATLAS_ORIGIN ?? 'http://127.0.0.1:4190';
   const secure = origin.startsWith('https://');
@@ -240,7 +241,7 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
   }
   if (serve)
     await app.register(fastifyStatic, {
-      root: fileURLToPath(new URL('../site/', import.meta.url)),
+      root: site ?? fileURLToPath(new URL('../site/', import.meta.url)),
       index: ['index.html'],
     });
   return app;

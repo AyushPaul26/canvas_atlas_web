@@ -3,6 +3,8 @@ import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { speechRequest, voiceConnection, type VoiceKey } from '../../../packages/protocol/src/classroom.ts';
 import { ClientError } from './repository.ts';
@@ -127,7 +129,7 @@ export async function speechServer(
   return app;
 }
 
-export async function startSpeech(classroomPort: number) {
+export async function startSpeech(classroomPort: number, site = fileURLToPath(new URL('../site/', import.meta.url))) {
   const engine = await loadKokoro().catch(() => {
     console.warn('Kokoro model integrity check failed.');
     return undefined;
@@ -143,7 +145,7 @@ export async function startSpeech(classroomPort: number) {
   // The port and non-secret instance ID allow the browser to detect a stale helper after restart.
   try {
     await writeFile(
-      new URL('../site/voice-' + classroomPort + '.json', import.meta.url),
+      join(site, 'voice-' + classroomPort + '.json'),
       JSON.stringify({ port: new URL(address).port, id }),
     );
   } catch (e) {

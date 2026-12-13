@@ -2,6 +2,7 @@ node_modules/
 apps/desktop/out/
 apps/web/out/
 apps/api/site/
+apps/api/site-dev/
 release/
 test-results/
 test-results-*/

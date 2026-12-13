@@ -15,6 +15,7 @@
   },
   "scripts": {
     "build:classroom": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site",
+    "build:classroom-dev": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site-dev --emptyOutDir",
     "start:personal": "node --use-system-ca apps/api/src/local-server.ts",
     "start:classroom": "npm run start --workspace @atlas/classroom-api",
     "test:classroom-api": "npm test --workspace @atlas/classroom-api",
@@ -97,7 +98,9 @@
     "three": "0.186.1",
     "zod": "4.6.7"
   },
-  "optionalDependencies": {"sherpa-onnx-win-x64": "1.13.8"},
+  "optionalDependencies": {
+    "sherpa-onnx-win-x64": "1.13.8"
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.64.1",

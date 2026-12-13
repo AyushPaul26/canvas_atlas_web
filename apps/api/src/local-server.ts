@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { makeApp } from './app.ts';
 import { installation } from './local-auth.ts';
 import { startSpeech } from './local-speech.ts';
@@ -8,7 +9,9 @@ const port = Number(process.argv[2] ?? 4187);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid local port');
 const host = '127.0.0.1';
 const local = await installation(fileURLToPath(new URL('../../../private/web-login/', import.meta.url)));
-const app = await makeApp({ env: { ATLAS_ORIGIN: 'http://' + host + ':' + port }, local });
+// ATLAS_SITE_DIR lets a second instance serve its own build, leaving apps/api/site untouched.
+const site = process.env.ATLAS_SITE_DIR ? resolve(process.env.ATLAS_SITE_DIR) : undefined;
+const app = await makeApp({ env: { ATLAS_ORIGIN: 'http://' + host + ':' + port }, local, site });
 for (const name of ['SIGINT', 'SIGTERM']) process.once(name, () => void app.close());
 let speech: Awaited<ReturnType<typeof startSpeech>> | undefined;
 app.addHook('onClose', async () => {
@@ -16,7 +19,7 @@ app.addHook('onClose', async () => {
 });
 const address = await app.listen({ port, host });
 try {
-  speech = await startSpeech(port);
+  speech = await startSpeech(port, site);
 } catch {
   console.warn('Local voice service unavailable. Device voices and captions are still available.');
 }
