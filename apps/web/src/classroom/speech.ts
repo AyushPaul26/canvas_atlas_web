@@ -4,8 +4,14 @@ let endpoint = '';
 let token = '';
 let kokoro = false;
 let recognition = false;
+let pcm = false;
+let resident = false;
 export const canListen = () =>
   recognition && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+/** Continuous voice needs raw-PCM recognition from the helper and AudioWorklet capture in the browser. */
+export const canConverse = () =>
+  pcm && !!navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode !== 'undefined';
+export const residentRecognizer = () => resident;
 const phrases = new Map<string, Promise<Blob>>();
 const options = { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const;
 
@@ -24,6 +30,8 @@ export async function connectLocalVoice() {
     endpoint = url;
     kokoro = status.kokoro === true;
     recognition = status.recognition === true;
+    pcm = status.pcm === true;
+    resident = status.resident === true;
     window.addEventListener('pagehide', clearLocalSpeech);
   } catch {
     // A previous server or missing companion must not prevent access to a lesson.
@@ -72,6 +80,23 @@ async function call(path: 'connections' | 'voice' | 'clear' | 'transcribe', body
 
 export async function transcribe(wav: string, signal: AbortSignal): Promise<string> {
   return (await (await call('transcribe', { wav }, signal)).json()).text;
+}
+
+/** Send 16 kHz mono 16-bit samples for recognition. Returns '' for silence or non-speech. */
+export async function transcribePcm(samples: Int16Array, signal: AbortSignal) {
+  if (!endpoint) throw Error('Local speech is offline. Restart the personal server and reload this page.');
+  if (!token) token = crypto.randomUUID();
+  const response = await fetch(endpoint + '/transcribe-pcm', {
+    ...options,
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Atlas-Voice': token },
+    body: samples.buffer.slice(samples.byteOffset, samples.byteOffset + samples.byteLength) as ArrayBuffer,
+  });
+  if (response.status === 400) return { text: '', ms: 0, resident: false };
+  if (!response.ok)
+    throw Error((await response.json().catch(() => null))?.message || 'Speech recognition is unavailable.');
+  return (await response.json()) as { text: string; ms: number; resident: boolean };
 }
 
 export async function setLocalKey(provider: VoiceKey, key: string): Promise<VoiceKey[]> {

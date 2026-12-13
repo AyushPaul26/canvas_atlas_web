@@ -1,6 +1,6 @@
 // Content-free timing marks for the conversation targets (T1, T2, T5, T6, T8 in the plan).
 // Nothing here stores words, audio or identifiers. Export with window.atlasTiming.summary().
-import { flag } from './flags';
+import { flag } from './flags.ts';
 
 export type MarkName =
   | 'speech.onset' // VAD saw a possible start of student speech
@@ -76,7 +76,9 @@ export function summary() {
 
 export function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 export function resetTiming() {

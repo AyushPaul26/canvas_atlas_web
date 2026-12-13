@@ -33,10 +33,16 @@ import { frameFor, putFrame, boardChange } from '../../../../../packages/teacher
 import type { PlayerProps } from '../Player';
 import { Brand, Modal, Source } from '../shared';
 import { PhotoCrop } from '../PhotoCrop';
-import { openMaterial, request } from '../store';
+import { openMaterial, request, speak } from '../store';
 import { Activity } from './Activity';
 import { modelId, chosenModel, ModelLabel } from './ModelPicker';
-import { canListen, voiceTitle } from '../speech';
+import { canConverse, canListen, voiceTitle } from '../speech';
+import { flag } from '../flags';
+import { VoiceBar } from '../voice/VoiceBar';
+import { useVoiceConversation } from '../voice/useVoiceConversation';
+import type { Utterance } from '../voice/session';
+import { TimingPanel } from '../TimingPanel';
+import { controlIntent, isBackchannel, isQuestion } from '../../../../../packages/teacher/src/live/intent';
 import { Board } from './Board';
 import { useTeacher } from './useTeacher';
 import { Ink, cropInk, type Tool } from './Ink';
@@ -55,6 +61,8 @@ export function LiveClassroom(props: PlayerProps) {
     paused,
     speaking,
     pause,
+    interrupt,
+    isSpeaking,
     send,
     replay,
     retry,
@@ -135,6 +143,28 @@ export function LiveClassroom(props: PlayerProps) {
       ? 'How many distinct real roots can you see at c = ' + f.variable + '?'
       : (r?.question ?? goal.evidence);
   useEffect(() => () => vision.current?.abort(), []);
+  // Continuous voice: what Atlas is saying now (to recognise its own echo) and how to route what was heard.
+  const echo = useRef('');
+  echo.current = [cue?.say, active?.question].filter(Boolean).join(' ');
+  const voice = useVoiceConversation({
+    available: flag('voiceConversation') && canConverse(),
+    awaitingAnswer: !!r && !speaking && !thinking && !f.success,
+    routing: {
+      onUtterance: hear,
+      onInterrupt: () => {
+        interrupt();
+        simulate(false);
+      },
+      onFalseInterrupt: () => replay(),
+      onError: warn,
+      teacherSpeaking: isSpeaking,
+      echoReference: () => echo.current,
+    },
+    checkEcho:
+      prefs.voice.provider === 'off'
+        ? undefined
+        : (signal) => speak(prefs.voice, 'Voice conversation is on. You can talk to me any time.', prefs.pace, signal),
+  });
   function dialog(name: string) {
     pause();
     simulate(false);
@@ -226,12 +256,55 @@ export function LiveClassroom(props: PlayerProps) {
   }
   const turns = item.tutor!.log.filter((e) => e.step === id);
   const recent = turns.findLast((e) => e.event.kind === 'answer');
-  function isQuestion(message: string) {
-    return (
-      /^(why|how (?:can|do|did|would|many|much|does|is|are)|what|where (?:are|does|do|is)|when (?:does|do|is)|which (?:one|is|are)|can we|could we|tell me|help|please explain|can you|could you|explain|show me|wait|i (?:do not|don't|didn't) understand)\b/i.test(
-        message,
-      ) || message.endsWith('?')
-    );
+  /** Route one spoken utterance from the continuous voice session. */
+  function hear(u: Utterance) {
+    const text = u.text.trim();
+    if (!text) return;
+    const fr = frameFor(current.current);
+    if (input.current && document.activeElement === input.current) {
+      // While the student is typing, speech goes into the box instead of being sent.
+      draft(((asking ? fr.ask : fr.draft) + ' ' + text).trim(), 'voice');
+      return;
+    }
+    const intent = controlIntent(text);
+    if (intent === 'pause') {
+      pause();
+      simulate(false);
+      return;
+    }
+    if (intent === 'resume') {
+      if (asking && fr.aside) restore();
+      else if (paused) replay();
+      else if (live && fr.reply && !fr.success && !thinking) advance();
+      return;
+    }
+    if (intent === 'repeat') return replay(true);
+    if (intent === 'slower' || intent === 'faster') {
+      const pace = Math.round((prefs.pace + (intent === 'slower' ? -0.15 : 0.15)) * 100) / 100;
+      change({ ...prefs, pace: Math.min(1.5, Math.max(0.75, pace)) });
+      if (u.interrupted) replay();
+      return;
+    }
+    if (intent === 'back') return asking ? restore() : undefined;
+    if (intent === 'next') return fr.success ? finish() : undefined;
+    if (intent === 'done') return;
+    // "Okay" or "mm-hmm" over Atlas is not a real interruption: carry on from where it stopped.
+    if (u.interrupted && isBackchannel(text)) return replay();
+    if (!fr.reply) {
+      warn('Atlas is still preparing this goal. Try again in a moment.');
+      return;
+    }
+    if (thinking) cancel();
+    if (asking || fr.success || u.interrupted || isQuestion(text)) {
+      // A question, or anything said over Atlas, is answered on the temporary board. The original task stays open.
+      patch(asking ? { ask: text, method: 'voice' } : { ask: text, method: 'voice', resume: u.interrupted });
+      ask(true);
+      void send('ask', text, 'voice');
+      return;
+    }
+    // A hands-free answer to the open question. Each utterance is sent once with its own command key.
+    patch({ draft: text, method: 'voice' });
+    void send('answer', text, 'voice');
   }
   function spoken(text: string) {
     const message = text.trim().slice(0, 500);
@@ -273,7 +346,7 @@ export function LiveClassroom(props: PlayerProps) {
   const receipt = turns.at(-1)?.modelUse;
   const status = (
     <Activity
-      mic={mic}
+      mic={mic || (voice.state === 'hearing' ? 'Hearing you' : voice.state === 'transcribing' ? 'Understanding' : '')}
       reading={reading}
       thinking={thinking}
       phase={phase}
@@ -612,6 +685,7 @@ export function LiveClassroom(props: PlayerProps) {
             {live && props.modelPicker?.(thinking || reading || voiceBusy, true)}
             {live && receipt && <ModelLabel use={receipt} />}
             {status}
+            <VoiceBar voice={voice} />
           </div>
           <div className="mentor-scroll" ref={transcript}>
             {asking && (
@@ -690,6 +764,7 @@ export function LiveClassroom(props: PlayerProps) {
                         <Keyboard />
                         Type
                       </button>
+                      {!voice.on && (
                       <Mic
                         key={(asking ? 'question' : 'response') + modal}
                         pause={() => {
@@ -702,7 +777,8 @@ export function LiveClassroom(props: PlayerProps) {
                         done={spoken}
                         warn={warn}
                       />
-                      {!voiceBusy && canListen() && (
+                      )}
+                      {!voiceBusy && !voice.on && canListen() && (
                         <label
                           className="auto-send"
                           title="Send the transcript automatically when you pause or stop speaking. Connected lessons use your allowance."
@@ -806,6 +882,7 @@ export function LiveClassroom(props: PlayerProps) {
               </>
             </div>
           )}
+          {flag('timingOverlay') && <TimingPanel />}
           {!r && !thinking && (
             <button className="outline" onClick={() => send('start')}>
               Start this goal <Play />

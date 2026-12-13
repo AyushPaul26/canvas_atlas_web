@@ -6,6 +6,8 @@ import {
   type Voice,
 } from '../../../../packages/protocol/src/classroom.ts';
 import { hasLocalSpeech, localAudio } from './speech.ts';
+import { playClip } from './audio/narrator.ts';
+import { flag } from './flags.ts';
 declare const __CONNECTED__: boolean;
 export const connected = typeof __CONNECTED__ !== 'undefined' && __CONNECTED__;
 export const blank = (): Library => ({
@@ -247,7 +249,7 @@ export async function speak(
   signal: AbortSignal,
   onPlaying?: () => void,
   offset = 0,
-  onTime?: (seconds: number) => void,
+  onTime?: (seconds: number, duration?: number) => void,
 ) {
   if (voice.provider === 'off' || signal.aborted) return;
   if (voice.provider === 'device') {
@@ -278,23 +280,30 @@ export async function speak(
       speechSynthesis.speak(utterance);
     });
   }
-  let url: string;
-  if (hasLocalSpeech() || voice.provider === 'kokoro') {
-    const audio = await localAudio(voice, text, signal);
-    if (signal.aborted) return;
-    url = URL.createObjectURL(audio);
-  } else {
+  let clip: Blob;
+  if (hasLocalSpeech() || voice.provider === 'kokoro') clip = await localAudio(voice, text, signal);
+  else {
     const { audio, type } = await request<{ audio: string; type: string }>('voice', { voice, text }, signal);
-    if (signal.aborted) return;
-    url = 'data:' + type + ';base64,' + audio;
+    clip = new Blob([Uint8Array.from(atob(audio), (c) => c.charCodeAt(0))], { type });
   }
+  if (signal.aborted) return;
+  // Web Audio narration can be ducked instantly and reports exact offsets. An <audio> element is the fallback.
+  if (flag('narrator') && typeof AudioContext !== 'undefined') {
+    try {
+      await playClip(clip, { signal, rate: pace, offset, onStart: onPlaying, onTime });
+      return;
+    } catch {
+      if (signal.aborted) return;
+    }
+  }
+  const url = URL.createObjectURL(clip);
   const player = new Audio();
   player.preload = 'none';
   player.src = url;
   player.playbackRate = pace;
   if (offset > 0) player.currentTime = offset;
   player.ontimeupdate = () => {
-    if (!signal.aborted) onTime?.(player.currentTime);
+    if (!signal.aborted) onTime?.(player.currentTime, player.duration);
   };
   try {
     await new Promise<void>((resolve, reject) => {

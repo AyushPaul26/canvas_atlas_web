@@ -59,7 +59,7 @@ export function Activity({
                     : 'Your turn');
   const active = !['Paused', 'Complete', 'Your turn'].includes(name);
   const Icon =
-    name === 'Listening'
+    name === 'Listening' || name === 'Hearing you'
       ? Mic
       : name === 'Speaking'
         ? AudioLines
@@ -73,7 +73,7 @@ export function Activity({
   const [trail, track] = useState<string[]>([]);
   const recent = trail.filter((step) => step !== name).slice(-2);
   useEffect(() => {
-    if (name === 'Listening' || name === 'Connecting') track([name]);
+    if (name === 'Listening' || name === 'Hearing you' || name === 'Connecting') track([name]);
     else if (active) track((list) => (list.at(-1) === name ? list : [...list.slice(-5), name]));
   }, [name, active, revision]);
   return (

@@ -509,3 +509,119 @@
     animation: none;
   }
 }
+
+/* Continuous voice conversation */
+.mentor .voice-bar {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem 0 0.2rem;
+}
+.mentor .voice-bar small {
+  font: 0.78rem 'DM Sans';
+  color: var(--muted);
+}
+.mentor .voice-start {
+  justify-self: start;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 10px;
+  min-height: 38px;
+  padding: 0.5em 0.85em;
+  background: #6c9bf31a;
+  color: var(--sky);
+  border: 1px solid #87b2f23d;
+}
+.mentor .voice-start svg,
+.mentor .voice-line button svg {
+  width: 16px;
+  height: 16px;
+}
+.mentor .voice-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.mentor .voice-state {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--sky);
+  margin-right: auto;
+  white-space: nowrap;
+}
+.mentor .voice-line button {
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 9px;
+  min-height: 32px;
+  padding: 0.35em 0.65em;
+  border: 1px solid var(--line);
+  color: var(--soft);
+}
+.mentor .voice-line button[aria-pressed='true'] {
+  border-color: #efaa4277;
+  color: var(--gold);
+}
+.voice-ring {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sky);
+  box-shadow: 0 0 0 0 #6c9bf366;
+  flex: none;
+}
+.voice-bar.listening .voice-ring {
+  animation: atlas-listen 2.4s ease-out infinite;
+}
+.voice-bar.hearing .voice-ring {
+  background: var(--mint);
+  animation: atlas-listen 0.9s ease-out infinite;
+}
+.voice-bar.transcribing .voice-ring,
+.voice-bar.starting .voice-ring {
+  background: var(--gold);
+}
+.voice-bar.muted .voice-ring {
+  background: var(--muted);
+}
+.voice-bar.hearing .voice-state {
+  color: var(--mint);
+}
+.mentor .voice-draft {
+  font-size: 0.86rem;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.mentor .voice-tip {
+  color: var(--gold) !important;
+}
+@keyframes atlas-listen {
+  0% {
+    box-shadow: 0 0 0 0 #6c9bf366;
+  }
+  100% {
+    box-shadow: 0 0 0 9px #6c9bf300;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-ring {
+    animation: none !important;
+  }
+}
+.timing-panel {
+  font: 0.78rem 'DM Sans';
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.timing-panel table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.timing-panel td,
+.timing-panel th {
+  text-align: left;
+  padding: 2px 4px;
+}

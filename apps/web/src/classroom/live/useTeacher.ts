@@ -11,6 +11,8 @@ import {
 } from '../../../../../packages/protocol/src/live-classroom';
 import { commit, decide, frameFor, putFrame, markSeen } from '../../../../../packages/teacher/src/live/reducer';
 import { isAside } from '../../../../../packages/teacher/src/live/activities';
+import { heardPrefix } from '../../../../../packages/teacher/src/live/intent';
+import { mark } from '../timing';
 import { modelId } from './ModelPicker';
 import { clipText, request, speak, type TurnPhase } from '../store';
 import type { PlayerProps } from '../Player';
@@ -29,6 +31,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   const offset = useRef(frameFor(item).seconds);
   const latest = useRef<{ event: Input; key: string; rev: number; choice: string } | undefined>(undefined);
   const [retry, offerRetry] = useState(false);
+  // Where narration is now, and what the student had actually heard when they last interrupted.
+  const position = useRef<{ cue: number; seconds: number; duration: number; aside: boolean } | undefined>(undefined);
+  const heard = useRef<{ heardText: string; unheard: string; aside: boolean } | undefined>(undefined);
   const live = item.mode === 'live';
   function write(l: Lesson) {
     current.current = l;
@@ -65,6 +70,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       if (signal.aborted) return;
       const cue = reply.cues[i];
       if (!aside) offset.current = i === begin ? seconds : 0;
+      position.current = { cue: i, seconds: 0, duration: 0, aside };
       const show = () => {
         if (signal.aborted) return;
         const shown = markSeen(current.current, aside, i);
@@ -72,10 +78,12 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           setAsideCue(i);
           write(shown);
         } else write(putFrame(shown, { cue: i, seconds: offset.current }));
+        mark('draw.applied');
         prepare(false);
       };
       const captions = async () => {
         show();
+        position.current = { cue: i, seconds: 1, duration: 1, aside };
         await new Promise<void>((resolve) => {
           const id = setTimeout(resolve, Math.max(2200, cue.say.split(/\s+/).length * 360) / prefs.pace);
           signal.addEventListener(
@@ -92,8 +100,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       else {
         try {
           prepare(true);
-          await speak(prefs.voice, cue.say, prefs.pace, signal, show, aside ? 0 : offset.current, (v) => {
+          await speak(prefs.voice, cue.say, prefs.pace, signal, show, aside ? 0 : offset.current, (v, d) => {
             if (!aside) offset.current = v;
+            position.current = { cue: i, seconds: v, duration: d ?? 0, aside };
           });
         } catch (e) {
           if (signal.aborted) return;
@@ -119,6 +128,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     }
     if (!signal.aborted) {
       audio.current = undefined;
+      position.current = undefined;
       play(false);
       prepare(false);
       if (!aside) {
@@ -126,6 +136,26 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
         patch({ seconds: 0 });
       }
     }
+  }
+  /** True from the moment a reply starts being voiced until it ends or is stopped. */
+  function isSpeaking() {
+    return !!audio.current && !audio.current.signal.aborted;
+  }
+  /** Stop at once because the student started talking, remembering exactly what they heard. */
+  function interrupt() {
+    const f = frameFor(current.current),
+      r = f.aside ?? f.reply,
+      p = position.current;
+    if (r && p && isSpeaking()) {
+      const say = r.cues[p.cue]?.say ?? '';
+      const partial = heardPrefix(say, p.seconds, p.duration);
+      heard.current = {
+        aside: p.aside,
+        heardText: [...r.cues.slice(0, p.cue).map((c) => c.say), partial].join(' ').trim().slice(-600),
+        unheard: [say.slice(partial.length), ...r.cues.slice(p.cue + 1).map((c) => c.say)].join(' ').trim().slice(0, 400),
+      };
+    }
+    pause();
   }
   function replay(fromStart = false) {
     const f = frameFor(current.current);
@@ -191,6 +221,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     job.current = ctl;
     report(account?.liveEvents ? 'connecting' : 'thinking');
     wait(true);
+    mark('command.sent');
+    const interruption = heard.current;
+    heard.current = undefined;
     try {
       let reply: Reply;
       let modelUse: ModelUse | undefined;
@@ -227,6 +260,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           asideCue: f.aside ? asideCue : undefined,
           currentQuestion: f.reply?.question,
           interruption: f.original,
+          // Set when the student talked over Atlas: they heard only heardBeforeInterruption.
+          heardBeforeInterruption: interruption?.heardText,
+          unheardAfterInterruption: interruption?.unheard,
           visibleMarks: (f.aside ?? f.reply)?.marks
             .filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
             .map((m) => [m.id, m.label]),
@@ -262,10 +298,12 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           ctl.signal,
           account.liveEvents
             ? (step) => {
+                if (step === 'composing') mark('turn.composing');
                 if (!ctl.signal.aborted) report(step);
               }
             : undefined,
         );
+        mark('turn.result');
         modelUse = modelUseSchema.parse(result.modelUse ?? { requested });
         if (modelUse.requested !== requested) throw Error('The response did not match the chosen model.');
         if (result.key !== key || result.revision !== t.revision + 1)
@@ -345,6 +383,8 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     paused,
     speaking,
     pause,
+    interrupt,
+    isSpeaking,
     send,
     replay,
     retry,
