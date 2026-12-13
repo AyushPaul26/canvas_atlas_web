@@ -560,6 +560,7 @@ Each widget has the same parts: a schema, a renderer, an operation handler, a sh
 | Physics experiments (pendulum, projectile, incline, collisions) with student-adjustable parameters | `packages/simulation/src/physics-model.ts` (matter-js), run in a Worker | M5 |
 | Earth (rotate, revolve, tilt, day and night) | `Earth.tsx` | M3 (actions), M5 (3D) |
 | Orbital system: Sun, planets, Moon | `Earth.tsx`, desktop `universe-orbits.ts` (Kepler maths), `universe-visuals.ts`, `Scene3D.tsx` | M5 |
+| Science diagram templates, starting with **photosynthesis**: leaf cross-section, chloroplast, stomata, gas and water arrows, sunlight. Each part is a stable ID the teacher can reveal, label, highlight or animate (for example particles flowing in or out). A balanced-equation line uses KaTeX. | New reviewed SVG templates plus the board operations from §9.3. No generated artwork. | M3 (leaf and arrows), M5 (chloroplast and particle flow) |
 | Curated 3D models (cell, atom, gears) | desktop `CuratedModel.tsx` with approved GLTF assets only | M5+ |
 
 ### 9.6 Example: the moving solar system, and an unsupported request
@@ -820,6 +821,7 @@ All personal mode, Windows laptop, Chrome or Edge. Each one is measured from tim
 | A4 | Return. Atlas rearranges to 6 × 6 and asks. Student explains aloud with no button press. | Hands-free answer graded once | **M1** |
 | A5 | The next example comes from the evidence (49, then 64 or 81), plus an unexpected question | The director constraint shows in the turn. The board follows the new number. | M3–M4 |
 | A6 | Earth: select the planet and say "Stop its rotation but keep it orbiting" | The scene operation applies at its sentence. Scene state equals the narration claim (checked from the action log). | M3 |
+| A7 | "Teach me photosynthesis" (an open topic with no built-in rules). The student interrupts with "wait, where does the oxygen come from?" | Atlas builds the leaf diagram while it talks, stops within 300 ms, highlights the water arrow on **the same** diagram rather than redrawing, then returns to its open question. A later lesson starts from any misconception recorded here, such as mixing up respiration and photosynthesis. | M1 (interrupt), M3 (diagram operations), M6 (memory) |
 | T-R | The "tomorrow" test: 4 unrelated lessons in between, then a new square-roots roadmap | The roadmap starts from the right review and cites its evidence. Deleting that evidence changes the plan. | M6 |
 
 ### 15.4 Transport and failure checklist (M2)
