@@ -17,6 +17,7 @@
     "build:classroom": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site",
     "build:classroom-dev": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site-dev --emptyOutDir",
     "start:personal": "node --use-system-ca apps/api/src/local-server.ts",
+    "prepare:voice-server": "node scripts/prepare-whisper-server.ts",
     "start:classroom": "npm run start --workspace @atlas/classroom-api",
     "test:classroom-api": "npm test --workspace @atlas/classroom-api",
     "dev": "electron-vite dev --config apps/desktop/electron.vite.config.ts",

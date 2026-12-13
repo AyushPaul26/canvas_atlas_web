@@ -51,6 +51,45 @@ test('both Kokoro speakers work without credentials and only the classroom origi
   assert.deepEqual(called, ['Hello-af_heart', 'Hello-am_michael']);
 });
 
+test('continuous voice sends raw PCM to the resident recognizer, from the classroom origin only', async (t) => {
+  const received: number[] = [];
+  let closed = false;
+  const recognize = Object.assign(async () => ({ text: 'legacy' }), {
+    pcm: async (samples: Int16Array) => {
+      received.push(samples.length, samples[1]);
+      return { text: 'why do both sides match', ms: 12, resident: true };
+    },
+    resident: () => true,
+    close: async () => {
+      closed = true;
+    },
+  });
+  const app = await speechServer(origin, undefined, randomUUID(), recognize);
+  const base = await app.listen({ host: '127.0.0.1', port: 0 });
+  const headers = { Origin: origin, 'Content-Type': 'application/octet-stream', 'X-Atlas-Voice': randomUUID() };
+  const status = await (await nativeFetch(base + '/status', { headers: { Origin: origin } })).json();
+  assert.equal(status.pcm, true);
+  assert.equal(status.resident, true);
+  const audio = new Int16Array(16000);
+  audio[1] = 1234;
+  const body = new Uint8Array(audio.buffer);
+  const ok = await nativeFetch(base + '/transcribe-pcm', { method: 'POST', headers, body });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { text: 'why do both sides match', ms: 12, resident: true });
+  assert.deepEqual(received, [16000, 1234]);
+  // Odd byte counts, tiny clips, a missing tab header and another origin are refused.
+  assert.equal((await nativeFetch(base + '/transcribe-pcm', { method: 'POST', headers, body: body.subarray(0, 3201) })).status, 400);
+  assert.equal((await nativeFetch(base + '/transcribe-pcm', { method: 'POST', headers, body: body.subarray(0, 100) })).status, 400);
+  const { 'X-Atlas-Voice': _, ...noTab } = headers;
+  assert.equal((await nativeFetch(base + '/transcribe-pcm', { method: 'POST', headers: noTab, body })).status, 403);
+  assert.equal(
+    (await nativeFetch(base + '/transcribe-pcm', { method: 'POST', headers: { ...headers, Origin: 'https://example.org' }, body })).status,
+    403,
+  );
+  await app.close();
+  assert.equal(closed, true);
+});
+
 test('personal keys are isolated per tab, never returned, removable, and only sent to the selected provider', async (t) => {
   const app = await speechServer(origin);
   t.after(async () => app.close());

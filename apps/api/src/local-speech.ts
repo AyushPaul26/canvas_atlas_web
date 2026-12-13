@@ -1,4 +1,4 @@
-import { loadRecognizer } from './teaching/recognition.ts';
+import { loadRecognizer, type Recognizer } from './teaching/recognition.ts';
 import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { writeFile } from 'node:fs/promises';
@@ -20,7 +20,8 @@ export async function speechServer(
   origin: string,
   engine?: Engine,
   id: string = randomUUID(),
-  recognize?: Awaited<ReturnType<typeof loadRecognizer>>,
+  recognize?: ((input: Buffer, signal: AbortSignal) => Promise<{ text: string }>) &
+    Partial<Pick<Recognizer, 'pcm' | 'resident' | 'close'>>,
 ) {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error('Loopback origin required');
   const app = Fastify({ logger: false, bodyLimit: 8192 });
@@ -35,6 +36,7 @@ export async function speechServer(
     clearInterval(check);
     connections.clear();
     engine?.close();
+    await recognize?.close?.();
   });
   await app.register(rateLimit, { max: 150, timeWindow: '1 minute' });
   app.setErrorHandler((err, _req, reply) => {
@@ -73,7 +75,32 @@ export async function speechServer(
     expire();
   });
   app.options('/*', async () => {});
-  app.get('/status', async () => ({ id, kokoro: !!engine, recognition: !!recognize }));
+  // Raw 16 kHz mono 16-bit PCM for continuous voice. No WAV encoding in the browser.
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 960000 }, (_req, body, done) =>
+    done(null, body),
+  );
+  app.get('/status', async () => ({
+    id,
+    kokoro: !!engine,
+    recognition: !!recognize,
+    pcm: !!recognize?.pcm,
+    resident: recognize?.resident?.() ?? false,
+  }));
+  app.post(
+    '/transcribe-pcm',
+    { bodyLimit: 960000, config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      if (!recognize?.pcm) throw new ClientError('Local recognition is unavailable.', 503);
+      const body = req.body;
+      if (!Buffer.isBuffer(body) || body.length < 3200 || body.length % 2)
+        throw new ClientError('Send 16 kHz mono 16-bit audio between 0.1 and 30 seconds.', 400);
+      // Copy into an aligned buffer before viewing it as 16-bit samples.
+      const samples = new Int16Array(new Uint8Array(body).buffer);
+      const ctl = new AbortController();
+      reply.raw.once('close', () => ctl.abort());
+      return recognize.pcm(samples, ctl.signal);
+    },
+  );
   app.post(
     '/transcribe',
     { bodyLimit: 1300000, config: { rateLimit: { max: 12, timeWindow: '1 minute' } } },

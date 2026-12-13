@@ -52,7 +52,16 @@
         "sha256": "91240f9a352783312430e3b5d816621675afd2dfb9df28161bea235c4b7f1ce3",
         "url": "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.2/whisper-bin-x64.zip"
       }
-    ]
+    ],
+    "server": {
+      "id": "whisper-server.exe",
+      "filename": "whisper-server.exe",
+      "bytes": 721408,
+      "sha256": "a2c982310ca6823bf32674e9b23c6fed408a83fabacfc5aa888b8287544794f8",
+      "archiveEntry": "Release/whisper-server.exe",
+      "optional": true,
+      "purpose": "Resident recognizer for continuous voice. Extracted from the verified archive by npm run prepare:voice-server."
+    }
   },
   "models": [
     {
