@@ -1,6 +1,6 @@
 # Canvas Atlas | Live classroom implementation plan
 
-14 December 2026 · Edition 05 · **Proposal for review. No application code, configuration or deployment was changed.**
+14 December 2026 · Edition 05 · **Prototype approved. M0 in progress.** So far: a local git snapshot and a stand-alone probe script (`scripts/probe-plan-capabilities.ts`). Application code, configuration and deployment are unchanged.
 
 The AI is the teacher. The canvas is its whiteboard. The voice is how it talks. The roadmap is its lesson plan. This plan turns today's turn-based classroom into a lesson that is spoken, drawn and adjusted continuously, without giving up the existing design or the student's saved work.
 
@@ -47,7 +47,8 @@ Companion documents: [handoff](../../../../output/Canvas-Atlas-Claude-Handoff.md
 | Playwright classroom suites | **Not rerun.** `build:classroom` would overwrite `apps/api/site`, which the running server on port 4189 is using. The previous run reported 12 passing. | Reported |
 | Personal server | `GET /health` and `GET /teach/` on 127.0.0.1:4189 both returned **HTTP 200**. Left untouched. | Measured |
 | Whisper latency, 3.4 s synthetic sentence, base.en, 16-thread CPU | `-t 4` (current): **1.88 s** inside the tool, **2.0–2.6 s** wall time including process start. `-t 8`: 1.42 s. `-t 4 -ac 512`: **0.64 s**. `-t 8 -ac 512`: **0.55 s**. Model load is 170 ms. The encoder takes the rest. All transcripts were exact. | Measured |
-| Git state | HEAD `88e7cfc` tracks 510 files, mostly desktop. **84 files under `apps/web`, `apps/api`, `tests/web-e2e` and the live teaching modules are untracked.** The working web product is not under version control. | Measured |
+| Resident `whisper-server.exe`, unpacked to a temporary folder from the hash-verified 1.8.2 archive, `-t 8 -ac 512` | 3.4 s sentence: **0.29–0.31 s** over HTTP, 0.44 s on the first request, transcript exact. **A 15 s answer was cut off after about 10 s** and the model invented the ending, because a 512-frame context covers about 10.24 s. Long utterances must be split at pauses into chunks under 9 s. | Measured |
+| Git state | HEAD `88e7cfc` tracks 510 files, mostly desktop. **84 files under `apps/web`, `apps/api`, `tests/web-e2e` and the live teaching modules are untracked.** The working web product is not under version control. **Resolved 14 December:** local snapshot `4823ac8` on branch `live-classroom-prototype`, with your approval. Not pushed anywhere. | Measured |
 | OpenAI plan-usage capabilities, limits and pricing | Section 5. | Docs |
 
 ---
@@ -121,7 +122,8 @@ Each problem names the cause in the code and the fix proposed later in this plan
 | `previous_response_id`, system-role items, `temperature`, `max_output_tokens`, `background`, `metadata`, `truncation`, `prompt_cache_retention` and others | **No.** Send full history in `input` and use `instructions`. | same |
 | Audio input, transcription, Files API | **No** | same |
 | Realtime API, text-to-speech, embeddings | **No documented route.** Other routes return `subscription_sharing_route_not_supported`. | [errors and recovery](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery) |
-| Structured outputs (`text.format: json_schema`), reasoning effort, prompt caching key | **Unverified.** Not listed as unsupported, but not documented either. M0 runs a capability probe with your permission. | — |
+| Structured outputs (`text.format: json_schema`), reasoning effort, prompt caching key | **All three accepted. Measured on 14 December** with your plan ([probe report](2026-12-14-capability-probe.md)). Strict schema output parsed correctly. Prompt caching on long prompts is still unverified. | Measured |
+| Function tools in a namespace | Accepted as `{ "type": "namespace", "name", "description", "tools": [...] }`. **Only one tool call per response**, so each further action would need another request. | Measured |
 | Eligible plans | Go, Plus, Pro and Business. Business admins approve each app. Free, Enterprise and Edu are not listed. | [help article](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) |
 | Usage | Counts against the plan's allowance. Users can set per-app weekly caps. Spending credits is opt-in. The Plus 5-hour limit is shared across apps. | same, [profiles and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions) |
 | Tokens | Access tokens last 1 hour. Refresh tokens last 30 days and rotate on each use. Refreshes must be serialized. | [token reference](https://developers.openai.com/siwc/token-sharing-open-source/token-reference) |
@@ -254,6 +256,7 @@ Each problem names the cause in the code and the fix proposed later in this plan
 | Transcription | Loopback `POST /transcribe-pcm` with raw 16-bit PCM, so the browser no longer builds a WAV. The helper keeps one recognizer loaded: **Option A** `whisper-server.exe` from the already verified 1.8.2 archive, or **Option B** a worker using the installed `sherpa-onnx-node` (whose `OfflineRecognizer` and `Vad` exist in 1.13.8). Set the audio context from the utterance length (about 512 frames for ≤10 s, the full window for longer), use 8 threads, and keep `whisper-cli` as the fallback. | Measured 0.55–0.64 s versus 1.9–2.6 s. A resident model also skips the 170 ms load and process start. |
 | Partial words for barge-in | During teacher speech only, send the first ~1 s of voiced audio for a quick transcription to confirm real words. The VAD alone handles the duck. | Separates "a cough" from "wait, why…" |
 | Overlap | Replace the `busy` 429 (`recognition.ts:31`) with a two-slot queue where the newest request wins. Stale generations are cancelled. | Rapid speech never fails with "Already listening" |
+| Long answers | `whisper-server`'s audio context is fixed when it starts, so the browser splits speech at VAD pauses into chunks of ≤9 s. Earlier chunks are transcribed while the student is still talking (the desktop pipeline already sends rolling windows), and the text is joined. A chunk with no pause is forced to split at 9 s with 0.5 s overlap, and duplicate words are removed with `mergeTranscript` (`localSpeech.ts:143`). | Measured: a 15 s answer through a 512 context lost its last ~5 s and invented the ending. |
 
 **Option A or B** is decided in M0 by measuring both.
 
@@ -358,7 +361,7 @@ New file: `packages/protocol/src/teaching-actions.ts`, a Zod discriminated union
 |---|---|---|
 | `assess` | Verdict on the student's answer. **Must come first** when the event is an answer. | `verdict`, `misconception?` (catalogue ID), `evidence` (≤200 chars), `assisted` |
 | `say` | One spoken sentence | `id`, `text` (≤300), `write?` (caption, ≤120) |
-| `board` | One board operation (§9.3) | `op`, target IDs, `at` anchor (`{say, t: start \| end \| 0..1}` or `now`), `ms` (≤4,000) |
+| `board` | One board operation (§9.3) | `op`, target IDs, `at` anchor (`{say, t: start \| end \| 0..1}`, `now`, or `next`, which waits for the next sentence; the probe showed models often send an operation before its sentence), `ms` (≤4,000) |
 | `scene` | One operation on a simulation or 3D widget | `widget`, `param`, `value`, `at` |
 | `ask` | One check, which ends the turn | `id`, `text` (≤240), `expects` (number, explanation, choice or prediction), `nudge?`, `hint?` |
 | `wait` | Stop and let the student explore | `seconds` (≤120), `prompt?` |
@@ -375,7 +378,9 @@ New file: `packages/protocol/src/teaching-actions.ts`, a Zod discriminated union
 
 ### 8.2 How the model produces actions
 
-`apps/api/src/teaching/extract.ts` (new) turns a provider stream into `TeachingAction`s. It supports three sources so one implementation works however M0's capability probe comes out:
+**Settled by the probe (14 December): source 2 with strict `json_schema` is the primary path.** Function tools return one call per response, so a 6-action turn would need 6 requests. Schema mode was also the fastest setup for the default model, with the first complete action at 3.18 s against 6.08 s for plain-text JSON. Models also often send a `highlight` before the first `say`, so anchors gain `at: "next"`, which holds the operation until the next sentence starts.
+
+`apps/api/src/teaching/extract.ts` (new) turns a provider stream into `TeachingAction`s. It supports three sources:
 
 1. **Function tools** (documented as allowed). Each tool call (`say`, `draw`, `ask` and so on) is one action, taken at `response.output_item.done`. The tools are grouped in one namespace as the docs require.
 2. **JSON array in text** (works today). The model returns `{"actions":[…]}`. A small streaming JSON scanner emits each top-level element of `actions` as soon as its closing brace arrives. No existing code does this: the desktop readers wait for the full arguments (**Code**, `tool-stream.ts:63`, `groq-stream.ts:99`). It uses `text.format: json_schema` strict mode only if the probe confirms that is supported.
@@ -787,7 +792,7 @@ All personal mode, Windows laptop, Chrome or Edge. Each one is measured from tim
 | T3 | False interruptions | Teacher stopped with no student speech, in scripted sessions | ≤1 per 10 min of teacher speech (speakers, quiet room), ≤1 per 30 min (headphones) | Unverified |
 | T4 | Missed interruptions | Deliberate ≥2-word interruptions not detected | ≤5% | — |
 | T5 | End of speech → final transcript | Last voiced frame → transcript event | ≤1.0 s p50, ≤1.6 s p95 | About 3.5–4.5 s (1.4 s silence rule plus 2.0–2.6 s Measured recognizer) |
-| T6 | End of student speech → first teacher audio | Last voiced frame → first `playing` | M1: report only. M2: ≤3.0 s p50, ≤5.0 s p95. | Unverified. Depends on model time to first token, which M0 probes. |
+| T6 | End of student speech → first teacher audio | Last voiced frame → first `playing` | M1: report only. M2: ≤3.0 s p50, ≤5.0 s p95. | **At risk.** Probe: first complete action takes 2.1–3.2 s depending on model and format, one sample each. With about 1.0 s for the endpoint and transcription, that's roughly 3.5–4.5 s before Kokoro starts. Re-baseline after M0 collects 20 or more samples. |
 | T7 | First meaningful drawing | First visual operation applied after the command | ≤1.0 s after its anchor sentence starts. ≤4 s p50 from end of speech (M2). | Unverified |
 | T8 | Speech–drawing sync | Operation start − anchor time on the audio clock | ±150 ms p95 (measured clock). Device voices ±500 ms, labelled estimated. | `timeupdate` is coarse (about 250 ms) |
 | T9 | Lost work | Strokes, drafts, selections or the pending question missing after 50 scripted interruptions, 10 reloads and 5 server restarts | **0** | Unverified |
