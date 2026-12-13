@@ -322,3 +322,9 @@ describe('immutable generation transport snapshot',()=>{
     const context=seen.at(-1)?.context as {providerInput:unknown};expect(context.providerInput).toEqual({instructions:sent.instructions,input:sent.input,tools:sent.tools});expect(JSON.stringify(context)).not.toContain('Changed evidence.');
   });
 });
+it.each(['provider_unavailable','authentication','rate_limited'] as const)('preserves %s catalog failures through ensureReady',async code=>{
+ const f=fixture();f.setAuth({connected:true,planEnabled:true,desktop:true});
+ const {preparationError,publicPreparationFailure}=await import('../../apps/desktop/src/main/ai/preparation-errors');
+ f.providers.chatgpt.listModels=async()=>{throw preparationError(new Error('private catalog detail'),code,true);};
+ try{await f.manager.ensureReady();throw Error('expected failure');}catch(error){expect(publicPreparationFailure(error).code).toBe(code);expect((error as Error).message).not.toContain('private catalog detail');}
+});

@@ -1,0 +1,121 @@
+import type { Voice, VoiceKey } from '../../../../packages/protocol/src/classroom';
+
+let endpoint = '';
+let token = '';
+let kokoro = false;
+let recognition = false;
+export const canListen = () =>
+  recognition && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
+const phrases = new Map<string, Promise<Blob>>();
+const options = { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const;
+
+export async function connectLocalVoice() {
+  if (location.hostname !== '127.0.0.1' || !location.port) return;
+  try {
+    const signal = AbortSignal.timeout(3500);
+    const response = await fetch('/voice-' + location.port + '.json', { ...options, signal });
+    if (!response.ok) return;
+    const { port, id } = await response.json();
+    if (!/^\d{4,5}$/.test(port) || +port < 1024 || +port > 65535 || !/^[\da-f-]{36}$/.test(id)) return;
+    const url = 'http://127.0.0.1:' + port;
+    const res = await fetch(url + '/status', { ...options, signal });
+    const status = await res.json();
+    if (!res.ok || status.id !== id) return;
+    endpoint = url;
+    kokoro = status.kokoro === true;
+    recognition = status.recognition === true;
+    window.addEventListener('pagehide', clearLocalSpeech);
+  } catch {
+    // A previous server or missing companion must not prevent access to a lesson.
+  }
+}
+
+export const hasLocalSpeech = () => !!endpoint;
+export const hasKokoro = () => kokoro;
+export function localDefault(voice: Voice): Voice {
+  return { ...voice, provider: kokoro ? 'kokoro' : 'off', speaker: voice.speaker ?? 'af_heart', payer: 'own' };
+}
+
+export function voiceTitle(v: Voice) {
+  switch (v.provider) {
+    case 'kokoro':
+      return v.speaker === 'am_michael' ? 'Michael · Male' : 'Heart · Female';
+    case 'device':
+      return 'Device voice';
+    case 'elevenlabs':
+      return 'ElevenLabs';
+    case 'gnani':
+      return 'Gnani · ' + v.voice;
+    default:
+      return 'Captions only';
+  }
+}
+
+async function call(path: 'connections' | 'voice' | 'clear' | 'transcribe', body: unknown, signal?: AbortSignal) {
+  if (!endpoint) throw Error('Local speech is offline. Restart the personal server and reload this page.');
+  if (!token) token = crypto.randomUUID();
+  const response = await fetch(endpoint + '/' + path, {
+    ...options,
+    method: 'POST',
+    signal,
+    keepalive: path === 'clear',
+    headers: { 'Content-Type': 'application/json', 'X-Atlas-Voice': token },
+    body: JSON.stringify(body),
+  }).catch((error) => {
+    if (signal?.aborted) throw error;
+    throw Error('Local speech is unavailable. Reload the classroom to reconnect.');
+  });
+  if (!response.ok)
+    throw Error((await response.json().catch(() => null))?.message || 'Speech unavailable. Try another voice.');
+  return response;
+}
+
+export async function transcribe(wav: string, signal: AbortSignal): Promise<string> {
+  return (await (await call('transcribe', { wav }, signal)).json()).text;
+}
+
+export async function setLocalKey(provider: VoiceKey, key: string): Promise<VoiceKey[]> {
+  const response = await call('connections', { provider, key }, AbortSignal.timeout(6000));
+  return (await response.json()).keys;
+}
+
+export function clearLocalSpeech() {
+  phrases.clear();
+  if (!token) return;
+  void call('clear', {}).catch(() => {});
+  token = '';
+}
+
+function english(text: string) {
+  const spoken = text
+    .replace(/√/g, ' the square root of ')
+    .replace(/²/g, ' squared ')
+    .replace(/³/g, ' cubed ')
+    .replace(/×/g, ' times ')
+    .replace(/÷/g, ' divided by ')
+    .replace(/=/g, ' equals ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return spoken.length <= 600 ? spoken : text;
+}
+
+// Only prefetch local English. Replays and switching back to a voice can reuse recent phrases.
+export async function localAudio(voice: Voice, text: string, signal?: AbortSignal) {
+  if (voice.provider !== 'kokoro') return (await call('voice', { voice, text }, signal)).blob();
+  const key = JSON.stringify([voice.speaker, text]);
+  const hit = phrases.get(key);
+  if (hit) return hit;
+  const audio = call('voice', { voice, text: english(text) }, AbortSignal.timeout(39000)).then((r) => r.blob());
+  phrases.set(key, audio);
+  if (phrases.size > 8) phrases.delete(phrases.keys().next().value!);
+  try {
+    return await audio;
+  } catch (error) {
+    if (phrases.get(key) === audio) phrases.delete(key);
+    throw error;
+  }
+}
+
+export function prime(voice: Voice, text?: string) {
+  if (kokoro && voice.provider === 'kokoro' && text) void localAudio(voice, text).catch(() => {});
+}

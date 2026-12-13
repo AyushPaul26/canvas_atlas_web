@@ -9,6 +9,13 @@ export const MAX_CONTEXT_BYTES = 64 * 1024
 export function assertSuppliedSourceRefs(refs:SourceRef[],supplied:SourceRef[]):void {
   for(const ref of refs)if(!supplied.some(allowed=>allowed.documentId===ref.documentId&&allowed.extractionVersion===ref.extractionVersion&&allowed.sectionId===ref.sectionId&&allowed.page===ref.page&&ref.start>=allowed.start&&ref.end<=allowed.end))throw new Error('Source citation is outside the evidence supplied for this request.')
 }
+/** Mandatory source qualifications must reach the actual bounded provider context. */
+export function requiredUniverseOrientation(session:LessonSession,evidence:SourceExcerpt[]):SourceExcerpt|undefined {
+  const ref=session.origin?.orientationRef;if(!ref)return;
+  const excerpt=evidence.find(item=>item.ref.documentId===ref.documentId&&item.ref.extractionVersion===ref.extractionVersion&&item.ref.sectionId===ref.sectionId&&item.ref.page===ref.page&&item.ref.start<=ref.start&&item.ref.end>=ref.end);
+  if(!excerpt||excerpt.text.length!==excerpt.ref.end-excerpt.ref.start)throw new Error('The required Universe orientation and qualifiers are missing from the supplied evidence.');
+  return {ref:{...ref},text:excerpt.text.slice(ref.start-excerpt.ref.start,ref.end-excerpt.ref.start),warnings:[...excerpt.warnings]};
+}
 export function getTeachingToolParameters(): Record<string, unknown> {
   return modelBeatParameters()
 }
@@ -49,6 +56,7 @@ Use present_beat calls, or the app-provided present_story_shot when a visual sto
 export function buildLessonContext(session: LessonSession, request: string, selectedIds: string[] = [], evidence: SourceExcerpt[] = [], experimentObservation?: ExperimentObservation): string {
   if (request.length > LIMITS.learnerRequestChars) throw new Error(`Keep your question within ${LIMITS.learnerRequestChars.toLocaleString('en-US')} characters.`)
   const observation = experimentObservation === undefined ? undefined : experimentObservationSchema.parse(experimentObservation)
+  const orientation=requiredUniverseOrientation(session,evidence)
   if (observation && (!session.simulation || session.simulation.artifact.id !== observation.artifactId || session.simulation.tick !== observation.tick)) throw new Error('The observation does not match the committed experiment. Pause, save and ask again.')
   const simulation = session.simulation?.artifact
   const experimentMetadata = simulation ? {
@@ -84,8 +92,10 @@ export function buildLessonContext(session: LessonSession, request: string, sele
     return true
   }
   // Required observation and its exact supplied grounding precede all optional history.
+  if(orientation){context.sourceEvidence.push(orientation);if(!fits())throw new Error('The required Universe orientation cannot fit in the teaching context.')}
   if (observation) {
     context.sourceEvidence = structuredClone(evidence)
+    contextBytes = undefined
     if (experimentMetadata) context.experiments.push(experimentMetadata)
     if (!fits()) throw new Error('The current experiment observation, assumptions and required source evidence cannot fit together. Narrow the question or select fewer source pages and ask again.')
   }
@@ -97,7 +107,7 @@ export function buildLessonContext(session: LessonSession, request: string, sele
     if (!fits()) { context.currentConcept = { id: concept.id, title: concept.title }; context.learningProgress = { status: session.learningProgress?.status }; context.contextTruncated = true; contextBytes = undefined }
     if (!fits()) { context.currentConcept = undefined; context.learningProgress = undefined; context.contextTruncated = true; contextBytes = undefined }
   }
-  if (!observation) for (const excerpt of evidence) append(context.sourceEvidence, excerpt)
+  if (!observation) for (const excerpt of evidence) if(!orientation||JSON.stringify(excerpt.ref)!==JSON.stringify(orientation.ref))append(context.sourceEvidence, excerpt)
   for (const record of (session.learnerEvidence??[]).slice(-8)) append(context.learnerEvidence, record)
   if(context.understanding)for(const result of (session.understanding??[]).slice(0,4))append(context.understanding,result)
   const summarize = (entity: SceneEntity): Record<string, unknown> => {

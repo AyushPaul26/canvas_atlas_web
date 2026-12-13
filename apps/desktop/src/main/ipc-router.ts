@@ -1,5 +1,5 @@
 import {dialog,ipcMain,type BrowserWindow,type IpcMainInvokeEvent} from 'electron';
-import {visualExplorationSnapshotSchema,pdfPageRangesSchema,notesHistoryRequestSchema,learningPreferencesSchema,DEFAULT_LEARNING_PREFERENCES} from '@living-canvas/protocol';
+import {beginUniverseLessonRequestSchema,visualExplorationSnapshotSchema,pdfPageRangesSchema,notesHistoryRequestSchema,learningPreferencesSchema,DEFAULT_LEARNING_PREFERENCES} from '@living-canvas/protocol';
 import {writeFile} from 'node:fs/promises';
 import {basename} from 'node:path';
 import {randomUUID} from 'node:crypto';
@@ -19,6 +19,7 @@ import {readLearningPreferences} from './storage/learning-preferences';
 import type {LearningPlanCoordinator} from './ai/learning-plan-coordinator';
 import type {CourseCoordinator} from './ai/course-coordinator';
 import type {DocumentService} from './documents/document-service';
+import type {UniverseLessonHandoff} from './universe/universe-lesson-handoff';
 import type {OnlineSourceService} from './documents/online-source-service';
 import type {VisualAssetService} from './assets/visual-asset-service';
 import {onlineSourceSelectionSchema,visualAssetIdSchema} from '@living-canvas/protocol';
@@ -29,7 +30,7 @@ import {assertLearnerSafe} from '../../../../packages/teacher/src/learner-safety
 import {isLearnerSafetyMessage,SAFETY_LEGACY_MESSAGE} from '@living-canvas/protocol';
 
 type Voice={status():Promise<VoiceStatus>;installModel(id:string):Promise<VoiceStatus>;transcribe(audio:ArrayBuffer):Promise<string>;synthesize(text:string,context?:SpeechJob):Promise<{samples:Float32Array;sampleRate:number}|null>;cancel():void};
-type Services={runtime?:AppStatus['runtime'];safety?:SafetyGate;window:BrowserWindow;auth:ChatGPTAuth;provider:ChatGPTProvider;teaching?:ProviderManager;store:SessionRepository;coordinator:LessonCoordinator;planner?:LearningPlanCoordinator;courses?:CourseCoordinator;notes?:LessonNotesService;documents?:DocumentService;onlineSources?:OnlineSourceService;visualAssets?:VisualAssetService;documentsReady?:Promise<void>;documentStore?:DocumentRepository;courseStore?:CourseRepository;voice:Voice;speech?:SpeechProvider;models:{list:ModelInfo[];selected?:string;available?:boolean;error?:string};runSimulation(input:SimulationInput):Promise<SimulationResult>;cancelSimulations?():void;readyToClose?():void};
+type Services={universeHandoff?:UniverseLessonHandoff;runtime?:AppStatus['runtime'];safety?:SafetyGate;window:BrowserWindow;auth:ChatGPTAuth;provider:ChatGPTProvider;teaching?:ProviderManager;store:SessionRepository;coordinator:LessonCoordinator;planner?:LearningPlanCoordinator;courses?:CourseCoordinator;notes?:LessonNotesService;documents?:DocumentService;onlineSources?:OnlineSourceService;visualAssets?:VisualAssetService;documentsReady?:Promise<void>;documentStore?:DocumentRepository;courseStore?:CourseRepository;voice:Voice;speech?:SpeechProvider;models:{list:ModelInfo[];selected?:string;available?:boolean;error?:string};runSimulation(input:SimulationInput):Promise<SimulationResult>;cancelSimulations?():void;readyToClose?():void};
 const id=z.string().min(1).max(160).regex(/^[\w:.-]+$/);
 const values=controlValuesSchema;
 const notesTarget=z.object({sessionId:id,notesId:z.string().uuid()}).strict();
@@ -41,12 +42,13 @@ const simulation=z.object({runId:id,artifact:simulationArtifactSchema,action:z.e
 export function registerIpc(services:Services){
   const {window,auth,provider,store,coordinator,voice,models}=services;
   const admissions=new Map<string,AbortController>();let disposed=false;
+  const universeAdmissions=new Map<string,{objectId:string;snapshotId:string;controller:AbortController;promise:Promise<any>}>();
   const onlineRequests=new Map<string,AbortController>();
   const cancelOnline=(requestId:string)=>{onlineRequests.get(requestId)?.abort();onlineRequests.delete(requestId);};
   const cancelOnlineRequests=()=>{for(const requestId of [...onlineRequests.keys()])cancelOnline(requestId);};
   const alive=()=>{if(disposed||window.isDestroyed())throw new Error('Canvas Atlas is closing.');};
-  const cancelAdmission=(requestId:string)=>{admissions.get(requestId)?.abort();admissions.delete(requestId);services.safety?.cancel(`admission:${requestId}`);};
-  const cancelAdmissions=()=>{for(const requestId of [...admissions.keys()])cancelAdmission(requestId);};
+  const cancelAdmission=(requestId:string)=>{universeAdmissions.get(requestId)?.controller.abort();admissions.get(requestId)?.abort();admissions.delete(requestId);services.safety?.cancel(`admission:${requestId}`);};
+  const cancelAdmissions=()=>{for(const requestId of new Set([...admissions.keys(),...universeAdmissions.keys()]))cancelAdmission(requestId);};
   const onClosed=()=>{disposed=true;cancelAdmissions();cancelOnlineRequests();};window.once?.('closed',onClosed);
   const cancelTeaching=()=>{cancelAdmissions();cancelOnlineRequests();services.safety?.cancelAll();coordinator.cancelAll();services.planner?.cancelAll();services.courses?.cancelAll();services.notes?.cancelAll();};
   const onlineTask=async<T>(requestId:string,work:(signal:AbortSignal)=>Promise<T>)=>{alive();cancelOnline(requestId);if(onlineRequests.size>=4)throw Error('An online source request is already waiting. Cancel it before starting another.');const controller=new AbortController();onlineRequests.set(requestId,controller);try{const result=await work(controller.signal);controller.signal.throwIfAborted();alive();return result;}finally{if(onlineRequests.get(requestId)===controller)onlineRequests.delete(requestId);}};
@@ -130,6 +132,23 @@ export function registerIpc(services:Services){
     recoverLessonNotes:async(value:unknown)=>{const input=z.object({sessionId:id}).strict().parse(value);await ensureLesson(input.sessionId);alive();return requireService(services.notes).recoverLegacy(input.sessionId);},
     listLessonNotes:value=>requireService(services.notes).history(notesHistoryRequestSchema.parse(value)),
     generateLessonNotes:(value:unknown)=>{const input=z.object({sessionId:id,mode:z.enum(['ai','local']).optional()}).strict().parse(value);return requireService(services.notes).generate(input.sessionId,async()=>{const selected=await requireTeachingModel();assertSelection(selected);},input.mode??'ai');},
+    beginUniverseLesson:(value:unknown)=>{
+      const input=beginUniverseLessonRequestSchema.parse(value);alive();
+      const current=universeAdmissions.get(input.requestId);
+      if(current){if(current.objectId!==input.objectId||current.snapshotId!==input.snapshotId)throw new Error('This request is already bound to a different Universe snapshot.');return current.promise;}
+      if(admissions.has(input.requestId))throw new Error('This request is already in progress.');
+      const controller=new AbortController();
+      const entry={objectId:input.objectId,snapshotId:input.snapshotId,controller,promise:undefined as unknown as Promise<any>};
+      universeAdmissions.set(input.requestId,entry);
+      entry.promise=(async()=>{try{
+        const existing=store.findUniverseHandoff(input);if(existing)return await ensureLesson(existing.id);
+        const selected=await requireTeachingModel();const guard=()=>{controller.signal.throwIfAborted();alive();assertSelection(selected);};guard();
+        await services.documentsReady;guard();
+        const result=await requireService(services.universeHandoff).begin(input,controller.signal,guard);
+        return await ensureLesson(result.id);
+      }finally{if(universeAdmissions.get(input.requestId)===entry)universeAdmissions.delete(input.requestId);}})();
+      return entry.promise;
+    },
     cancelSafetyAdmission:value=>cancelAdmission(id.parse(value)),
     cancelLessonNotes:value=>requireService(services.notes).cancel(id.parse(value)),
     openLessonNotes:value=>{const input=notesTarget.parse(value);return requireService(services.notes).open(input.sessionId,input.notesId);},
@@ -163,7 +182,7 @@ export function registerIpc(services:Services){
     selectTeachingProvider:value=>{cancelAdmissions();cancelOnlineRequests();return requireService(services.teaching).select(teachingSelectionInputSchema.parse(value));},
     connectTeachingKey:value=>{cancelAdmissions();cancelOnlineRequests();const input=teachingKeyInputSchema.parse(value);return requireService(services.teaching).connectKey(input.providerId,input.key);},
     clearTeachingKey:value=>{cancelAdmissions();cancelOnlineRequests();return requireService(services.teaching).clearKey(apiProviderIdSchema.parse(value));},
-    signIn:async()=>{if(services.teaching){await auth.signIn();services.teaching.authChanged();if(services.teaching.id==='chatgpt')await refreshModels();const result=status();emit({type:'auth',status:result});return result;}const account=++accountGeneration;catalogRequest++;cancelTeaching();await auth.signIn();if(account!==accountGeneration)return status();models.list=[];models.available=undefined;models.error=undefined;let error:string|undefined;if(auth.status().planEnabled)try{await refreshModels();}catch(e){error=e instanceof Error?e.message:'ChatGPT models are unavailable.';}const result={...status(),...(error?{error}:{})};emit({type:'auth',status:result});return result;},
+    signIn:async()=>{cancelAdmissions();if(services.teaching){await auth.signIn();services.teaching.authChanged();if(services.teaching.id==='chatgpt')await refreshModels();const result=status();emit({type:'auth',status:result});return result;}const account=++accountGeneration;catalogRequest++;cancelTeaching();await auth.signIn();if(account!==accountGeneration)return status();models.list=[];models.available=undefined;models.error=undefined;let error:string|undefined;if(auth.status().planEnabled)try{await refreshModels();}catch(e){error=e instanceof Error?e.message:'ChatGPT models are unavailable.';}const result={...status(),...(error?{error}:{})};emit({type:'auth',status:result});return result;},
     signOut:async()=>{cancelAdmissions();if(services.teaching){await auth.signOut();services.teaching.authChanged();const result=status();emit({type:'auth',status:result});return result;}accountGeneration++;catalogRequest++;cancelTeaching();voice.cancel();services.cancelSimulations?.();models.list=[];models.available=undefined;models.error=undefined;const result=await auth.signOut();emit({type:'auth',status:result});return result;},
     getModels:async()=>{if(services.teaching)return services.teaching.getModels();if(!auth.status().planEnabled)return [];await refreshModels();return models.list;},
     setModel:async(value:unknown)=>{cancelAdmissions();const selected=z.string().min(1).max(200).parse(value);if(services.teaching){await services.teaching.select({providerId:services.teaching.id,modelId:selected});return status();}if(!auth.status().planEnabled||!models.list.some(model=>model.id===selected))throw new Error('Choose a model available to this ChatGPT account.');cancelTeaching();selectionRevision++;catalogRequest++;models.selected=selected;models.available=true;models.error=undefined;store.setPreference('selectedModel',selected);const result=status();emit({type:'auth',status:result});return result;},
@@ -175,7 +194,7 @@ export function registerIpc(services:Services){
     retryAnimation:async(value:unknown)=>{const input=z.object({sessionId:id,token:z.string().uuid()}).strict().parse(value);const selected=await requireTeachingModel();assertSelection(selected);await coordinator.retryAnimation(input);},
     sendMessage:async(value:unknown)=>{const input=message.parse(value);assertLearnerSafe(input.text,'learner-input');assertLearnerSafe(store.load(input.sessionId),'saved-content');const selected=await requireTeachingModel();assertSelection(selected);services.notes?.cancel(input.sessionId);await coordinator.send(input);},
     continueLesson:async(value:unknown)=>{const input=z.object({sessionId:id,epoch:z.number().int().min(0)}).strict().parse(value);const selected=await requireTeachingModel();assertSelection(selected);await coordinator.continueLesson(input);},
-    interrupt:value=>{const sessionId=id.parse(value);services.safety?.cancel(sessionId);coordinator.interrupt(sessionId);services.notes?.cancel(sessionId);},
+    interrupt:value=>{const sessionId=id.parse(value);services.safety?.cancel(sessionId);services.planner?.cancel(sessionId);coordinator.interrupt(sessionId);services.notes?.cancel(sessionId);},
     presentProgress:async(value:unknown)=>{const input=z.object({sessionId:id,epoch:z.number().int().min(0),beatId:id,scene:canvasSchema.shape.entities,narration:z.string().max(8000),complete:z.boolean()}).strict().parse(value);assertLearnerSafe(input,'saved-content');if(!services.safety)return coordinator.presentProgress(input);const checked=await checkMutation(input.sessionId,input,input.beatId);return commitMutation(input.sessionId,checked,()=>coordinator.presentProgress(input));},
     saveScene:async(value:unknown)=>{assertBoundedJson(JSON.stringify(value),LIMITS.saveBytes,{maxNodes:LIMITS.saveNodes,maxDepth:LIMITS.envelopeDepth});const input=save.parse(value);parseScene(input.scene);assertLearnerSafe(input,'saved-content');const current=await ensureLesson(input.sessionId);if(JSON.stringify(current.scene)===JSON.stringify(input.scene)&&JSON.stringify(current.controls)===JSON.stringify(input.controls??current.controls)&&JSON.stringify(current.simulation)===JSON.stringify(input.simulation??current.simulation))return;if(!services.safety)return store.saveScene(input.sessionId,input.scene,input.controls,input.simulation);const checked=await checkMutation(input.sessionId,input);return commitMutation(input.sessionId,checked,()=>store.saveScene(input.sessionId,input.scene,input.controls,input.simulation));},
     deleteSession:async value=>{
@@ -217,10 +236,10 @@ export function registerIpc(services:Services){
     runSimulation:value=>{assertBoundedJson(JSON.stringify(value),LIMITS.simulationRequestBytes,{maxNodes:LIMITS.simulationRequestNodes,maxDepth:LIMITS.envelopeDepth});return services.runSimulation(simulation.parse(value));},
   };
   const needsMaterials=new Set(['importStudyMaterial','getDocuments','getSourceExcerpt','getSourcePreview','planCourse','getCourses','loadCourse','startCourseLesson']);
-  const teachingCommands=new Set(['startConcept','sendMessage','continueLesson','retryAnimation']);
+  const teachingCommands=new Set(['planTopic','startConcept','sendMessage','continueLesson','retryAnimation']);
   for(const [name,handler] of Object.entries(handlers))ipcMain.handle(`lc:${name}`,async(event,value,context?:unknown)=>{
     trusted(event);
-    const sourceLesson=services.documentsReady&&teachingCommands.has(name)&&value&&typeof value==='object'&&'sessionId' in value&&store.load(id.parse(value.sessionId)).plan?.sourceDocumentIds.length;
+    const sourceLesson=services.documentsReady&&teachingCommands.has(name)&&value&&typeof value==='object'&&'sessionId' in value&&(store.load(id.parse(value.sessionId)).origin?.kind==='universe'||store.load(id.parse(value.sessionId)).plan?.sourceDocumentIds.length);
     if(services.documentsReady&&(needsMaterials.has(name)||sourceLesson)){
       await services.documentsReady;
       if(window.isDestroyed())throw new Error('Canvas Atlas is closing.');

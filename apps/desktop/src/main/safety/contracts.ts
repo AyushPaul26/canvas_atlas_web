@@ -1,6 +1,6 @@
 import type {SafetySurface} from '@living-canvas/protocol';
 
-export type SafetyOperation='topic'|'follow-up'|'roadmap'|'lesson'|'continuation'|'course'|'notes'|'material'|'saved-content'|'narration'|'simulation';
+export type SafetyOperation='topic'|'follow-up'|'roadmap'|'lesson'|'continuation'|'course'|'notes'|'material'|'saved-content'|'narration'|'simulation'|'universe-guide';
 export type SafetyTask={operation:SafetyOperation;originalRequest:string;context?:unknown;subjectId?:string};
 /** Opaque backend capability: callers cannot manufacture an ALLOW verdict. */
 export type SafetyPermit={readonly token:string;readonly policyVersion:string;readonly binding:string};

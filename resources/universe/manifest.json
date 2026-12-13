@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "datasetVersion": "universe-20261114-v1",
+  "generatedAt": "2026-11-14T00:00:00.000Z",
+  "upstreamRevision": "0c5e79ae2145922e3d62223528edfc301feb3488",
+  "files": [
+    {
+      "path": "seed-objects.json",
+      "sha256": "dc03d8dcaca31d2e942ab0bd203952060ac352f5dabd2b462078626e18d900c9",
+      "bytes": 106135,
+      "rights": "NASA archive source credits and Tessa source attribution retained in seed objects."
+    },
+    {
+      "path": "archive-seed-raw.json",
+      "sha256": "8ff8ecc7c107d5cbe744a6afbcfe3abc73c2a291c60e3691711fe714c382d199",
+      "bytes": 2791,
+      "rights": "NASA archive source credits and Tessa source attribution retained in seed objects."
+    },
+    {
+      "path": "media/crab-observation.jpg",
+      "sha256": "edcf095093c1fbf761f8c848395783ac91956352ac2cdc94e82a8a0641a42485",
+      "bytes": 107130,
+      "rights": "NASA archive source credits and Tessa source attribution retained in seed objects."
+    },
+    {
+      "path": "media/provenance.json",
+      "sha256": "c5e6dd7308d5b5daea34a30210231666d001d6d6bf0613ce2f9fe28267dc9ca1",
+      "bytes": 2701,
+      "rights": "NASA archive source credits and Tessa source attribution retained in seed objects."
+    },
+    {
+      "path": "media/vela-observation.jpg",
+      "sha256": "ad27ddaff38f06bc6534b2126e387c894f83b405cc2a433655b62d083c970553",
+      "bytes": 157523,
+      "rights": "NASA archive source credits and Tessa source attribution retained in seed objects."
+    },
+    {
+      "path": "media/vela-sonification.mp3",
+      "sha256": "dc2757d7ba28027b92a0441242004f906be51d3de7029fdc510850775c74f51c",
+      "bytes": 713061,
+      "rights": "NASA archive source credits and Tessa source attribution retained in seed objects."
+    }
+  ]
+}

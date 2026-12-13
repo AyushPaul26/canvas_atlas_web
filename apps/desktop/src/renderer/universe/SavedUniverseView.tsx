@@ -1,0 +1,22 @@
+import {useEffect,useRef,useState} from 'react';
+import {Bookmark,ChevronRight} from 'lucide-react';
+import type {UniverseExploration} from '@living-canvas/protocol';
+import type {UniverseBridge} from './UniverseWorkspace';
+import {dateLabel,errorMessage} from './UniverseMedia';
+type Props={item:UniverseExploration;bridge:UniverseBridge;disabled:boolean;onOpen:()=>void;onUpdated:(item:UniverseExploration)=>void;onDeleted:()=>void};
+export default function SavedUniverseView({item,bridge,disabled,onOpen,onUpdated,onDeleted}:Props){
+ const [renaming,setRenaming]=useState(false),[confirming,setConfirming]=useState(false),[title,setTitle]=useState(item.title),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const pending=useRef(false),mounted=useRef(true),input=useRef<HTMLInputElement|null>(null),cancelDelete=useRef<HTMLButtonElement|null>(null),renameButton=useRef<HTMLButtonElement|null>(null),deleteButton=useRef<HTMLButtonElement|null>(null),restore=useRef<'rename'|'delete'|null>(null);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ useEffect(()=>{if(renaming){input.current?.focus();input.current?.select();}else if(restore.current==='rename'){renameButton.current?.focus();restore.current=null;}},[renaming]);
+ useEffect(()=>{if(confirming)cancelDelete.current?.focus();else if(restore.current==='delete'){deleteButton.current?.focus();restore.current=null;}},[confirming]);
+ const rename=async()=>{if(pending.current||disabled)return;if(!title.trim()||title.trim().length>200){setError('Enter a name between 1 and 200 characters.');input.current?.focus();return;}pending.current=true;setBusy(true);setError('');
+  try{const updated=await bridge.saveUniverseExploration({...item,title:title.trim(),updatedAt:new Date().toISOString()});if(!mounted.current)return;onUpdated(updated);restore.current='rename';setRenaming(false);}catch(error){if(mounted.current)setError(errorMessage(error));}finally{pending.current=false;if(mounted.current)setBusy(false);}
+ };
+ const remove=async()=>{if(pending.current||disabled)return;pending.current=true;setBusy(true);setError('');try{await bridge.deleteUniverseExploration(item.id);if(mounted.current)onDeleted();}catch(error){if(mounted.current)setError(errorMessage(error));}finally{pending.current=false;if(mounted.current)setBusy(false);}};
+ return <article className="uy-saved-card" aria-label={item.title}><button className="uy-saved-open" aria-label={`Reopen ${item.title}`} disabled={busy||disabled} onClick={onOpen}><Bookmark size={18}/><strong>{item.title}</strong><span>{dateLabel(item.updatedAt)} · {item.view.mode} view</span><p>{item.notes||'No personal note.'}</p><small>Snapshot {item.view.snapshotId}</small><span className="text-button">Reopen saved snapshot <ChevronRight size={13}/></span></button>
+ <div className="uy-saved-actions"><button ref={renameButton} className="text-button" disabled={busy||disabled} aria-label={`Rename saved view ${item.title}`} aria-expanded={renaming} onClick={()=>{setTitle(item.title);setError('');setConfirming(false);setRenaming(true);}}>Rename</button><button ref={deleteButton} className="text-button danger-text" disabled={busy||disabled} aria-label={`Delete saved view ${item.title}`} aria-expanded={confirming} onClick={()=>{setError('');setRenaming(false);setConfirming(true);}}>Delete</button></div>
+ {renaming&&<form className="uy-saved-editor" noValidate onSubmit={event=>{event.preventDefault();void rename();}}><label>View name<input ref={input} value={title} maxLength={200} disabled={busy} onChange={event=>setTitle(event.target.value)}/></label><div><button className="button primary compact" disabled={busy||disabled||!title.trim()}>{busy?'Saving name…':'Save name'}</button><button type="button" className="button secondary compact" disabled={busy} onClick={()=>{restore.current='rename';setRenaming(false);setError('');}}>Cancel rename</button></div></form>}
+ {confirming&&<div className="uy-saved-confirm"><p>Delete “{item.title}” and its personal note? This cannot be undone.</p><div><button ref={cancelDelete} className="button secondary compact" disabled={busy} onClick={()=>{restore.current='delete';setConfirming(false);setError('');}}>Cancel delete</button><button className="button danger compact" disabled={busy||disabled} onClick={()=>void remove()}>{busy?'Deleting…':'Confirm delete'}</button></div></div>}
+ {error&&<p role="alert" className="uy-error">{error}</p>}</article>;
+}

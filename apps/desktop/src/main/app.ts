@@ -32,6 +32,11 @@ import {SourceIndex} from './documents/source-index';
 import {LearningPlanCoordinator} from './ai/learning-plan-coordinator';
 import {CourseCoordinator} from './ai/course-coordinator';
 import {registerIpc} from './ipc-router';
+import {registerUniverseIpc} from './universe-ipc';
+import {UniverseService} from './universe/universe-service';
+import {UniverseLessonHandoff} from './universe/universe-lesson-handoff';
+import {createUniverseLessonEvidence} from './universe/universe-lesson-evidence';
+import {createUniverseCompletion} from './universe-provider';
 import {installCloseHandshake} from './close-handshake';
 import {createDesktopFetch} from './network';
 import {APPLICATION_ID,PRODUCT_NAME,resolveUserDataDirectory} from './identity';
@@ -73,13 +78,14 @@ export async function launchDesktop(options:DesktopLaunchOptions={}){
   let cancelForTeachingChange=()=>{};
   const teaching=new ProviderManager({auth,providers:{chatgpt:provider,gemini:new GeminiProvider(()=>keyStores.gemini.load()?.key,request),groq:new GroqProvider(()=>keyStores.groq.load()?.key,request)},keyStores,preferences:store,onBeforeChange:()=>cancelForTeachingChange(),onChange:()=>emit({type:'auth',status:teaching.status()})});
   const receiptKey=loadSafetyReceiptKey(join(app.getPath('userData'),'safety-receipts-key.enc'),safeStorage);
-  const safety=new SafetyGuardian({classify:(evaluation,signal)=>teaching.classifySafety(evaluation,signal),identity:()=>teaching.identity(),secret:receiptKey.secret,audit:createSafetyAudit(store),...(receiptKey.persistent?{preferences:store}:{})});
+  const safety=new SafetyGuardian({reviewMode:'local',classify:(evaluation,signal)=>teaching.classifySafety(evaluation,signal),identity:()=>teaching.identity(),secret:receiptKey.secret,audit:createSafetyAudit(store),...(receiptKey.persistent?{preferences:store}:{})});
   for(const phrase of [VOICE_PREVIEW_TEXT,'What would you like to learn today?',...LEARNING_PREFERENCE_WORDS,...Object.values(STORY_SCAFFOLD)])safety.registerTrusted(phrase);
   teaching.attachSafety(safety);
   const documentStore=new DocumentRepository(store.db),courseStore=new CourseRepository(store.db);
-  const documents=new DocumentService({safety,rootDirectory:join(app.getPath('userData'),'materials'),publication:{commit:(batchId,records,signal)=>{store.transaction(()=>{signal.throwIfAborted();for(const record of records)documentStore.saveDocument(record.manifest,record.sections);store.setPreference(`document-import:${batchId}`,JSON.stringify(records.map(record=>record.manifest.id)));signal.throwIfAborted();});},isCommitted:batchId=>store.getPreference(`document-import:${batchId}`)!==undefined},onProgress:progress=>emit({type:'document-progress',progress}),hostFactory:()=>new ElectronDocumentHost({rendererHtml:join(directory,'../renderer/document.html'),preloadPath:join(directory,'../preload/document-port-bootstrap.cjs'),devUrl:process.env.ELECTRON_RENDERER_URL?new URL('document.html',process.env.ELECTRON_RENDERER_URL).toString():undefined})});
+  const documents=new DocumentService({safety,rootDirectory:join(app.getPath('userData'),'materials'),publication:{commit:(batchId,records,signal,finalize)=>{store.transaction(()=>{signal.throwIfAborted();for(const record of records)documentStore.saveDocument(record.manifest,record.sections);finalize?.(records);store.setPreference(`document-import:${batchId}`,JSON.stringify(records.map(record=>record.manifest.id)));signal.throwIfAborted();});},isCommitted:batchId=>store.getPreference(`document-import:${batchId}`)!==undefined},onProgress:progress=>emit({type:'document-progress',progress}),hostFactory:()=>new ElectronDocumentHost({rendererHtml:join(directory,'../renderer/document.html'),preloadPath:join(directory,'../preload/document-port-bootstrap.cjs'),devUrl:process.env.ELECTRON_RENDERER_URL?new URL('document.html',process.env.ELECTRON_RENDERER_URL).toString():undefined})});
   const onlineSources=new OnlineSourceService({fetch:request,cacheDirectory:join(app.getPath('userData'),'materials','.online-cache'),userAgent:'CanvasAtlas/0.8.5 (optional learner-selected Wikipedia study sources; desktop application)',publish:async(source,signal)=>{const [manifest]=await documents.importOnlineText(source,signal);if(!manifest)throw Error('No study source was imported');return manifest;}});
   const visualAssets=new VisualAssetService({rootDirectory:app.isPackaged?join(process.resourcesPath,'resources','visual-assets'):join(app.getAppPath(),'resources','visual-assets')});
+  const universe=new UniverseService({dataDirectory:join(app.getPath('userData'),'universe'),resourceDirectory:app.isPackaged?join(process.resourcesPath,'resources','universe'):resolve(directory,'../../../../resources/universe'),fetch:request,completeGuide:createUniverseCompletion({provider:teaching,safety})});
   // Materials can be numerous; their readiness gates material operations, not home.
   const documentsReady=documents.initialize().then(async()=>{
     for(const manifest of documents.listDocuments()){
@@ -101,11 +107,14 @@ export async function launchDesktop(options:DesktopLaunchOptions={}){
   let activeSimulationRequestKey:string|undefined;
   const simulations=createSimulationService({safety,getRequestKey:()=>activeSimulationRequestKey,rendererUrl:process.env.ELECTRON_RENDERER_URL?new URL('simulation.html',process.env.ELECTRON_RENDERER_URL).toString():undefined,rendererFile:join(directory,'../renderer/simulation.html'),preloadPath:join(directory,'../preload/port-bootstrap.cjs')});
   const selectedModel=()=>teaching.status().model;
-  const planner=new LearningPlanCoordinator({safety,store,provider:teaching,model:selectedModel});
+  const universeEvidence=createUniverseLessonEvidence({documents,documentStore,sourceIndex,safety});
+  const universeHandoff=new UniverseLessonHandoff(universe,documents,store,safety);
+  const planner=new LearningPlanCoordinator({safety,store,provider:teaching,model:selectedModel,planningEvidence:(lesson,signal)=>universeEvidence(lesson,lesson.topic,signal),validateSourceRef:ref=>{documentStore.assertSourceRef(ref);}});
   const courses=new CourseCoordinator({safety,sessions:store,documents:documentStore,courses:courseStore,provider:teaching,model:selectedModel});
   const notesSpatial=new NotesSpatialCapture({parent:window,rendererPath:join(directory,'../renderer'),loadAsset:id=>visualAssets.loadApprovedVisualAsset(id)});
-  const notes=new LessonNotesService({safety,sessions:store,sourceCreditEvidence:async(sessionId)=>{const lesson=store.load(sessionId),parents:unknown[]=[],credits:string[]=[];for(const id of lesson.plan?.sourceDocumentIds??[]){const evidence=documents.getCreditEvidence(id);if(evidence.credits.length){parents.push(evidence.parent);credits.push(...evidence.credits);}}return {credits:[...new Set(credits)],parents};},coordinator:new NotesCoordinator({safety,sessions:store,provider:teaching,model:selectedModel}),pdf:new NotesPdfService({parent:window,spatialCapture:notesSpatial}),repository:new NotesRepository({safety,rootDirectory:join(app.getPath('userData'),'notes'),preferences:store})});
+  const notes=new LessonNotesService({safety,sessions:store,sourceCreditEvidence:async(sessionId)=>{const lesson=store.load(sessionId),parents:unknown[]=[],credits:string[]=[];if(lesson.origin)await universeEvidence(lesson,'Source attribution');for(const id of lesson.plan?.sourceDocumentIds??[]){const evidence=documents.getCreditEvidence(id);if(evidence.credits.length){parents.push(evidence.parent,...(evidence.parents??[]));credits.push(...evidence.credits);}}return {credits:[...new Set(credits)],parents};},coordinator:new NotesCoordinator({safety,sessions:store,provider:teaching,model:selectedModel}),pdf:new NotesPdfService({parent:window,spatialCapture:notesSpatial}),repository:new NotesRepository({safety,rootDirectory:join(app.getPath('userData'),'notes'),preferences:store})});
   const retrieveEvidence=async(lesson:import('@living-canvas/protocol').LessonSession,question:string)=>{
+    if(lesson.origin)return (await universeEvidence(lesson,question)).excerpts;
     const plan=lesson.plan;if(!plan?.sourceDocumentIds.length)return [];
     for(const id of plan.sourceDocumentIds){const source=documentStore.loadDocument(id);if(!source)throw new Error('The study material is unavailable.');await safety.inspect(source,'study-material');}
     sourceIndex.replace(plan.sourceDocumentIds.flatMap(id=>documentStore.getSections(id)));
@@ -132,12 +141,13 @@ export async function launchDesktop(options:DesktopLaunchOptions={}){
     return {beat:preparedBeat,motionEvidence:{...motion,artifactId:artifact.id,artifactDigest:artifactDigest(artifact),initialControlsDigest:artifactDigest(values),requestKey,validated:true}};
   }});
 
-  cancelForTeachingChange=()=>{router.cancelOnlineRequests();safety.cancelAll();coordinator.cancelAll();planner.cancelAll();courses.cancelAll();notes.cancelAll();voice.cancel();simulations.cancelAll();};
+  cancelForTeachingChange=()=>{universe.cancelAll();router.cancelOnlineRequests();safety.cancelAll();coordinator.cancelAll();planner.cancelAll();courses.cancelAll();notes.cancelAll();voice.cancel();simulations.cancelAll();};
   const closing=installCloseHandshake(window,emit);
   const dataDirectory=app.getPath('userData');
   const runtime={version:app.getVersion(),workspace:(resolve(dataDirectory).toLowerCase()===resolve(resolveUserDataDirectory(app.getPath('appData'))).toLowerCase()?'primary':'separate') as 'primary'|'separate',dataDirectory};
-  const router=registerIpc({runtime,safety,window,auth,provider,teaching,store,coordinator,planner,courses,notes,documents,onlineSources,visualAssets,documentsReady,documentStore,courseStore,voice,speech:voice,models,runSimulation:input=>simulations.run(input),cancelSimulations:()=>simulations.cancelAll(),readyToClose:()=>closing.acknowledge()});
-  const dispose=()=>{if(disposed)return;disposed=true;safety.dispose();closing.dispose();router.dispose();notes.dispose();teaching.dispose();coordinator.cancelAll();planner.cancelAll();courses.cancelAll();voice.dispose();simulations.dispose();store.close();};
+  const router=registerIpc({runtime,safety,window,auth,provider,teaching,store,coordinator,planner,universeHandoff,courses,notes,documents,onlineSources,visualAssets,documentsReady,documentStore,courseStore,voice,speech:voice,models,runSimulation:input=>simulations.run(input),cancelSimulations:()=>simulations.cancelAll(),readyToClose:()=>closing.acknowledge()});
+  const universeRouter=registerUniverseIpc({window,service:universe,openExternal:url=>shell.openExternal(url)});
+  const dispose=()=>{if(disposed)return;disposed=true;universeRouter.dispose();universe.dispose();safety.dispose();closing.dispose();router.dispose();notes.dispose();teaching.dispose();coordinator.cancelAll();planner.cancelAll();courses.cancelAll();voice.dispose();simulations.dispose();store.close();};
   window.on('closed',dispose);
   startup.mark('services-ready');
   if(process.env.ELECTRON_RENDERER_URL)await window.loadURL(process.env.ELECTRON_RENDERER_URL);else await window.loadFile(join(directory,'../renderer/index.html'));

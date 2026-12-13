@@ -1,0 +1,45 @@
+{
+  "assets": [
+    {
+      "file": "vela-sonification.mp3",
+      "sourceUrl": "https://chandra.cfa.harvard.edu/photo/2024/ar/ar_vela_composite.mp4",
+      "sourcePage": "https://chandra.cfa.harvard.edu/sound/vela.html",
+      "sourceSha256": "fd9f76cb59e11c6e2a4a2e35d2bf829db8a98358dcc350ddf0e287eba80d8876",
+      "sha256": "dc2757d7ba28027b92a0441242004f906be51d3de7029fdc510850775c74f51c",
+      "bytes": 713061,
+      "retrievedAt": "2026-11-14T10:08:35.483102+00:00",
+      "publishedAt": "2024-04-18",
+      "observations": "Eight pointings between June and September 2010",
+      "transformation": "Audio extracted from the complete official MP4 sonification, transcoded to MP3 with FFmpeg libmp3lame q3. No generated audio or timing edits.",
+      "credit": "Sonification: NASA/CXC/SAO/K. Arcand, SYSTEM Sounds (M. Russo, A. Santaguida). X-ray: NASA/CXC/SAO; Optical: NASA/ESA/STScI.",
+      "usePolicy": "https://chandra.cfa.harvard.edu/photo/image_use.html",
+      "description": "Brightness maps to volume; distance from center maps to pitch. This is data translated to sound, not a recording in space."
+    },
+    {
+      "file": "vela-observation.jpg",
+      "sourceUrl": "https://chandra.cfa.harvard.edu/photo/2024/ar/ar_vela.jpg",
+      "sourcePage": "https://chandra.cfa.harvard.edu/photo/2024/ar/",
+      "sha256": "ad27ddaff38f06bc6534b2126e387c894f83b405cc2a433655b62d083c970553",
+      "bytes": 157523,
+      "retrievedAt": "2026-11-14T10:09:18.541514+00:00",
+      "publishedAt": "2024-04-18",
+      "observations": "8 pointings between June and September 2010",
+      "transformation": "Unmodified published JPEG. X-ray and optical composite, not natural-color visible light.",
+      "credit": "X-ray: NASA/CXC/SAO; Optical: NASA/ESA/STScI; Image processing: NASA/CXC/SAO/J. Schmidt, K. Arcand",
+      "usePolicy": "https://chandra.cfa.harvard.edu/photo/image_use.html"
+    },
+    {
+      "file": "crab-observation.jpg",
+      "sourceUrl": "https://chandra.cfa.harvard.edu/photo/2018/crab/crab_w22.jpg",
+      "sourcePage": "https://chandra.cfa.harvard.edu/photo/2018/crab/",
+      "sha256": "edcf095093c1fbf761f8c848395783ac91956352ac2cdc94e82a8a0641a42485",
+      "bytes": 107130,
+      "retrievedAt": "2026-11-14T10:16:00.000Z",
+      "publishedAt": "2018-03-14",
+      "observations": "Composite from multiple Chandra, Hubble and Spitzer observations. No single observation timestamp is asserted.",
+      "transformation": "Unmodified published JPEG.",
+      "credit": "X-ray: NASA/CXC/SAO; Optical: NASA/STScI; Infrared: NASA/JPL-Caltech",
+      "usePolicy": "https://chandra.cfa.harvard.edu/photo/image_use.html"
+    }
+  ]
+}

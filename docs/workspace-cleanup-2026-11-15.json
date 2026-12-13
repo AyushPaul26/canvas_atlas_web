@@ -1,0 +1,2445 @@
+{
+  "date": "2026-11-15",
+  "workspace": "C:\\Users\\Ayush Paul\\Desktop\\my fav project\\learner guide",
+  "before_bytes": 32832866498,
+  "after_bytes_excluding_this_report": 1428066391,
+  "freed_bytes_before_report": 31404800107,
+  "reduction_percent": 95.65,
+  "before_file_count": 68199,
+  "after_file_count_excluding_this_report": 11265,
+  "current_build": {
+    "relativeExe": "release/local-learning-patched-0.8.9/win-unpacked/Canvas Atlas.exe",
+    "sha256": "5562cea9b822a0535a4c4230f275e211b5734e646a47ad07ea89a0ba2cf82c18",
+    "version": "0.8.9"
+  },
+  "demo_video": {
+    "bytes": 14560277,
+    "sha256": "2d7510459ff65b0178b17aff4372120000ae5bdeae25d807d7fef21b2dc82026"
+  },
+  "verification": {
+    "source_files_sha256_unchanged": 580,
+    "protected_files_sha256_unchanged": 10,
+    "relocated_backup_files_sha256_verified": 152,
+    "typecheck": "passed before dependency deletion",
+    "build": "passed before dependency/output deletion",
+    "launcher_tests": "17/17 passed with native Windows fixture permissions",
+    "remaining_release_children": [
+      "current-build.json",
+      "local-learning-patched-0.8.9"
+    ],
+    "errors": [],
+    "tracked_git_status_unchanged": true
+  },
+  "remaining_directories": [
+    {
+      "path": ".",
+      "bytes": 1428066391,
+      "files": 11265
+    },
+    {
+      "path": "living-canvas",
+      "bytes": 1185437560,
+      "files": 2083
+    },
+    {
+      "path": "living-canvas\\release",
+      "bytes": 677084461,
+      "files": 126
+    },
+    {
+      "path": "living-canvas\\release\\local-learning-patched-0.8.9",
+      "bytes": 677084269,
+      "files": 125
+    },
+    {
+      "path": "living-canvas\\demo-production",
+      "bytes": 430629566,
+      "files": 167
+    },
+    {
+      "path": "living-canvas\\demo-production\\raw",
+      "bytes": 348232056,
+      "files": 11
+    },
+    {
+      "path": "Know your universe",
+      "bytes": 191900774,
+      "files": 6129
+    },
+    {
+      "path": "Know your universe\\.git",
+      "bytes": 67912446,
+      "files": 28
+    },
+    {
+      "path": "Know your universe\\.git\\objects",
+      "bytes": 67214711,
+      "files": 3
+    },
+    {
+      "path": "living-canvas\\private",
+      "bytes": 64966612,
+      "files": 175
+    },
+    {
+      "path": "Know your universe\\runs",
+      "bytes": 59708037,
+      "files": 5833
+    },
+    {
+      "path": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15",
+      "bytes": 57630547,
+      "files": 151
+    },
+    {
+      "path": "living-canvas\\demo-production\\music",
+      "bytes": 57608259,
+      "files": 4
+    },
+    {
+      "path": "Know your universe\\demo",
+      "bytes": 45222649,
+      "files": 39
+    },
+    {
+      "path": "Know your universe\\demo\\data",
+      "bytes": 45222649,
+      "files": 39
+    },
+    {
+      "path": "graphify",
+      "bytes": 43589022,
+      "files": 2004
+    },
+    {
+      "path": "Know your universe\\runs\\2026-11-03",
+      "bytes": 26010538,
+      "files": 2399
+    },
+    {
+      "path": "Know your universe\\runs\\2026-11-02",
+      "bytes": 25648101,
+      "files": 2854
+    },
+    {
+      "path": "Know your universe\\survey",
+      "bytes": 16995725,
+      "files": 2
+    },
+    {
+      "path": "living-canvas\\demo-production\\output",
+      "bytes": 15163856,
+      "files": 6
+    },
+    {
+      "path": "graphify\\.git",
+      "bytes": 13926124,
+      "files": 915
+    },
+    {
+      "path": "graphify\\.git\\objects",
+      "bytes": 13781918,
+      "files": 892
+    },
+    {
+      "path": "graphify\\docs",
+      "bytes": 10210312,
+      "files": 44
+    },
+    {
+      "path": "Know your universe\\runs\\2026-11-04",
+      "bytes": 7986836,
+      "files": 578
+    },
+    {
+      "path": "canvas-atlas-public",
+      "bytes": 7015718,
+      "files": 1043
+    },
+    {
+      "path": "living-canvas\\demo-production\\audio",
+      "bytes": 6999839,
+      "files": 26
+    },
+    {
+      "path": "living-canvas\\private\\session-backups",
+      "bytes": 6902286,
+      "files": 16
+    },
+    {
+      "path": "graphify\\tests",
+      "bytes": 5757165,
+      "files": 561
+    },
+    {
+      "path": "graphify\\graphify",
+      "bytes": 5641660,
+      "files": 233
+    },
+    {
+      "path": "graphify\\worked",
+      "bytes": 4436385,
+      "files": 36
+    },
+    {
+      "path": "graphify\\worked\\rsl-siege-manager",
+      "bytes": 4007817,
+      "files": 6
+    },
+    {
+      "path": "living-canvas\\.superpowers",
+      "bytes": 3567662,
+      "files": 442
+    },
+    {
+      "path": "living-canvas\\.superpowers\\sdd",
+      "bytes": 3567662,
+      "files": 442
+    },
+    {
+      "path": "living-canvas\\.git",
+      "bytes": 2512900,
+      "files": 593
+    },
+    {
+      "path": "living-canvas\\.git\\objects",
+      "bytes": 2428780,
+      "files": 570
+    },
+    {
+      "path": "canvas-atlas-public\\.git",
+      "bytes": 2320178,
+      "files": 564
+    },
+    {
+      "path": "canvas-atlas-public\\.git\\objects",
+      "bytes": 2238916,
+      "files": 539
+    },
+    {
+      "path": "living-canvas\\demo-production\\graphics",
+      "bytes": 2049168,
+      "files": 51
+    },
+    {
+      "path": "living-canvas\\docs",
+      "bytes": 1939946,
+      "files": 100
+    },
+    {
+      "path": "graphify\\tools",
+      "bytes": 1826389,
+      "files": 175
+    },
+    {
+      "path": "graphify\\tools\\skillgen",
+      "bytes": 1826389,
+      "files": 174
+    },
+    {
+      "path": "living-canvas\\apps",
+      "bytes": 1606324,
+      "files": 177
+    },
+    {
+      "path": "canvas-atlas-public\\apps",
+      "bytes": 1606324,
+      "files": 177
+    },
+    {
+      "path": "living-canvas\\apps\\desktop",
+      "bytes": 1588532,
+      "files": 170
+    },
+    {
+      "path": "canvas-atlas-public\\apps\\desktop",
+      "bytes": 1588532,
+      "files": 170
+    },
+    {
+      "path": "graphify\\graphify\\extractors",
+      "bytes": 1453336,
+      "files": 37
+    },
+    {
+      "path": "graphify\\docs\\translations",
+      "bytes": 1255070,
+      "files": 31
+    },
+    {
+      "path": "living-canvas\\resources",
+      "bytes": 1234611,
+      "files": 22
+    },
+    {
+      "path": "canvas-atlas-public\\resources",
+      "bytes": 1234611,
+      "files": 22
+    },
+    {
+      "path": "living-canvas\\tests",
+      "bytes": 1203502,
+      "files": 194
+    },
+    {
+      "path": "canvas-atlas-public\\tests",
+      "bytes": 1203502,
+      "files": 194
+    },
+    {
+      "path": "living-canvas\\resources\\universe",
+      "bytes": 1102823,
+      "files": 8
+    },
+    {
+      "path": "canvas-atlas-public\\resources\\universe",
+      "bytes": 1102823,
+      "files": 8
+    },
+    {
+      "path": "graphify\\graphify\\skills",
+      "bytes": 672985,
+      "files": 112
+    },
+    {
+      "path": "living-canvas\\docs\\voice-samples",
+      "bytes": 571022,
+      "files": 3
+    },
+    {
+      "path": "graphify\\docs\\community",
+      "bytes": 511488,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\tests\\unit",
+      "bytes": 497271,
+      "files": 87
+    },
+    {
+      "path": "canvas-atlas-public\\tests\\unit",
+      "bytes": 497271,
+      "files": 87
+    },
+    {
+      "path": "living-canvas\\docs\\superpowers",
+      "bytes": 491906,
+      "files": 41
+    },
+    {
+      "path": "living-canvas\\docs\\frontend-evidence",
+      "bytes": 466202,
+      "files": 8
+    },
+    {
+      "path": "Know your universe\\site",
+      "bytes": 458007,
+      "files": 40
+    },
+    {
+      "path": "Know your universe\\research",
+      "bytes": 453610,
+      "files": 42
+    },
+    {
+      "path": "Know your universe\\research\\scratch-model",
+      "bytes": 453610,
+      "files": 42
+    },
+    {
+      "path": "living-canvas\\tests\\integration",
+      "bytes": 391107,
+      "files": 56
+    },
+    {
+      "path": "canvas-atlas-public\\tests\\integration",
+      "bytes": 391107,
+      "files": 56
+    },
+    {
+      "path": "Know your universe\\pipeline",
+      "bytes": 362444,
+      "files": 27
+    },
+    {
+      "path": "Know your universe\\site\\src",
+      "bytes": 316621,
+      "files": 22
+    },
+    {
+      "path": "living-canvas\\packages",
+      "bytes": 309466,
+      "files": 66
+    },
+    {
+      "path": "canvas-atlas-public\\packages",
+      "bytes": 309466,
+      "files": 66
+    },
+    {
+      "path": "living-canvas\\private\\model-audit-20261022-221820",
+      "bytes": 283448,
+      "files": 3
+    },
+    {
+      "path": "living-canvas\\demo-production\\python-libs",
+      "bytes": 256317,
+      "files": 10
+    },
+    {
+      "path": "living-canvas\\tests\\e2e",
+      "bytes": 240831,
+      "files": 31
+    },
+    {
+      "path": "canvas-atlas-public\\tests\\e2e",
+      "bytes": 240831,
+      "files": 31
+    },
+    {
+      "path": "Know your universe\\video",
+      "bytes": 222853,
+      "files": 26
+    },
+    {
+      "path": "Know your universe\\finetune",
+      "bytes": 216372,
+      "files": 31
+    },
+    {
+      "path": "Know your universe\\video\\film",
+      "bytes": 200289,
+      "files": 20
+    },
+    {
+      "path": "graphify\\worked\\httpx",
+      "bytes": 194533,
+      "files": 10
+    },
+    {
+      "path": "graphify\\worked\\karpathy-repos",
+      "bytes": 152160,
+      "files": 4
+    },
+    {
+      "path": "Know your universe\\tools",
+      "bytes": 138610,
+      "files": 23
+    },
+    {
+      "path": "living-canvas\\resources\\models",
+      "bytes": 124827,
+      "files": 8
+    },
+    {
+      "path": "canvas-atlas-public\\resources\\models",
+      "bytes": 124827,
+      "files": 8
+    },
+    {
+      "path": "living-canvas\\packages\\protocol",
+      "bytes": 101002,
+      "files": 26
+    },
+    {
+      "path": "canvas-atlas-public\\packages\\protocol",
+      "bytes": 101002,
+      "files": 26
+    },
+    {
+      "path": "docs",
+      "bytes": 96355,
+      "files": 5
+    },
+    {
+      "path": "docs\\superpowers",
+      "bytes": 96355,
+      "files": 5
+    },
+    {
+      "path": "Know your universe\\agent",
+      "bytes": 90864,
+      "files": 24
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit",
+      "bytes": 85467,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\packages\\teacher",
+      "bytes": 78691,
+      "files": 13
+    },
+    {
+      "path": "canvas-atlas-public\\packages\\teacher",
+      "bytes": 78691,
+      "files": 13
+    },
+    {
+      "path": "living-canvas\\tests\\fixtures",
+      "bytes": 73104,
+      "files": 19
+    },
+    {
+      "path": "canvas-atlas-public\\tests\\fixtures",
+      "bytes": 73104,
+      "files": 19
+    },
+    {
+      "path": "graphify\\tests\\fixtures",
+      "bytes": 71322,
+      "files": 121
+    },
+    {
+      "path": "graphify\\graphifyy.egg-info",
+      "bytes": 68477,
+      "files": 6
+    },
+    {
+      "path": "docs\\superpowers\\plans",
+      "bytes": 68045,
+      "files": 4
+    },
+    {
+      "path": "Know your universe\\runs\\benchmarks",
+      "bytes": 62562,
+      "files": 2
+    },
+    {
+      "path": "graphify\\worked\\mixed-corpus",
+      "bytes": 61954,
+      "files": 8
+    },
+    {
+      "path": "Know your universe\\agent\\prompts",
+      "bytes": 57202,
+      "files": 14
+    },
+    {
+      "path": "living-canvas\\packages\\scene",
+      "bytes": 54960,
+      "files": 10
+    },
+    {
+      "path": "canvas-atlas-public\\packages\\scene",
+      "bytes": 54960,
+      "files": 10
+    },
+    {
+      "path": "graphify\\docs\\superpowers",
+      "bytes": 47719,
+      "files": 2
+    },
+    {
+      "path": "graphify\\graphify\\exporters",
+      "bytes": 46229,
+      "files": 4
+    },
+    {
+      "path": "living-canvas\\scripts",
+      "bytes": 44552,
+      "files": 7
+    },
+    {
+      "path": "canvas-atlas-public\\scripts",
+      "bytes": 44552,
+      "files": 7
+    },
+    {
+      "path": "living-canvas\\packages\\simulation",
+      "bytes": 39928,
+      "files": 6
+    },
+    {
+      "path": "canvas-atlas-public\\packages\\simulation",
+      "bytes": 39928,
+      "files": 6
+    },
+    {
+      "path": "living-canvas\\packages\\voice",
+      "bytes": 34885,
+      "files": 11
+    },
+    {
+      "path": "canvas-atlas-public\\packages\\voice",
+      "bytes": 34885,
+      "files": 11
+    },
+    {
+      "path": "Know your universe\\site\\worker",
+      "bytes": 32219,
+      "files": 4
+    },
+    {
+      "path": "docs\\superpowers\\specs",
+      "bytes": 28310,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\.git\\hooks",
+      "bytes": 26788,
+      "files": 14
+    },
+    {
+      "path": "Know your universe\\.git\\hooks",
+      "bytes": 26788,
+      "files": 14
+    },
+    {
+      "path": "graphify\\.git\\hooks",
+      "bytes": 26788,
+      "files": 14
+    },
+    {
+      "path": "canvas-atlas-public\\.git\\hooks",
+      "bytes": 26788,
+      "files": 14
+    },
+    {
+      "path": "graphify\\.github",
+      "bytes": 25470,
+      "files": 13
+    },
+    {
+      "path": "graphify\\worked\\example",
+      "bytes": 19921,
+      "files": 8
+    },
+    {
+      "path": "graphify\\.github\\workflows",
+      "bytes": 16712,
+      "files": 5
+    },
+    {
+      "path": "Know your universe\\tests",
+      "bytes": 14721,
+      "files": 5
+    },
+    {
+      "path": "Know your universe\\predictions",
+      "bytes": 12995,
+      "files": 2
+    },
+    {
+      "path": "Know your universe\\serve",
+      "bytes": 11030,
+      "files": 2
+    },
+    {
+      "path": "graphify\\scripts",
+      "bytes": 11025,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\apps\\document-host",
+      "bytes": 10769,
+      "files": 4
+    },
+    {
+      "path": "canvas-atlas-public\\apps\\document-host",
+      "bytes": 10769,
+      "files": 4
+    },
+    {
+      "path": "Know your universe\\site\\scripts",
+      "bytes": 10132,
+      "files": 5
+    },
+    {
+      "path": "graphify\\graphify\\pi",
+      "bytes": 9997,
+      "files": 2
+    },
+    {
+      "path": "Know your universe\\video\\record",
+      "bytes": 9135,
+      "files": 2
+    },
+    {
+      "path": "living-canvas\\apps\\simulation-host",
+      "bytes": 7023,
+      "files": 3
+    },
+    {
+      "path": "canvas-atlas-public\\apps\\simulation-host",
+      "bytes": 7023,
+      "files": 3
+    },
+    {
+      "path": "graphify\\graphify\\always_on",
+      "bytes": 6354,
+      "files": 6
+    },
+    {
+      "path": "graphify\\.github\\ISSUE_TEMPLATE",
+      "bytes": 5119,
+      "files": 3
+    },
+    {
+      "path": "canvas-atlas-public\\docs",
+      "bytes": 4604,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\resources\\licenses",
+      "bytes": 4471,
+      "files": 4
+    },
+    {
+      "path": "canvas-atlas-public\\resources\\licenses",
+      "bytes": 4471,
+      "files": 4
+    },
+    {
+      "path": "living-canvas\\resources\\voice",
+      "bytes": 2455,
+      "files": 1
+    },
+    {
+      "path": "canvas-atlas-public\\resources\\voice",
+      "bytes": 2455,
+      "files": 1
+    },
+    {
+      "path": "Know your universe\\site\\migrations",
+      "bytes": 1320,
+      "files": 3
+    },
+    {
+      "path": "graphify\\.github\\DISCUSSION_TEMPLATE",
+      "bytes": 1258,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\tests\\smoke",
+      "bytes": 1189,
+      "files": 1
+    },
+    {
+      "path": "canvas-atlas-public\\tests\\smoke",
+      "bytes": 1189,
+      "files": 1
+    },
+    {
+      "path": "canvas-atlas-public\\.git\\logs",
+      "bytes": 586,
+      "files": 3
+    },
+    {
+      "path": "Know your universe\\.git\\logs",
+      "bytes": 558,
+      "files": 3
+    },
+    {
+      "path": "living-canvas\\.git\\logs",
+      "bytes": 384,
+      "files": 2
+    },
+    {
+      "path": "graphify\\.git\\logs",
+      "bytes": 384,
+      "files": 2
+    },
+    {
+      "path": "living-canvas\\.git\\info",
+      "bytes": 240,
+      "files": 1
+    },
+    {
+      "path": "Know your universe\\.git\\info",
+      "bytes": 240,
+      "files": 1
+    },
+    {
+      "path": "graphify\\.git\\info",
+      "bytes": 240,
+      "files": 1
+    },
+    {
+      "path": "canvas-atlas-public\\.git\\info",
+      "bytes": 240,
+      "files": 1
+    },
+    {
+      "path": "canvas-atlas-public\\.git\\refs",
+      "bytes": 82,
+      "files": 2
+    },
+    {
+      "path": "Know your universe\\.git\\refs",
+      "bytes": 71,
+      "files": 2
+    },
+    {
+      "path": "living-canvas\\.git\\refs",
+      "bytes": 41,
+      "files": 1
+    },
+    {
+      "path": "graphify\\.git\\refs",
+      "bytes": 41,
+      "files": 1
+    },
+    {
+      "path": "living-canvas\\resources\\visual-assets",
+      "bytes": 35,
+      "files": 1
+    },
+    {
+      "path": "canvas-atlas-public\\resources\\visual-assets",
+      "bytes": 35,
+      "files": 1
+    }
+  ],
+  "deleted": [
+    {
+      "path": "graphify-analysis",
+      "bytes": 10509719,
+      "reason": "Historical generated source analysis"
+    },
+    {
+      "path": ".graphify-venv",
+      "bytes": 162366899,
+      "reason": "Reinstallable optional Python environment"
+    },
+    {
+      "path": "living-canvas\\.test-tmp",
+      "bytes": 4572474320,
+      "reason": "Test profiles/downloads; real lesson backups copied and verified"
+    },
+    {
+      "path": "living-canvas\\.voice-test-tmp",
+      "bytes": 0,
+      "reason": "Temporary voice-test fixtures"
+    },
+    {
+      "path": "living-canvas\\test-results",
+      "bytes": 45,
+      "reason": "Generated test results"
+    },
+    {
+      "path": "living-canvas\\test-results-shell",
+      "bytes": 45,
+      "reason": "Generated test results"
+    },
+    {
+      "path": "living-canvas\\graphify-out",
+      "bytes": 581494,
+      "reason": "Generated source analysis"
+    },
+    {
+      "path": "living-canvas\\node_modules",
+      "bytes": 1089380394,
+      "reason": "Reinstallable npm dependencies"
+    },
+    {
+      "path": "living-canvas\\release\\ai-providers",
+      "bytes": 719280172,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\builder-debug.yml",
+      "bytes": 866,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\Canvas Atlas Setup 0.1.0.exe",
+      "bytes": 128039799,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\Canvas Atlas Setup 0.1.0.exe.blockmap",
+      "bytes": 134791,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\chatgpt-notes-fix",
+      "bytes": 719408124,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\detailed-teaching",
+      "bytes": 826614527,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\elevenlabs",
+      "bytes": 719400826,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\gemini-stream-fix",
+      "bytes": 719284094,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\gnani-0.8.4",
+      "bytes": 826873282,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\gnani-audio-0.8.5",
+      "bytes": 826877698,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\gnani-recovery-0.8.6",
+      "bytes": 827357825,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\groq-compat",
+      "bytes": 719284125,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\install-latest",
+      "bytes": 163177720,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\intent-guardian",
+      "bytes": 826613768,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\know-your-universe-0.8.9",
+      "bytes": 665633470,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\learner-safety",
+      "bytes": 719405685,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\learning-speed",
+      "bytes": 826626213,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\lesson-notes",
+      "bytes": 719364390,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\lesson-reliability-0.8.7",
+      "bytes": 827390747,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\lesson-reliability-0.8.7-final",
+      "bytes": 827392136,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\Living Canvas Setup 0.1.0.exe",
+      "bytes": 127973929,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\Living Canvas Setup 0.1.0.exe.blockmap",
+      "bytes": 134727,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\local-learning-0.8.9",
+      "bytes": 438272769,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\local-learning-ready-0.8.9",
+      "bytes": 386033890,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\notes-3d-0.8.9",
+      "bytes": 827495282,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\notes-3d-0.8.9-final",
+      "bytes": 828494991,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\notes-recovery-0.8.8",
+      "bytes": 827392107,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\personalized",
+      "bytes": 664378320,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\reliability-0.8.1",
+      "bytes": 826806066,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\repairs-0.8.2",
+      "bytes": 2074742797,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\repairs-0.8.3",
+      "bytes": 826837919,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\startup-fix",
+      "bytes": 719359687,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\teaching-refinement",
+      "bytes": 835429952,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\universe-learning-0.8.9",
+      "bytes": 666051340,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\universe-review-fix-0.8.9",
+      "bytes": 666052704,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\visual-companion",
+      "bytes": 719356855,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\visual-refinement",
+      "bytes": 826525826,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\release\\win-unpacked",
+      "bytes": 664136507,
+      "reason": "Historical release/installer or packaging diagnostics"
+    },
+    {
+      "path": "living-canvas\\demo-production\\edit-work",
+      "bytes": 79024,
+      "reason": "Intermediate draft edit"
+    },
+    {
+      "path": "living-canvas\\demo-production\\first-half-work",
+      "bytes": 44831,
+      "reason": "Intermediate early edit"
+    },
+    {
+      "path": "living-canvas\\demo-production\\checks",
+      "bytes": 28000170,
+      "reason": "Generated preview/QC files; final verification copied to output"
+    },
+    {
+      "path": "graphify\\graphify\\__pycache__",
+      "bytes": 2074033,
+      "reason": "Generated bytecode or analysis/test cache"
+    },
+    {
+      "path": "living-canvas\\demo-production\\__pycache__",
+      "bytes": 37761,
+      "reason": "Generated bytecode or analysis/test cache"
+    },
+    {
+      "path": "living-canvas\\apps\\desktop\\node_modules",
+      "bytes": 13895842,
+      "reason": "Reinstallable workspace npm dependencies"
+    },
+    {
+      "path": "living-canvas\\apps\\desktop\\out",
+      "bytes": 21921844,
+      "reason": "Regenerable compiled output"
+    },
+    {
+      "path": "living-canvas\\demo-production\\raw\\app-take-01.mkv",
+      "bytes": 0,
+      "reason": "Empty failed recording"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\assembled.mp4",
+      "bytes": 13049361,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\brand.txt",
+      "bytes": 12,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\concat.log",
+      "bytes": 4501,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\music.log",
+      "bytes": 72,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-000.log",
+      "bytes": 0,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-000.mp4",
+      "bytes": 55879,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-000.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-001.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-001.mp4",
+      "bytes": 482293,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-001.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-002.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-002.mp4",
+      "bytes": 165235,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-002.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-003.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-003.mp4",
+      "bytes": 580358,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-003.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-004.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-004.mp4",
+      "bytes": 203384,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-004.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-005.log",
+      "bytes": 171,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-005.mp4",
+      "bytes": 502737,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-005.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-006.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-006.mp4",
+      "bytes": 607310,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-006.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-007.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-007.mp4",
+      "bytes": 604335,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-007.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-008.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-008.mp4",
+      "bytes": 184893,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-008.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-009.log",
+      "bytes": 171,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-009.mp4",
+      "bytes": 891375,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-009.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-010.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-010.mp4",
+      "bytes": 228600,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-010.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-011.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-011.mp4",
+      "bytes": 138651,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-011.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-012.log",
+      "bytes": 520,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-012.mp4",
+      "bytes": 2293856,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-012.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-013.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-013.mp4",
+      "bytes": 218913,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-013.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-014.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-014.mp4",
+      "bytes": 135877,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-014.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-015.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-015.mp4",
+      "bytes": 121262,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-015.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-016.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-016.mp4",
+      "bytes": 765939,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-016.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-017.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-017.mp4",
+      "bytes": 706695,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-017.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-018.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-018.mp4",
+      "bytes": 522541,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-018.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-019.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-019.mp4",
+      "bytes": 133155,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-019.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-020.log",
+      "bytes": 99,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-020.mp4",
+      "bytes": 157252,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-020.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-021.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-021.mp4",
+      "bytes": 293159,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-021.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-022.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-022.mp4",
+      "bytes": 511916,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-022.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-023.log",
+      "bytes": 171,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-023.mp4",
+      "bytes": 628983,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-023.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-024.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-024.mp4",
+      "bytes": 591159,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-024.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-025.log",
+      "bytes": 70,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-025.mp4",
+      "bytes": 651953,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-025.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-026.log",
+      "bytes": 169,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-026.mp4",
+      "bytes": 654393,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-026.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-027.log",
+      "bytes": 0,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-027.mp4",
+      "bytes": 52623,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segment-027.sha256",
+      "bytes": 64,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "living-canvas\\demo-production\\final-edit\\segments.ffconcat",
+      "bytes": 3438,
+      "reason": "Intermediate render; keep commands.json final timing source"
+    },
+    {
+      "path": "graphify\\graphify\\extractors\\__pycache__",
+      "bytes": 1187461,
+      "reason": "Generated bytecode or analysis/test cache"
+    },
+    {
+      "path": "graphify\\graphify\\exporters\\__pycache__",
+      "bytes": 46949,
+      "reason": "Generated bytecode or analysis/test cache"
+    },
+    {
+      "path": "living-canvas\\demo-production\\python-libs\\pyaudiowpatch\\__pycache__",
+      "bytes": 47116,
+      "reason": "Generated bytecode or analysis/test cache"
+    }
+  ],
+  "failed_deletions": [],
+  "preserved_backups": [
+    {
+      "from": "living-canvas\\.test-tmp\\gnani-recovery-install\\backup-i1qJQ9\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\gnani-recovery-install\\backup-i1qJQ9\\lessons.sqlite",
+      "bytes": 3067904,
+      "sha256": "3d74b4b27faeed994ecfb557ae317d3b754afbe66905e6d021b2778b4f1e35f4"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "b3e096d8e3787aa0f4327c8f047f72edc9d093e8764fbd9ccfe1c4f3af476a37"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "d24dc3616d9fae85d21f3fa1763e3dd7db7a26957b55f452b6a119a87e9f0a0b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "85cac04a000a66f2ca74fa7026e441afd40a62198729bf12d2704b92d6af6712"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\gnani-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\gnani-key.enc",
+      "bytes": 165,
+      "sha256": "5070a7137633ed481e13f330778021ec43c9065751fada32e1af5d683689f1fe"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\lessons.sqlite",
+      "bytes": 3158016,
+      "sha256": "0411de2e25b16eadd479039db5cb0b2ec941c6f229d6c2a159711b0b0baed97e"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\Local State",
+      "bytes": 490,
+      "sha256": "382764a532fe2f19510655502ee3b98e30ac6a66816f9b683896dd2836143452"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-install\\backup-1794646028214\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "1c4e296085e00f7f31b2af4c61234a6dab7d32f7b7c533e1caf7b81069964095"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\lessons.sqlite",
+      "bytes": 4247552,
+      "sha256": "f01af41d9e5c1793e3b8d3ddc8ea9edd1f82d0c91f09fe19d01e8e5fd082927d"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\manifest.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\manifest.json",
+      "bytes": 696,
+      "sha256": "b50c62ae70f919c30e521f0e6163ac277a00cbcc12c8b1a92862a649db0d95e0"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\original",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\original",
+      "bytes": 281859,
+      "sha256": "385c3b1860c4caeb1a6c91eaaa8e35bade88594a2e370e2f62f744e78278dd77"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\sections.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\sections.json",
+      "bytes": 9848,
+      "sha256": "3b505c7a0e56a0a23c20d75b849850337bb7990203aa0f9fc9ca9ed45fc26d04"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\selection.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\selection.json",
+      "bytes": 4,
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\manifest.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\manifest.json",
+      "bytes": 696,
+      "sha256": "3e749f141643b74c11a0f786cfc1d17c8555b0f0a0db8ecbcc1f91f792ebd8d6"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\original",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\original",
+      "bytes": 281859,
+      "sha256": "385c3b1860c4caeb1a6c91eaaa8e35bade88594a2e370e2f62f744e78278dd77"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\sections.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\sections.json",
+      "bytes": 9848,
+      "sha256": "d8e42acba0be1be4af7dea6ced4b2f0c5a55a527f31d76f08bbd1e3c0c0aa7c7"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\selection.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\selection.json",
+      "bytes": 4,
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.json",
+      "bytes": 10302,
+      "sha256": "ce58503436d7d582541227fe4c17b26564f691af4bf47d10df16fc0f847a8cf2"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.pdf",
+      "bytes": 104630,
+      "sha256": "213a64e41e5c4c2bbe03b51671bd4af22a72bdcdf43eb70d416b8600c107cc76"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.json",
+      "bytes": 7527,
+      "sha256": "4e8f3040542b62dc7c29967584e2f05174fe18b36722e0b7e55478af4f35a882"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.pdf",
+      "bytes": 95252,
+      "sha256": "3239891eecf9d32195d8a2f181e89a04df5d798d58202260173f5d33b43580ad"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.json",
+      "bytes": 14744,
+      "sha256": "c68cb28e6cdd33137ccfcab43eed48083564df92e28dbc7f3420a43a1ba746e1"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.pdf",
+      "bytes": 122229,
+      "sha256": "cb7afdf7128eea7ac58a7ba395479c095cd9bfbf39bc007bd060b7ad37f9d0a1"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.json",
+      "bytes": 9110,
+      "sha256": "10053fe2ec5b6354d07ca0541a33cfaae07f27180508db210ced20b8ee843c0e"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.pdf",
+      "bytes": 95744,
+      "sha256": "9fe07881bab85f190587f8748ee6f0a8d58d23d024381875dc6858d7d6c98eac"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.json",
+      "bytes": 14675,
+      "sha256": "74519d9fc65371aeeb8876c1e4b1b14c1c2be082505171c25169e099e1624b36"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.pdf",
+      "bytes": 142202,
+      "sha256": "97069c42ef26dc46058f59edadaa1590ee6855d82364019e2e65a9d2ad300b71"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.json",
+      "bytes": 7462,
+      "sha256": "764cae997869d077d3a4ae67ca685abbcacb136b211816e7ff80312e7f63f896"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.pdf",
+      "bytes": 86621,
+      "sha256": "aa4c270165d21f45a8717c6a0926820fb805cd3a10afa68423b468b9956cfc46"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.json",
+      "bytes": 11012,
+      "sha256": "763016e6f1f5d4fc908d901c5289135da42ef88f6c2275b400cd343765514951"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.pdf",
+      "bytes": 110151,
+      "sha256": "9e0a94ef83609e2d733f6ff6ff06209897ebe9dc61276fb47a9ab70ce1dbc807"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.json",
+      "bytes": 12804,
+      "sha256": "14595256527c0320a2baadf8582eb2f586ea5180d394eedf79b5c57ee33f3f63"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.pdf",
+      "bytes": 103570,
+      "sha256": "7239b981ec01730ef4f2ac8925f408dbc42cd37fff84339306bb0ac79fe80d01"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.json",
+      "bytes": 3385,
+      "sha256": "f47c4f6435e2e337c46696eff6f65cff29afd44f79a7ffb65c47631bb419c15d"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\original\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.pdf",
+      "bytes": 58459,
+      "sha256": "45f656976b7e333eaff82bb939fc84e8e557b13e614400759c51271ac9137489"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\after.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\after.sqlite",
+      "bytes": 2363392,
+      "sha256": "c1584d9bf9e2eeb3b9e37e8d751937505712fd62464c5555daa289cf726edf7b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\before.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\before.sqlite",
+      "bytes": 2363392,
+      "sha256": "c1584d9bf9e2eeb3b9e37e8d751937505712fd62464c5555daa289cf726edf7b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\connection-files\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\connection-files\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "68cbf09370b182ab22e3af138ac18a00f5c5b87ef1800c65b1db1bcca0aacd67"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\connection-files\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\connection-files\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "85cac04a000a66f2ca74fa7026e441afd40a62198729bf12d2704b92d6af6712"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\connection-files\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\connection-files\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "1c4e296085e00f7f31b2af4c61234a6dab7d32f7b7c533e1caf7b81069964095"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\manifest.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\manifest.json",
+      "bytes": 696,
+      "sha256": "3e749f141643b74c11a0f786cfc1d17c8555b0f0a0db8ecbcc1f91f792ebd8d6"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\original",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\original",
+      "bytes": 281859,
+      "sha256": "385c3b1860c4caeb1a6c91eaaa8e35bade88594a2e370e2f62f744e78278dd77"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\sections.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\sections.json",
+      "bytes": 9848,
+      "sha256": "d8e42acba0be1be4af7dea6ced4b2f0c5a55a527f31d76f08bbd1e3c0c0aa7c7"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\selection.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\selection.json",
+      "bytes": 4,
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.json",
+      "bytes": 14675,
+      "sha256": "74519d9fc65371aeeb8876c1e4b1b14c1c2be082505171c25169e099e1624b36"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.pdf",
+      "bytes": 142202,
+      "sha256": "97069c42ef26dc46058f59edadaa1590ee6855d82364019e2e65a9d2ad300b71"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.json",
+      "bytes": 16855,
+      "sha256": "2a81306ab1807399ad21df9c26660aa562d9aaed6fe740586f85e16c2680cb1f"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\install-data\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.pdf",
+      "bytes": 152057,
+      "sha256": "686b00b0c45f26610f904a0c7311395c764b70cf9a1763008414c9e32382a2d9"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\lessons-after.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\lessons-after.sqlite",
+      "bytes": 4251648,
+      "sha256": "a4aa65fe72a73eda7c830aa63767465936effc63c9acc63361c23a3966a089d6"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\lessons-before.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\lessons-before.sqlite",
+      "bytes": 4247552,
+      "sha256": "9b7cc54237dae92965007c98383dc0e2257c42f50f01a2d2714e5219dd0a3a38"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "e9f0bcdf83806c64a062cd1e01cfb295a457642d1d398fcc62589c8c9bda06e7"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "ca9fd7b9ee002d57f2a2dd515f5c7c2618ae3dfa73d8fd22e1686b5af3ecdc94"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\gemini-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\gemini-key.enc",
+      "bytes": 154,
+      "sha256": "5d1e5d96047894bae980b9f09204e0c5da5857b7c1c53b7e5d86eb2d7974993f"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\groq-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\groq-key.enc",
+      "bytes": 157,
+      "sha256": "6cf9404ce23292891770d0860493a74d41324031b1f95af001914e06e38c0f8b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "7e8483ecc86627ef74524cb12667893ac61d69e7323573cb5904878be871780a"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\lessons-1794646882351.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\lessons-1794646882351.sqlite",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\lessons-1794646892385.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\lessons-1794646892385.sqlite",
+      "bytes": 3395584,
+      "sha256": "108c33401fbed531ca8a574509637464c02a0d64b7acdc48708dd9825be6aa53"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\lessons-1794646892385.sqlite-shm",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\lessons-1794646892385.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\lessons-1794646892385.sqlite-wal",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\lessons-1794646892385.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "0e7fdb82a9ef61f18ccc5d9dc94aba1359b53b98424eaa957e0909c399e203f9"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "85cac04a000a66f2ca74fa7026e441afd40a62198729bf12d2704b92d6af6712"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\gnani-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\gnani-key.enc",
+      "bytes": 165,
+      "sha256": "5070a7137633ed481e13f330778021ec43c9065751fada32e1af5d683689f1fe"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\lessons.sqlite",
+      "bytes": 3403776,
+      "sha256": "4ec7d977a5f87610d6ba8a3202f6993cdcd649e8d3ab51502e316256dd2717b0"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "1c4e296085e00f7f31b2af4c61234a6dab7d32f7b7c533e1caf7b81069964095"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\29ae07de-85f2-4b5d-94c6-208c69eeda06.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\29ae07de-85f2-4b5d-94c6-208c69eeda06.json",
+      "bytes": 14200,
+      "sha256": "c4e4084479e580567c4a781820d105024ff541307eeb48a3fa31f35799332ccb"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\29ae07de-85f2-4b5d-94c6-208c69eeda06.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\29ae07de-85f2-4b5d-94c6-208c69eeda06.pdf",
+      "bytes": 120173,
+      "sha256": "14dafa4f88266cc7cd06650b32ac806b330de2b46969c9d7cf33a581f59fe5a6"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-before\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-before\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "0e7fdb82a9ef61f18ccc5d9dc94aba1359b53b98424eaa957e0909c399e203f9"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-before\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-before\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "85cac04a000a66f2ca74fa7026e441afd40a62198729bf12d2704b92d6af6712"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-before\\gnani-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-before\\gnani-key.enc",
+      "bytes": 165,
+      "sha256": "5070a7137633ed481e13f330778021ec43c9065751fada32e1af5d683689f1fe"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-before\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-before\\lessons.sqlite",
+      "bytes": 3395584,
+      "sha256": "5a11ae88fd87019ecd0acf8869f79696154b1f1db704b2cb49afa29b2b13d51c"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\latest-session-notes-fix\\profile-before\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\latest-session-notes-fix\\profile-before\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "1c4e296085e00f7f31b2af4c61234a6dab7d32f7b7c533e1caf7b81069964095"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\lessons-1794647901648.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\lessons-1794647901648.sqlite",
+      "bytes": 3407872,
+      "sha256": "c3d2213aef344ae3361cdc0dbaa50f514ed7e5bc19388f0afe00c57cb4e8f68e"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\lessons-1794647901648.sqlite-shm",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\lessons-1794647901648.sqlite-shm",
+      "bytes": 32768,
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\lessons-1794647901648.sqlite-wal",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\lessons-1794647901648.sqlite-wal",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "0e7fdb82a9ef61f18ccc5d9dc94aba1359b53b98424eaa957e0909c399e203f9"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "85cac04a000a66f2ca74fa7026e441afd40a62198729bf12d2704b92d6af6712"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\gnani-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\gnani-key.enc",
+      "bytes": 165,
+      "sha256": "5070a7137633ed481e13f330778021ec43c9065751fada32e1af5d683689f1fe"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\lessons.sqlite",
+      "bytes": 3411968,
+      "sha256": "13a10214dbaee6541cf8ca93080b4ab1f0e59238d0d4e4c0e024d59454aa879a"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "1c4e296085e00f7f31b2af4c61234a6dab7d32f7b7c533e1caf7b81069964095"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\e840820b-33c9-4f81-a28f-633fb61845aa.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\e840820b-33c9-4f81-a28f-633fb61845aa.json",
+      "bytes": 11269,
+      "sha256": "de4838faecc9cafaf5c2ec9d8650e69b26d59653dd7dcbb68dec9a89a74f3553"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\e840820b-33c9-4f81-a28f-633fb61845aa.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\e840820b-33c9-4f81-a28f-633fb61845aa.pdf",
+      "bytes": 304720,
+      "sha256": "37c1f8ccf25cce92cb94ec844cae89fdfe89910f73438944d0fed523afaae367"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\f42db24f-7864-4338-a5fe-354121b65893.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\f42db24f-7864-4338-a5fe-354121b65893.json",
+      "bytes": 15760,
+      "sha256": "7736895e8e433a8ec007a6aa337a8f8e574060516518d4ee6dfc7644c99f76d0"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\f42db24f-7864-4338-a5fe-354121b65893.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\notes-3d\\profile-after\\notes\\04df41b298705cea287d137780d07706ef524c185fe070113898e03ff452bade\\f42db24f-7864-4338-a5fe-354121b65893.pdf",
+      "bytes": 344630,
+      "sha256": "829f30a8d8d4d72b27b2f0c7f6df7572545069286e89bcd88a92845ad3fec2b6"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\Living Canvas shortcut backup.lnk",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\Living Canvas shortcut backup.lnk",
+      "bytes": 2347,
+      "sha256": "5d65a0423e0c880b4b31fb88360f2bb93fcc73eb1f1c427ed30936b81b810ca4"
+    },
+    {
+      "from": "living-canvas\\demo-production\\checks\\final-export.json",
+      "to": "living-canvas\\demo-production\\output\\final-export.json",
+      "bytes": 1073,
+      "sha256": "496a8d49e14f9b01e2a8c07980fd2481e2c595526782aa7908c3093e5c102e33"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\reliability-2026-11-02\\profile-backups\\audit\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\reliability-2026-11-02\\profile-backups\\audit\\lessons.sqlite",
+      "bytes": 290816,
+      "sha256": "a2e5ac1790292e8b9a19d778c6d978de90c5a0b725df0287ac9dd966721364c9"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "65e28b0be9f162d7bcd500f7cd877b2e9a581ce9e5cc347108bccf2d05782b1a"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "99e356e7c543fb395035f8c55991068bd93d3d88f4a3a634a239a6b0af7ac6aa"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "ca9fd7b9ee002d57f2a2dd515f5c7c2618ae3dfa73d8fd22e1686b5af3ecdc94"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\gemini-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\gemini-key.enc",
+      "bytes": 154,
+      "sha256": "5d1e5d96047894bae980b9f09204e0c5da5857b7c1c53b7e5d86eb2d7974993f"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\groq-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\groq-key.enc",
+      "bytes": 157,
+      "sha256": "6cf9404ce23292891770d0860493a74d41324031b1f95af001914e06e38c0f8b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\lessons.sqlite",
+      "bytes": 4337664,
+      "sha256": "c416fd98e45e6c942c5c80076949d7a3d748c82ce8dd7919c488244925d9696b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\Local State",
+      "bytes": 490,
+      "sha256": "2cc0e9b547a5d4b7bdfd18bf32ca2e9b25f22eae99f29e39e3d6609a3c954307"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\teaching-hotfix-2026-11-10\\live-profile\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "7e8483ecc86627ef74524cb12667893ac61d69e7323573cb5904878be871780a"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "b3e096d8e3787aa0f4327c8f047f72edc9d093e8764fbd9ccfe1c4f3af476a37"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "d24dc3616d9fae85d21f3fa1763e3dd7db7a26957b55f452b6a119a87e9f0a0b"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "85cac04a000a66f2ca74fa7026e441afd40a62198729bf12d2704b92d6af6712"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\gnani-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\gnani-key.enc",
+      "bytes": 165,
+      "sha256": "5070a7137633ed481e13f330778021ec43c9065751fada32e1af5d683689f1fe"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\lessons.sqlite",
+      "bytes": 782336,
+      "sha256": "75978d453a4c3fd1f6512835654fa4e309bec3863abf91b6e62b288800fa154f"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\Local State",
+      "bytes": 490,
+      "sha256": "382764a532fe2f19510655502ee3b98e30ac6a66816f9b683896dd2836143452"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\lesson-reliability-live\\profile\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\lesson-reliability-live\\profile\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "b62ecca82cf8b41b1b02262c4a1416102d7ace44ae5a4e90c283a8209f38e032"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\visual-companion\\live-profile\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\visual-companion\\live-profile\\chatgpt-credentials.enc",
+      "bytes": 3937,
+      "sha256": "54e29c837a39d903db1f5e0d5cb36566e88d9152b540027a1761808acfc42bb7"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\visual-companion\\live-profile\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\visual-companion\\live-profile\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "a593649b0a0a75d331564aeb5ecad91dccfb6dfc7466fad6f7d1340d27a19167"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\visual-companion\\live-profile\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\visual-companion\\live-profile\\lessons.sqlite",
+      "bytes": 163840,
+      "sha256": "790500c6caab4f3f93fb029b6ab9db2f9c04a6391360792ab5cd94461296432d"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\visual-companion\\live-profile\\lessons.sqlite.v1.bak",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\visual-companion\\live-profile\\lessons.sqlite.v1.bak",
+      "bytes": 61440,
+      "sha256": "647358136e85e0802213f206ff766c4efac86387cde5383adb759c86b1d867b9"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\visual-companion\\live-profile\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\visual-companion\\live-profile\\Local State",
+      "bytes": 490,
+      "sha256": "0d3adac733c7f4becb4b0c153dbd50e00f4ef318f8cf7ac68e65d3b7d45ea764"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\chatgpt-credentials.enc",
+      "bytes": 3880,
+      "sha256": "e9f0bcdf83806c64a062cd1e01cfb295a457642d1d398fcc62589c8c9bda06e7"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "99e356e7c543fb395035f8c55991068bd93d3d88f4a3a634a239a6b0af7ac6aa"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "ca9fd7b9ee002d57f2a2dd515f5c7c2618ae3dfa73d8fd22e1686b5af3ecdc94"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\gemini-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\gemini-key.enc",
+      "bytes": 154,
+      "sha256": "5d1e5d96047894bae980b9f09204e0c5da5857b7c1c53b7e5d86eb2d7974993f"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\groq-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\groq-key.enc",
+      "bytes": 157,
+      "sha256": "6cf9404ce23292891770d0860493a74d41324031b1f95af001914e06e38c0f8b"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\lessons.sqlite",
+      "bytes": 4247552,
+      "sha256": "a71f3b61d2a4047f40b612b233550a253eb8439eb15f76b690e4b52ea0393e43"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\lessons.sqlite.v1.bak",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\lessons.sqlite.v1.bak",
+      "bytes": 1835008,
+      "sha256": "8c0cafea147a5dba8d24b3a667485cf85aa76749bcbc2c5466b181d2404e0956"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\Local State",
+      "bytes": 490,
+      "sha256": "2cc0e9b547a5d4b7bdfd18bf32ca2e9b25f22eae99f29e39e3d6609a3c954307"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "7e8483ecc86627ef74524cb12667893ac61d69e7323573cb5904878be871780a"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.json",
+      "bytes": 3385,
+      "sha256": "f47c4f6435e2e337c46696eff6f65cff29afd44f79a7ffb65c47631bb419c15d"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\f93f9f573f562b24d492af8f29df604851ab9eb64c3e7652679a02b60f000320\\bd80dd39-4d52-4950-8f4b-0923284a5aeb.pdf",
+      "bytes": 58459,
+      "sha256": "45f656976b7e333eaff82bb939fc84e8e557b13e614400759c51271ac9137489"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.json",
+      "bytes": 12804,
+      "sha256": "14595256527c0320a2baadf8582eb2f586ea5180d394eedf79b5c57ee33f3f63"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\d6eca9cd11d08d448b6b68e51d2b6b12fb3713132cdbeaf83fe3db8a108a5c33\\0a642bfa-13b3-4c1f-b68a-b9a5a55a113a.pdf",
+      "bytes": 103570,
+      "sha256": "7239b981ec01730ef4f2ac8925f408dbc42cd37fff84339306bb0ac79fe80d01"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.json",
+      "bytes": 11012,
+      "sha256": "763016e6f1f5d4fc908d901c5289135da42ef88f6c2275b400cd343765514951"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\c333d78dd11c98ecb6e13cc9d820aa27161818fe27d4d83c2899cccbb7c9edae\\df1d83fc-ed5d-434c-8a1f-df7fc29f08df.pdf",
+      "bytes": 110151,
+      "sha256": "9e0a94ef83609e2d733f6ff6ff06209897ebe9dc61276fb47a9ab70ce1dbc807"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.json",
+      "bytes": 16855,
+      "sha256": "2a81306ab1807399ad21df9c26660aa562d9aaed6fe740586f85e16c2680cb1f"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\a72efe263e675f169d4a5b3b64d74de3d7d220233b2f700aa932b8ccba245d7e\\8d6c78b5-eb36-4f62-88b1-605afeeb2806.pdf",
+      "bytes": 152057,
+      "sha256": "686b00b0c45f26610f904a0c7311395c764b70cf9a1763008414c9e32382a2d9"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.json",
+      "bytes": 7462,
+      "sha256": "764cae997869d077d3a4ae67ca685abbcacb136b211816e7ff80312e7f63f896"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\a2063f99d8dd2fcc64b4deb05ca6c7a3be9810218f188dcc37c4cd51fa03d47d\\6b2e5ede-237f-4c70-ad10-4544b3a28f3b.pdf",
+      "bytes": 86621,
+      "sha256": "aa4c270165d21f45a8717c6a0926820fb805cd3a10afa68423b468b9956cfc46"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.json",
+      "bytes": 14675,
+      "sha256": "74519d9fc65371aeeb8876c1e4b1b14c1c2be082505171c25169e099e1624b36"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\788fc2af7d8c0a7cf5d6607c540b356f53948956b627fcfb235cea5c73fda2b1\\80e24992-16f2-41ff-96f5-fa528464f9df.pdf",
+      "bytes": 142202,
+      "sha256": "97069c42ef26dc46058f59edadaa1590ee6855d82364019e2e65a9d2ad300b71"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.json",
+      "bytes": 14744,
+      "sha256": "c68cb28e6cdd33137ccfcab43eed48083564df92e28dbc7f3420a43a1ba746e1"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\6c7f0c07-87db-42c3-9178-8a27e6df1bfc.pdf",
+      "bytes": 122229,
+      "sha256": "cb7afdf7128eea7ac58a7ba395479c095cd9bfbf39bc007bd060b7ad37f9d0a1"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.json",
+      "bytes": 9110,
+      "sha256": "10053fe2ec5b6354d07ca0541a33cfaae07f27180508db210ced20b8ee843c0e"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\63d23f9a7bd4479ff1976f2b0b1612c3f1832acf204e09c7f621cbaca6413ccc\\d7487cf3-3079-4bf1-bdd0-94b436aac2c4.pdf",
+      "bytes": 95744,
+      "sha256": "9fe07881bab85f190587f8748ee6f0a8d58d23d024381875dc6858d7d6c98eac"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.json",
+      "bytes": 7527,
+      "sha256": "4e8f3040542b62dc7c29967584e2f05174fe18b36722e0b7e55478af4f35a882"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\1dc9bfb598dc220ed4d196334466e4dc9b4b5902b2f34cf1e11cdbf19b78dfdd\\337985e8-f90b-4992-b42b-010ab226fbf7.pdf",
+      "bytes": 95252,
+      "sha256": "3239891eecf9d32195d8a2f181e89a04df5d798d58202260173f5d33b43580ad"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.json",
+      "bytes": 10302,
+      "sha256": "ce58503436d7d582541227fe4c17b26564f691af4bf47d10df16fc0f847a8cf2"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.pdf",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\notes\\16535002f70ca486a0f6b5414edc710a05d19dc67a96597e0354dd68cc13237d\\99af903c-87d4-4b7f-8940-9d08eede978b.pdf",
+      "bytes": 104630,
+      "sha256": "213a64e41e5c4c2bbe03b51671bd4af22a72bdcdf43eb70d416b8600c107cc76"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\manifest.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\manifest.json",
+      "bytes": 696,
+      "sha256": "3e749f141643b74c11a0f786cfc1d17c8555b0f0a0db8ecbcc1f91f792ebd8d6"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\original",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\original",
+      "bytes": 281859,
+      "sha256": "385c3b1860c4caeb1a6c91eaaa8e35bade88594a2e370e2f62f744e78278dd77"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\sections.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\sections.json",
+      "bytes": 9848,
+      "sha256": "d8e42acba0be1be4af7dea6ced4b2f0c5a55a527f31d76f08bbd1e3c0c0aa7c7"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\selection.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\7334e70f-f944-4324-84f9-7b5475e447dc\\selection.json",
+      "bytes": 4,
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\manifest.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\manifest.json",
+      "bytes": 696,
+      "sha256": "b50c62ae70f919c30e521f0e6163ac277a00cbcc12c8b1a92862a649db0d95e0"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\original",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\original",
+      "bytes": 281859,
+      "sha256": "385c3b1860c4caeb1a6c91eaaa8e35bade88594a2e370e2f62f744e78278dd77"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\sections.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\sections.json",
+      "bytes": 9848,
+      "sha256": "3b505c7a0e56a0a23c20d75b849850337bb7990203aa0f9fc9ca9ed45fc26d04"
+    },
+    {
+      "from": "living-canvas\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\selection.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\repairs-0.8.2\\review-profile\\materials\\documents\\33e6e255-9157-4e88-b946-c42121866625\\selection.json",
+      "bytes": 4,
+      "sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    {
+      "from": "living-canvas\\release\\teaching-refinement\\audit-profile\\chatgpt-credentials.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\teaching-refinement\\audit-profile\\chatgpt-credentials.enc",
+      "bytes": 3937,
+      "sha256": "60d3ec327ce0ee923af92a052e5b0c9e19a966b2ad540ba27a9759ac5b1beb8c"
+    },
+    {
+      "from": "living-canvas\\release\\teaching-refinement\\audit-profile\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\teaching-refinement\\audit-profile\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "6056989c0c5a9a3731450c051ef7ee3fd54e8a6795c1d408a19785acc74cf06f"
+    },
+    {
+      "from": "living-canvas\\release\\teaching-refinement\\audit-profile\\elevenlabs-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\teaching-refinement\\audit-profile\\elevenlabs-key.enc",
+      "bytes": 82,
+      "sha256": "2c6542cabeea1d9abba3accdb4ea1df27af6d5cb51969465668d8b26f9d1a30a"
+    },
+    {
+      "from": "living-canvas\\release\\teaching-refinement\\audit-profile\\lessons.sqlite",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\teaching-refinement\\audit-profile\\lessons.sqlite",
+      "bytes": 290816,
+      "sha256": "101c68ce0053e3616eff7952238e9af297115edb0c85bf6eb6b6b11b0b55eede"
+    },
+    {
+      "from": "living-canvas\\release\\teaching-refinement\\audit-profile\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\teaching-refinement\\audit-profile\\Local State",
+      "bytes": 490,
+      "sha256": "7f5830e9cc6f105e785d1f9e7548a6177a45129171332d49d1b458b5d26350bc"
+    },
+    {
+      "from": "living-canvas\\release\\teaching-refinement\\audit-profile\\safety-receipts-key.enc",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\release\\teaching-refinement\\audit-profile\\safety-receipts-key.enc",
+      "bytes": 165,
+      "sha256": "90f71553e2b6d0cb311249660a7d3e2af141fd354608bbdec25ff740d00db13c"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\chatgpt-credentials.enc.settings.json",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\chatgpt-credentials.enc.settings.json",
+      "bytes": 171,
+      "sha256": "99e356e7c543fb395035f8c55991068bd93d3d88f4a3a634a239a6b0af7ac6aa"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\Local State",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\Local State",
+      "bytes": 490,
+      "sha256": "2cc0e9b547a5d4b7bdfd18bf32ca2e9b25f22eae99f29e39e3d6609a3c954307"
+    },
+    {
+      "from": "living-canvas\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\Preferences",
+      "to": "living-canvas\\private\\cleanup-preserved-backups-2026-11-15\\.test-tmp\\repairs-2026-11-10\\install-approved-0.8.2\\saved-connection-files\\Preferences",
+      "bytes": 57,
+      "sha256": "be4b8924ab38e8acf350e6e3b9f1f63a1a94952d8002759acd6946c4d5d0b5de"
+    }
+  ],
+  "development_restore": "Run npm ci from living-canvas before development/build/test. Optional Graphify and demo voice-model dependencies can be reinstalled from retained manifests.",
+  "final_measured_bytes": 1428178707,
+  "final_measured_file_count": 11266
+}

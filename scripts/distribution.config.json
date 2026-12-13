@@ -1,0 +1,53 @@
+{
+  "extends": null,
+  "appId": "org.livingcanvas.desktop",
+  "productName": "Canvas Atlas",
+  "compression": "normal",
+  "directories": {
+    "output": "release/share"
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": [
+          "x64"
+        ]
+      }
+    ],
+    "signExecutable": false
+  },
+  "nsis": {
+    "artifactName": "Canvas-Atlas-${version}-Setup-${arch}.${ext}",
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "perMachine": false,
+    "shortcutName": "Canvas Atlas",
+    "createStartMenuShortcut": true,
+    "createDesktopShortcut": false,
+    "differentialPackage": false,
+    "include": "scripts/installer-prerequisites.nsh",
+    "packElevateHelper": false
+  },
+  "asar": true,
+  "asarUnpack": [
+    "node_modules/sherpa-onnx-node/**",
+    "node_modules/sherpa-onnx-win-x64/**"
+  ],
+  "files": [
+    "apps/desktop/out/**",
+    "package.json"
+  ],
+  "extraResources": [
+    {
+      "from": "resources",
+      "to": "resources",
+      "filter": [
+        "**/*",
+        "!**/*.bin",
+        "!**/*.gguf"
+      ]
+    }
+  ],
+  "npmRebuild": false
+}

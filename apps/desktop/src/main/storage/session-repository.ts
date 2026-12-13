@@ -1,4 +1,6 @@
 import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import {beginUniverseLessonRequestSchema,universeLessonOriginSchema,type BeginUniverseLessonRequest,type UniverseLessonOrigin} from '@living-canvas/protocol';
 import {learningPreferencesSchema,type LearningPreferences} from '@living-canvas/protocol';
 import type {DatabaseSync} from 'node:sqlite';
 import {providerIdSchema,type LessonSession,type SceneEntity,type SessionSummary,type TeachingBeat,type SimulationCheckpoint,type ModelRunMetadata,type LearningPlan,type LearningProgress,type PlaybackCheckpoint,type AdaptedTeachingBeat} from '@living-canvas/protocol';
@@ -11,6 +13,7 @@ import {answerAssessmentSchema} from '../../../../../packages/protocol/src/asses
 import {AssessmentRepository} from './assessment-repository';
 
 type Row={snapshot:string;event_seq:number};
+const universeHandoffBindingSchema=beginUniverseLessonRequestSchema.extend({version:z.literal(1),status:z.enum(['created','deleted']),sessionId:z.uuid()}).strict();
 export class SessionRepository {
   readonly db:ReturnType<typeof openDatabase>;
   private readonly ownsDatabase:boolean;
@@ -21,11 +24,11 @@ export class SessionRepository {
   transaction<T>(work:()=>T):T {
     return databaseTransaction(this.db,work);
   }
-  create(topic:string,preferences?:LearningPreferences):LessonSession {
+  create(topic:string,preferences?:LearningPreferences,origin?:UniverseLessonOrigin):LessonSession {
     this.checkVersion();
     const learningPreferences=preferences===undefined?undefined:learningPreferencesSchema.parse(preferences);
     const now=new Date().toISOString();
-    const lesson:LessonSession={id:randomUUID(),title:topic.slice(0,80),topic,createdAt:now,updatedAt:now,messages:[],beats:[],scene:[],controls:{},...(learningPreferences?{learningPreferences}:{})};
+    const lesson:LessonSession={id:randomUUID(),title:topic.slice(0,80),topic,createdAt:now,updatedAt:now,messages:[],beats:[],scene:[],controls:{},...(learningPreferences?{learningPreferences}:{}),...(origin?{origin:universeLessonOriginSchema.parse(origin)}:{})};
     this.db.prepare('INSERT INTO sessions(id,topic,title,created_at,updated_at,snapshot) VALUES(?,?,?,?,?,?)').run(lesson.id,topic,lesson.title,now,now,JSON.stringify(lesson));
     return lesson;
   }
@@ -37,6 +40,7 @@ export class SessionRepository {
     this.checkVersion();const row=this.db.prepare('SELECT snapshot FROM sessions WHERE id=?').get(id) as {snapshot:string}|undefined;
     if(!row)throw new Error('This lesson was not found.');
     const lesson=JSON.parse(row.snapshot) as LessonSession;
+    if(lesson.origin!==undefined)lesson.origin=universeLessonOriginSchema.parse(lesson.origin);
     lesson.beats=lesson.beats.map(adaptTeachingBeat);
     const plan=this.loadPlan(id),learningProgress=this.loadLearningProgress(id),playback=this.loadPlayback(id);
     if(plan)lesson.plan=plan;if(learningProgress)lesson.learningProgress=learningProgress;if(playback)lesson.playback=playback;
@@ -254,7 +258,37 @@ export class SessionRepository {
   }
   clearBranchPlayback(id:string):void{this.db.prepare('DELETE FROM preferences WHERE key=?').run(`branch-playback:${id}`);}
   setPreference(key:string,value:string){this.db.prepare('INSERT INTO preferences(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key,value);}
-  delete(id:string){this.transaction(()=>{this.clearBranchPlayback(id);this.db.prepare('DELETE FROM preferences WHERE key=?').run(`visual-exploration:${id}`);this.db.prepare('DELETE FROM preferences WHERE key=?').run(`lesson-notes:${id}`);this.db.prepare('DELETE FROM sessions WHERE id=?').run(id);});}
+  findUniverseHandoff(raw:BeginUniverseLessonRequest):LessonSession|undefined{
+    this.checkVersion();const input=beginUniverseLessonRequestSchema.parse(raw),value=this.getPreference(`universe-handoff:${input.requestId}`);
+    if(value===undefined)return;
+    const binding=universeHandoffBindingSchema.parse(JSON.parse(value));
+    if(binding.requestId!==input.requestId||binding.objectId!==input.objectId||binding.snapshotId!==input.snapshotId)throw Error('This learning request is already bound to a different object or snapshot.');
+    if(binding.status==='deleted')throw Error('This lesson was deleted. Start a new learning request.');
+    const lesson=this.load(binding.sessionId);
+    if(!lesson.origin||lesson.origin.requestId!==input.requestId||lesson.origin.objectId!==input.objectId||lesson.origin.snapshotId!==input.snapshotId)throw Error('The saved lesson does not match this learning request.');
+    return lesson;
+  }
+  bindUniverseHandoff(raw:BeginUniverseLessonRequest,sessionId:string):void{
+    const input=beginUniverseLessonRequestSchema.parse(raw);
+    this.transaction(()=>{
+      const previous=this.findUniverseHandoff(input);
+      if(previous){if(previous.id!==sessionId)throw Error('This learning request is already bound to another lesson.');return;}
+      const lesson=this.load(sessionId);
+      if(!lesson.origin||lesson.origin.requestId!==input.requestId||lesson.origin.objectId!==input.objectId||lesson.origin.snapshotId!==input.snapshotId)throw Error('The lesson origin does not match this learning request.');
+      this.setPreference(`universe-handoff:${input.requestId}`,JSON.stringify(universeHandoffBindingSchema.parse({...input,version:1,status:'created',sessionId})));
+    });
+  }
+  delete(id:string){this.transaction(()=>{
+    const row=this.db.prepare('SELECT snapshot FROM sessions WHERE id=?').get(id) as {snapshot:string}|undefined;
+    const origin=row?(JSON.parse(row.snapshot) as LessonSession).origin:undefined;
+    if(origin){
+      const validated=universeLessonOriginSchema.parse(origin),input={requestId:validated.requestId,objectId:validated.objectId,snapshotId:validated.snapshotId};
+      const bound=this.findUniverseHandoff(input);
+      if(bound&&bound.id!==id)throw Error('This learning request is bound to another lesson.');
+      this.setPreference(`universe-handoff:${input.requestId}`,JSON.stringify({...input,version:1,status:'deleted',sessionId:id}));
+    }
+    this.clearBranchPlayback(id);this.db.prepare('DELETE FROM preferences WHERE key=?').run(`visual-exploration:${id}`);this.db.prepare('DELETE FROM preferences WHERE key=?').run(`lesson-notes:${id}`);this.db.prepare('DELETE FROM sessions WHERE id=?').run(id);
+  });}
   export(id:string):string{return JSON.stringify({format:'living-canvas-lesson',version:1,lesson:this.load(id)},null,2);}
   close(){if(this.ownsDatabase)this.db.close();}
 }

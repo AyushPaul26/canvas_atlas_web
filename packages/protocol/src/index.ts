@@ -19,3 +19,5 @@ export * from './visual-story';
 export * from './assessment';
 export * from './visual-assets';
 export * from './online-sources';
+export * from './universe';
+export * from './universe-learning';

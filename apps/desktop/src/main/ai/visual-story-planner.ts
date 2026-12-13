@@ -4,7 +4,7 @@ import {visualStoryPlanSchema,storyShotDraftSchema,type VisualStoryPlan,type Com
 import {compileStoryShot} from '../../../../../packages/scene/src/story/compiler';
 import {buildStoryPlanningInstructions,getStoryPlanningParameters,getStoryShotParameters} from '../../../../../packages/teacher/src/story-planner';
 import {parseToolInput} from '../../../../../packages/teacher/src/tool-schema';
-import {assertSuppliedSourceRefs} from '../../../../../packages/teacher/src/index';
+import {assertSuppliedSourceRefs,requiredUniverseOrientation} from '../../../../../packages/teacher/src/index';
 import type {SessionRepository} from '../storage/session-repository';
 import type {StoryRepository} from '../storage/story-repository';
 import {completeTeaching,type TeachingProvider} from './provider-contract';
@@ -23,6 +23,7 @@ export class VisualStoryPlanner{
     const scope=this.options.provider.scope?.(),identity=this.options.provider.identity?.(),snapshot=JSON.stringify(lesson);
     const current=()=>{signal.throwIfAborted();if(model!==this.options.model()||identity!==this.options.provider.identity?.()||JSON.stringify(scope)!==JSON.stringify(this.options.provider.scope?.())||JSON.stringify(this.options.store.load(lesson.id))!==snapshot)throw new Error('The story request changed while preparing.');};
     const evidence=await this.options.evidence?.(lesson,lesson.topic)??[];current();
+    requiredUniverseOrientation(lesson,evidence);
     const context={topic:lesson.topic,request:lesson.messages.filter(m=>m.role==='student').at(-1)?.text,planId:plan.id,planVersion:plan.version,concept,learningPreferences:lesson.learningPreferences,evidence,curatedAssets:[]};
     if(Buffer.byteLength(JSON.stringify(context))>64*1024)throw new Error('Story source context is too large; narrow the selected material.');
     const task:SafetyTask={operation:'lesson',originalRequest:lesson.topic,subjectId:lesson.id,context};

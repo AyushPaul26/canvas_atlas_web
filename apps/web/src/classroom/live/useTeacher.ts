@@ -1,0 +1,360 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Lesson } from '../../../../../packages/protocol/src/classroom';
+import {
+  commandSchema,
+  modelUseSchema,
+  type ModelUse,
+  responseSchema,
+  type Frame,
+  type Input,
+  type Reply,
+} from '../../../../../packages/protocol/src/live-classroom';
+import { commit, decide, frameFor, putFrame, markSeen } from '../../../../../packages/teacher/src/live/reducer';
+import { isAside } from '../../../../../packages/teacher/src/live/activities';
+import { modelId } from './ModelPicker';
+import { clipText, request, speak, type TurnPhase } from '../store';
+import type { PlayerProps } from '../Player';
+
+export function useTeacher({ item, update, account, prefs }: PlayerProps) {
+  const [phase, report] = useState<TurnPhase | 'connecting' | 'recovering'>('connecting');
+  const [paused, setPaused] = useState(() => !!frameFor(item).reply);
+  const [thinking, wait] = useState(false),
+    [speaking, play] = useState(false),
+    [preparing, prepare] = useState(false);
+  const [issue, warn] = useState(''),
+    [asideCue, setAsideCue] = useState(0);
+  const current = useRef(item);
+  const job = useRef<AbortController | undefined>(undefined);
+  const audio = useRef<AbortController | undefined>(undefined);
+  const offset = useRef(frameFor(item).seconds);
+  const latest = useRef<{ event: Input; key: string; rev: number; choice: string } | undefined>(undefined);
+  const [retry, offerRetry] = useState(false);
+  const live = item.mode === 'live';
+  function write(l: Lesson) {
+    current.current = l;
+    update(l);
+  }
+  function patch(p: Partial<Frame>) {
+    write(putFrame(current.current, p));
+  }
+  function changeLesson(p: Partial<Lesson>) {
+    write({ ...current.current, ...p, touched: Date.now() });
+  }
+  function pause() {
+    if (audio.current && !audio.current.signal.aborted) setPaused(true);
+    audio.current?.abort();
+    if (!frameFor(current.current).aside && offset.current !== frameFor(current.current).seconds)
+      patch({ seconds: offset.current });
+    play(false);
+    prepare(false);
+  }
+  function cancel() {
+    pause();
+    job.current?.abort();
+    wait(false);
+    if (current.current.tutor?.pending) changeLesson({ tutor: { ...current.current.tutor, pending: undefined } });
+  }
+  async function narrate(reply: Reply, aside = false, begin = 0, seconds = 0) {
+    audio.current?.abort();
+    const ctl = new AbortController();
+    audio.current = ctl;
+    const signal = ctl.signal;
+    play(true);
+    setPaused(false);
+    for (let i = begin; i < reply.cues.length; i++) {
+      if (signal.aborted) return;
+      const cue = reply.cues[i];
+      if (!aside) offset.current = i === begin ? seconds : 0;
+      const show = () => {
+        if (signal.aborted) return;
+        const shown = markSeen(current.current, aside, i);
+        if (aside) {
+          setAsideCue(i);
+          write(shown);
+        } else write(putFrame(shown, { cue: i, seconds: offset.current }));
+        prepare(false);
+      };
+      const captions = async () => {
+        show();
+        await new Promise<void>((resolve) => {
+          const id = setTimeout(resolve, Math.max(2200, cue.say.split(/\s+/).length * 360) / prefs.pace);
+          signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(id);
+              resolve();
+            },
+            { once: true },
+          );
+        });
+      };
+      if (prefs.voice.provider === 'off') await captions();
+      else {
+        try {
+          prepare(true);
+          await speak(prefs.voice, cue.say, prefs.pace, signal, show, aside ? 0 : offset.current, (v) => {
+            if (!aside) offset.current = v;
+          });
+        } catch (e) {
+          if (signal.aborted) return;
+          warn((e as Error).message);
+          await captions();
+        }
+      }
+    }
+    if (
+      !signal.aborted &&
+      !aside &&
+      prefs.voice.provider !== 'off' &&
+      reply.verdict !== 'correct' &&
+      !reply.cues.some((c) => c.say.includes(reply.question))
+    ) {
+      try {
+        offset.current = 0;
+        prepare(true);
+        await speak(prefs.voice, reply.question, prefs.pace, signal, () => prepare(false));
+      } catch (e) {
+        if (!signal.aborted) warn((e as Error).message);
+      }
+    }
+    if (!signal.aborted) {
+      audio.current = undefined;
+      play(false);
+      prepare(false);
+      if (!aside) {
+        offset.current = 0;
+        patch({ seconds: 0 });
+      }
+    }
+  }
+  function replay(fromStart = false) {
+    const f = frameFor(current.current);
+    const r = f.aside ?? f.reply;
+    if (!r) return;
+    warn('');
+    void narrate(r, !!f.aside, fromStart ? 0 : f.aside ? asideCue : f.cue, fromStart ? 0 : f.seconds);
+  }
+  async function recover(l: Lesson, signal: AbortSignal) {
+    const pending = l.tutor?.pending;
+    if (!account?.eventReplay || !pending || pending.step !== l.plan.steps[l.index].id) return false;
+    report('recovering');
+    const saved = await request<{
+      key: string;
+      step: string;
+      revision: number;
+      reply: unknown;
+      modelUse?: unknown;
+    } | null>('lessons/' + l.id + '/events?after=' + pending.revision + '&key=' + pending.key, undefined, signal);
+    if (
+      signal.aborted ||
+      !saved ||
+      saved.step !== pending.step ||
+      saved.key !== pending.key ||
+      saved.revision !== pending.revision + 1 ||
+      current.current.tutor?.revision !== pending.revision
+    )
+      return false;
+    const reply = responseSchema.parse(saved.reply);
+    write(
+      markSeen(
+        commit(current.current, pending.event, reply, modelUseSchema.optional().parse(saved.modelUse)),
+        isAside(pending.event),
+        0,
+      ),
+    );
+    setPaused(true);
+    warn('Recovered the last response. Press Resume to hear it.');
+    offerRetry(false);
+    return true;
+  }
+  async function send(kind: Input['kind'], text = '', method: Input['method'] = 'typed', repeat = false) {
+    if (job.current && !job.current.signal.aborted) return;
+    pause();
+    warn('');
+    offerRetry(false);
+    const l = current.current,
+      t = l.tutor!,
+      s = l.plan.steps[l.index],
+      f = frameFor(l);
+    const event: Input = {
+      kind: kind === 'continue' && !account?.liveEvents ? 'retry' : kind,
+      text: text.trim().slice(0, 500),
+      method,
+    };
+    if ((kind === 'answer' || kind === 'ask') && !event.text) return;
+    const key =
+      repeat && latest.current?.rev === t.revision && latest.current.choice === prefs.ai
+        ? latest.current.key
+        : crypto.randomUUID();
+    latest.current = { key, event, rev: t.revision, choice: prefs.ai };
+    const ctl = new AbortController();
+    job.current = ctl;
+    report(account?.liveEvents ? 'connecting' : 'thinking');
+    wait(true);
+    try {
+      let reply: Reply;
+      let modelUse: ModelUse | undefined;
+      if (live) {
+        if (!account?.granted || !account.tutor)
+          throw Error('Connect your ChatGPT plan in Settings to continue this lesson.');
+        const requested = modelId(account, prefs.ai);
+        const command = commandSchema.parse({
+          key,
+          lesson: l.id,
+          revision: t.revision,
+          step: s.id,
+          goal: s.goal,
+          event,
+          frame: {
+            reply: f.reply,
+            aside: f.aside,
+            focus: f.focus,
+            rows: f.rows,
+            variable: f.variable,
+            helped: f.helped,
+            repairs: f.repairs,
+            success: f.success,
+          },
+        });
+        const context = {
+          topic: l.prompt,
+          language: prefs.language,
+          level: prefs.level,
+          roadmap: l.plan.steps.map((x) => [x.title, t.frames[x.id]?.success]),
+          memory: t.memory,
+          materialText: t.materialText,
+          activeCue: f.cue,
+          asideCue: f.aside ? asideCue : undefined,
+          currentQuestion: f.reply?.question,
+          interruption: f.original,
+          visibleMarks: (f.aside ?? f.reply)?.marks
+            .filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
+            .map((m) => [m.id, m.label]),
+          visibleShapes: (f.aside ?? f.reply)?.drawing
+            ?.filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
+            .map((m) => [m.id, m.label]),
+          experiment: l.model,
+          pins: f.pins,
+          origin: t.origin,
+          recent: t.log.slice(-5).map((e) => ({
+            student: e.event.text,
+            teacher: e.reply.cues
+              .slice(0, e.seen + 1)
+              .map((c) => c.say)
+              .join(' ')
+              .slice(0, 320),
+            check: e.reply.question,
+            verdict: e.reply.verdict,
+          })),
+          material: clipText(l.source, s.goal!.objective, s.goal!.page ?? undefined).slice(0, 3200),
+        };
+        if (account.eventReplay)
+          changeLesson({ tutor: { ...t, pending: { step: s.id, key, event, revision: t.revision } } });
+        const result = await request<{ reply: unknown; revision: number; key: string; modelUse?: unknown }>(
+          'ai',
+          {
+            task: 'turn',
+            prompt: event.text || kind,
+            model: requested,
+            command,
+            context: JSON.stringify(context).slice(0, 15000),
+          },
+          ctl.signal,
+          account.liveEvents
+            ? (step) => {
+                if (!ctl.signal.aborted) report(step);
+              }
+            : undefined,
+        );
+        modelUse = modelUseSchema.parse(result.modelUse ?? { requested });
+        if (modelUse.requested !== requested) throw Error('The response did not match the chosen model.');
+        if (result.key !== key || result.revision !== t.revision + 1)
+          throw Error('Outdated teacher response. Reopen this lesson.');
+        reply = responseSchema.parse(result.reply);
+      } else reply = decide(s.goal!, f, event);
+      if (ctl.signal.aborted || current.current.tutor!.revision !== t.revision) return;
+      const aside = isAside(event);
+      let next = commit(current.current, event, reply, modelUse);
+      if (!aside) offset.current = 0;
+      else setAsideCue(0);
+      next = markSeen(next, aside, 0);
+      write(next);
+      void narrate(reply, aside);
+    } catch (e) {
+      if (!ctl.signal.aborted && account?.eventReplay && e instanceof TypeError) {
+        if (await recover(current.current, ctl.signal).catch(() => false)) return;
+      }
+      if (!ctl.signal.aborted) {
+        warn((e as Error).message);
+        offerRetry(true);
+      }
+    } finally {
+      if (job.current === ctl) {
+        job.current = undefined;
+        wait(false);
+      }
+    }
+  }
+  function stopRequest() {
+    cancel();
+    if (!frameFor(current.current).reply) {
+      warn('Teaching paused before the first response.');
+      offerRetry(true);
+    }
+  }
+  function repeat() {
+    const event = latest.current?.event;
+    if (event) void send(event.kind, event.text, event.method, true);
+  }
+  useEffect(() => {
+    const pending = current.current.tutor?.pending;
+    if (pending && pending.step === current.current.plan.steps[current.current.index].id) {
+      const ctl = new AbortController();
+      job.current = ctl;
+      wait(true);
+      latest.current = { event: pending.event, key: pending.key, rev: pending.revision, choice: prefs.ai };
+      void recover(current.current, ctl.signal)
+        .catch(() => false)
+        .then((ok) => {
+          if (ctl.signal.aborted) return;
+          if (!ok) {
+            warn('Last response unconfirmed. Retry only if you want to send this turn again.');
+            offerRetry(true);
+          }
+          wait(false);
+          job.current = undefined;
+        });
+    } else if (!frameFor(current.current).reply) void send('start');
+    const hide = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      job.current?.abort();
+      audio.current?.abort();
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, []);
+  return {
+    live,
+    issue,
+    warn,
+    thinking,
+    preparing,
+    phase,
+    paused,
+    speaking,
+    pause,
+    send,
+    replay,
+    retry,
+    repeat,
+    stopRequest,
+    cancel,
+    asideCue,
+    write,
+    patch,
+    changeLesson,
+    current,
+  };
+}

@@ -1,5 +1,7 @@
 node_modules/
 apps/desktop/out/
+apps/web/out/
+apps/api/site/
 release/
 test-results/
 test-results-*/

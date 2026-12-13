@@ -49,7 +49,7 @@ export class SourceIndex {
       this.db.exec(`ROLLBACK TO ${savepoint}; RELEASE ${savepoint}`);throw error;
     }
   }
-  retrieveEvidence(input: { documentIds: string[]; query: string; sourceRefs?: SourceRef[] }, budgetBytes = 32 * 1024): SourceExcerpt[] {
+  retrieveEvidence(input: { documentIds: string[]; query: string; sourceRefs?: SourceRef[]; requiredSourceRefs?: SourceRef[] }, budgetBytes = 32 * 1024): SourceExcerpt[] {
     this.ensureFullText();
     const allowed = this.sections.filter(section => input.documentIds.includes(section.documentId));
     const words = tokens(input.query);
@@ -60,6 +60,13 @@ export class SourceIndex {
       rows.forEach((row, rank) => { const section = this.sections[Number(row.key)]; if (scores.has(section)) scores.set(section, 100 - rank); });
     } catch { /* Unsupported tokenizer/query: keep lexical ranking. */ }
     const result: SourceExcerpt[] = [];
+    for(const ref of input.requiredSourceRefs??[]){
+      assertSourceRef(ref,allowed);
+      const section=allowed.find(section=>section.id===ref.sectionId&&section.documentId===ref.documentId&&section.extractionVersion===ref.extractionVersion)!;
+      const excerpt:SourceExcerpt={ref:{...ref},text:section.text.slice(ref.start,ref.end),warnings:[]};
+      if(ref.end-ref.start>12000||encoder.encode(JSON.stringify([...result,excerpt])).byteLength>budgetBytes)throw new Error('The required source qualifiers cannot fit in the evidence budget.');
+      if(!result.some(item=>JSON.stringify(item.ref)===JSON.stringify(ref)))result.push(excerpt);
+    }
     const add = (ref: SourceRef,capBytes=budgetBytes) => {
       assertSourceRef(ref, allowed); const section = allowed.find(section => section.id === ref.sectionId && section.documentId === ref.documentId)!;
       if (result.some(item => item.ref.documentId === ref.documentId && item.ref.sectionId === ref.sectionId && item.ref.start === ref.start)) return;

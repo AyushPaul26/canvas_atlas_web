@@ -2,7 +2,7 @@ import type {SafetyAudit} from './guardian';
 
 type Store={getPreference(key:string):string|undefined;setPreference(key:string,value:string):void};
 const KEY='safety:audit:v1',MAX_RECORDS=256,MAX_BYTES=128*1024;
-const allowed={operation:['topic','follow-up','roadmap','lesson','continuation','course','notes','material','saved-content','narration','simulation'],surface:['learner-input','study-material','model-output','saved-content','simulation-frame','narration'],stage:['intent','admission','provider-input','generated-output','content-review'],phase:['ordinary','passage','aggregate'],failure:['INVALID_EVIDENCE','INVALID_CLASSIFICATION','CLASSIFIER_TIMEOUT','CLASSIFIER_ABORTED','CLASSIFIER_TRANSPORT','CAPACITY','UNREVIEWED_DERIVATION']};
+const allowed={operation:['topic','follow-up','roadmap','lesson','continuation','course','notes','material','saved-content','narration','simulation','universe-guide'],surface:['learner-input','study-material','model-output','saved-content','simulation-frame','narration'],stage:['intent','admission','provider-input','generated-output','content-review'],phase:['ordinary','passage','aggregate'],failure:['INVALID_EVIDENCE','INVALID_CLASSIFICATION','CLASSIFIER_TIMEOUT','CLASSIFIER_ABORTED','CLASSIFIER_TRANSPORT','CAPACITY','UNREVIEWED_DERIVATION']};
 /** Reproject existing v1 records too; unknown future fields never retain payloads. */
 function project(value:unknown):Record<string,unknown>|undefined{
   if(!value||typeof value!=='object'||Array.isArray(value))return undefined;

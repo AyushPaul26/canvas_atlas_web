@@ -1,7 +1,18 @@
 import {contextBridge,ipcRenderer} from 'electron';
+import {universeGuideResultSchema} from '@living-canvas/protocol';
 import type {TutorBridge,TutorEvent,VoiceStatus} from '@living-canvas/protocol';
 
 const bridge:TutorBridge={
+  getUniverseCatalog:input=>ipcRenderer.invoke('lc:getUniverseCatalog',input),
+  getUniverseObject:input=>ipcRenderer.invoke('lc:getUniverseObject',input),
+  loadUniverseMedia:input=>ipcRenderer.invoke('lc:loadUniverseMedia',input),
+  askUniverseGuide:async input=>universeGuideResultSchema.parse(await ipcRenderer.invoke('lc:askUniverseGuide',input)),
+  beginUniverseLesson:input=>ipcRenderer.invoke('lc:beginUniverseLesson',input),
+  cancelUniverseRequest:requestId=>ipcRenderer.invoke('lc:cancelUniverseRequest',requestId),
+  listUniverseExplorations:()=>ipcRenderer.invoke('lc:listUniverseExplorations'),
+  saveUniverseExploration:record=>ipcRenderer.invoke('lc:saveUniverseExploration',record),
+  deleteUniverseExploration:id=>ipcRenderer.invoke('lc:deleteUniverseExploration',id),
+  openUniverseSource:input=>ipcRenderer.invoke('lc:openUniverseSource',input),
   getLearningPreferences:()=>ipcRenderer.invoke('lc:getLearningPreferences'),setLearningPreferences:value=>ipcRenderer.invoke('lc:setLearningPreferences',value),
   listLessonNotes:input=>ipcRenderer.invoke('lc:listLessonNotes',input),recoverLessonNotes:input=>ipcRenderer.invoke('lc:recoverLessonNotes',input),
   getLessonNotes:id=>ipcRenderer.invoke('lc:getLessonNotes',id),generateLessonNotes:input=>ipcRenderer.invoke('lc:generateLessonNotes',input),

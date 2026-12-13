@@ -11,8 +11,10 @@ try {
     model: { kokoro: { model: join(directory, 'model.onnx'), voices: join(directory, 'voices.bin'), tokens: join(directory, 'tokens.txt'), lexicon: join(directory, 'lexicon-us-en.txt'), dataDir: join(directory, 'espeak-ng-data') }, numThreads: threads, provider: 'cpu', debug: false },
     maxNumSentences: 1,
   });
-  // Official v1.0 mapping: speaker ID 3 is American female af_heart.
-  const generationConfig = new sherpa.GenerationConfig({ sid: 3, speed: 1.0, silenceScale: 0.2 });
+  // Kokoro multi-lang v1.0 speaker map. Desktop requests default to Heart.
+  const speakers = new Map([
+    ['af_heart', 3], ['am_michael', 16],
+  ].map(([name, sid]) => [name, new sherpa.GenerationConfig({sid, speed: 1.0, silenceScale: 0.2})]));
   process.stdout.write(JSON.stringify({ type: 'ready', sampleRate: 24000, voice: 'af_heart' }) + '\n');
   let bufferedBytes = 0;
   process.stdin.on('data', chunk => { bufferedBytes += chunk.length; if (bufferedBytes > 12000) process.exit(2); });
@@ -22,6 +24,8 @@ try {
       if (line.length > 6000) throw Error('Neural request is too large');
       const request = JSON.parse(line);
       if (!Number.isInteger(request.id) || typeof request.text !== 'string' || !request.text.trim() || request.text.length > 600) throw Error('Invalid neural voice request');
+      const generationConfig = speakers.get(request.speaker ?? 'af_heart');
+      if (!generationConfig) throw Error('Unknown Kokoro voice');
       const audio = tts.generate({ text: request.text, generationConfig, enableExternalBuffer: false });
       if (audio.sampleRate !== 24000 || audio.samples.length > 1500000) throw Error('Neural audio exceeds the segment limit');
       const samples = Buffer.from(audio.samples.buffer, audio.samples.byteOffset, audio.samples.byteLength).toString('base64');

@@ -9,14 +9,16 @@ import {assertLearnerSafe,LearnerSafetyError} from '../../../../../packages/teac
 import type {SafetyGate} from '../safety/contracts';
 import {SourceProvenanceStore,sourceProvenanceSchema,type SourceProvenance} from './source-provenance';
 import type {PreparedStudySource} from './online-source-service';
+import {prepareUniverseStudyMaterial,type PreparedUniverseStudyMaterial} from '../universe/universe-study-material';
 
 const LIMITS = {materials: 5, pdf: 25 * 1024 * 1024, text: 1024 * 1024, course: 50 * 1024 * 1024, pages: 200, extracted: 1024 * 1024};
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const encoder = new TextEncoder();
+const UNIVERSE_CREDIT_SCAFFOLD=Object.freeze(['Source credit','Full attribution and rights are in the saved source material.']);
 export type DocumentImportProgress = {jobId: string; documentId?: string; status: 'starting' | 'extracting' | 'complete' | 'cancelled' | 'failed'; pagesProcessed: number; totalPages: number; warnings: string[]};
 export type ImportOptions = {jobId?: string; pageRanges?: Record<string, PageRange[]>; existingDocumentIds?: string[]};
 export type DocumentPublicationRecord = {manifest: DocumentManifest; sections: DocumentSection[]};
-export type DocumentPublication = {commit(batchId: string, records: DocumentPublicationRecord[], signal: AbortSignal): void; isCommitted(batchId: string): boolean};
+export type DocumentPublication = {commit(batchId: string, records: DocumentPublicationRecord[], signal: AbortSignal, finalize?: (records: DocumentPublicationRecord[]) => void): void; isCommitted(batchId: string): boolean};
 export type DocumentServiceOptions = {publication?: DocumentPublication; rootDirectory: string; safety?:SafetyGate;hostFactory?: () => DocumentHost | Promise<DocumentHost>; hostTimeoutMs?: number; onProgress?: (progress: DocumentImportProgress) => void; isReferenced?: (documentId: string) => boolean | Promise<boolean>};
 type Stored = {manifest: DocumentManifest; sections: DocumentSection[]; pageRanges?: PageRange[]; provenance?: SourceProvenance};
 
@@ -27,7 +29,7 @@ export class DocumentService {
   private initialization?: Promise<void>;
   private active?: {jobId: string; abort: AbortController};
   private readonly provenanceStore=new SourceProvenanceStore();
-  constructor(private readonly options: DocumentServiceOptions) {this.assets = new AssetStore(join(options.rootDirectory, 'assets'));}
+  constructor(private readonly options: DocumentServiceOptions) {this.assets = new AssetStore(join(options.rootDirectory, 'assets'));options.safety?.registerTrusted(UNIVERSE_CREDIT_SCAFFOLD);}
   get publishesDocuments() {return Boolean(this.options.publication);}
   initialize() {return this.initialization ??= this.load();}
   private async recoverImportBatches() {
@@ -106,8 +108,16 @@ export class DocumentService {
   }
   getSections(id: string): DocumentSection[] {return structuredClone(this.get(id).sections);}
   /** Approved, immutable parent and exact credit strings for offline notes derivation. */
-  getCreditEvidence(documentId:string):{credits:string[];parent:{manifest:DocumentManifest;sections:DocumentSection[]}}{
-    const value=this.get(documentId),parent=structuredClone(this.content(value));return {credits:parent.manifest.warnings.filter(warning=>warning.startsWith('Source credit: ')),parent};
+  getCreditEvidence(documentId:string):{credits:string[];parent:{manifest:DocumentManifest;sections:DocumentSection[]};parents?:unknown[]}{
+    const value=this.get(documentId),parent=structuredClone(this.content(value));
+    if(value.provenance?.provider==='universe'){
+      assertLearnerSafe(value.provenance,'study-material');this.options.safety?.assertApproved(value.provenance,'study-material');
+      // Only fixed app copy and the reviewed publisher are composed here.
+      // Opaque source IDs are metadata, not approved display language.
+      const credits=value.provenance.object.sources.map(source=>`${UNIVERSE_CREDIT_SCAFFOLD[0]}: ${source.publisher}. ${UNIVERSE_CREDIT_SCAFFOLD[1]}`);
+      return {credits,parent,parents:[structuredClone(value.provenance)]};
+    }
+    return {credits:parent.manifest.warnings.filter(warning=>warning.startsWith('Source credit: ')),parent};
   }
   private get(id: string) {if (!uuid.test(id)) throw Error('Invalid document ID'); const value = this.documents.get(id); if (!value) throw Error('Unknown document'); assertLearnerSafe(value,'study-material');this.options.safety?.assertApproved(this.content(value),'study-material');return value;}
   /** Explicit online review; ordinary reads never initiate a classifier request. */
@@ -153,13 +163,18 @@ export class DocumentService {
   async importPaths(paths:string[],options:ImportOptions={}):Promise<DocumentManifest[]>{return this.importPathsInternal(paths,options);}
   /** Canonical online text uses the ordinary staging, review and atomic index boundary. */
   async importOnlineText(prepared:PreparedStudySource,signal?:AbortSignal):Promise<DocumentManifest[]>{
+    return this.importPreparedText(prepared,{signal});
+  }
+  async importPreparedText(prepared:PreparedStudySource|PreparedUniverseStudyMaterial,options:{signal?:AbortSignal;finalize?:(records:DocumentPublicationRecord[])=>void}={}):Promise<DocumentManifest[]>{
+    const {signal,finalize}=options;if(finalize&&!this.options.publication)throw Error('Atomic publication is required for a finalizer');
     signal?.throwIfAborted();const provenance=sourceProvenanceSchema.parse(prepared.provenance);
     if(typeof prepared.text!=='string'||!prepared.text.trim()||Buffer.byteLength(prepared.text)>LIMITS.text||prepared.text.replace(/\r\n?/g,'\n')!==prepared.text)throw Error('Invalid canonical source text');
     const digest=createHash('sha256').update(prepared.text,'utf8').digest('hex');if(digest!==prepared.sha256||digest!==provenance.normalizedSha256)throw Error('Online source normalized hash mismatch');
+    if(provenance.provider==='universe') {const canonical=prepareUniverseStudyMaterial(provenance.object);if(canonical.text!==prepared.text||canonical.provenance.snapshotSha256!==provenance.snapshotSha256)throw Error('Universe material integrity mismatch');}
     if(typeof prepared.name!=='string'||prepared.name.length>250||basename(prepared.name)!==prepared.name||extname(prepared.name).toLowerCase()!=='.txt')throw Error('Invalid online source name');
     assertLearnerSafe(provenance,'study-material');await this.options.safety?.inspect(provenance,'study-material',signal);signal?.throwIfAborted();
     await this.initialize();const inputDirectory=join(this.options.rootDirectory,'.online-input'),path=join(inputDirectory,`${randomUUID()}.txt`);await mkdir(inputDirectory,{recursive:true,mode:0o700});
-    try{await writeFile(path,prepared.text,{flag:'wx',mode:0o600});signal?.throwIfAborted();return await this.importPathsInternal([path],{existingDocumentIds:[]}, {...prepared,provenance},signal);}finally{await rm(path,{force:true});}
+    try{await writeFile(path,prepared.text,{flag:'wx',mode:0o600});signal?.throwIfAborted();return await this.importPathsInternal([path],{existingDocumentIds:[]}, {...prepared,provenance} as PreparedStudySource|PreparedUniverseStudyMaterial,signal,finalize);}finally{await rm(path,{force:true});}
   }
   /** Checked attribution read for previews and notes exports; legacy local files have none. */
   async getProvenance(documentId:string):Promise<SourceProvenance|undefined>{
@@ -168,7 +183,7 @@ export class DocumentService {
     if(provenance.normalizedSha256!==value.manifest.sha256||createHash('sha256').update(value.sections.map(s=>s.text).join('')).digest('hex')!==provenance.normalizedSha256)throw Error('Source provenance hash mismatch');
     assertLearnerSafe(provenance,'study-material');this.options.safety?.assertApproved(provenance,'study-material');return structuredClone(provenance);
   }
-  private async importPathsInternal(paths: string[], options: ImportOptions = {}, online?:PreparedStudySource,externalSignal?:AbortSignal): Promise<DocumentManifest[]> {
+  private async importPathsInternal(paths: string[], options: ImportOptions = {}, online?:PreparedStudySource|PreparedUniverseStudyMaterial,externalSignal?:AbortSignal,finalize?:(records:DocumentPublicationRecord[])=>void): Promise<DocumentManifest[]> {
     await this.initialize();
     externalSignal?.throwIfAborted();
     if (this.active) throw Error('A material import is already running');
@@ -200,7 +215,7 @@ export class DocumentService {
         const original = await this.readOriginal(path, pdf ? LIMITS.pdf : LIMITS.text, signal); this.check(signal);
         const hash = createHash('sha256').update(original).digest('hex');
         const pageRanges = pdf ? this.normalizeRanges(options.pageRanges?.[basename(path)]) : undefined;
-        const originKey=(provenance?:SourceProvenance)=>provenance?`${provenance.provider}:${provenance.language}:${provenance.pageId}:${provenance.revisionId}`:'local';
+        const originKey=(provenance?:SourceProvenance)=>provenance?(provenance.provider==='wikipedia'?`wikipedia:${provenance.language}:${provenance.pageId}:${provenance.revisionId}`:`universe:${provenance.object.id}:${provenance.object.snapshotId}:${provenance.adapterVersion}:${provenance.snapshotSha256}`):'local';
         const selectionKey = JSON.stringify(pageRanges ?? null); const batchKey = `${hash}:${selectionKey}:${originKey(online?.provenance)}`;
         const prior = batch.get(batchKey) ?? [...this.documents.values()].find(v => v.manifest.sha256 === hash && v.manifest.status !== 'failed' && JSON.stringify(v.pageRanges ?? null) === selectionKey&&originKey(v.provenance)===originKey(online?.provenance));
         if (prior) {
@@ -241,7 +256,7 @@ export class DocumentService {
           const message = error instanceof Error && /password/i.test(error.name + error.message) ? 'This PDF is password protected. Export an unlocked, text-searchable copy and retry.' : error instanceof Error ? error.message.slice(0, 500) : 'Document extraction failed. Choose a smaller text-searchable file.';
           value.manifest.warnings = [message];
         } finally {host?.close();}
-        if(value.provenance){const p=value.provenance,credit=`${p.attribution} ${p.url} License: ${p.license.name} (${p.license.url}). ${p.modifications}`;for(let at=0;at<credit.length;){let end=Math.min(credit.length,at+480);if(end<credit.length&&/[\uD800-\uDBFF]/.test(credit[end-1]))end--;value.manifest.warnings.push(`Source credit: ${credit.slice(at,end)}`);at=end;}}
+        if(value.provenance?.provider==='wikipedia'){const p=value.provenance,credit=`${p.attribution} ${p.url} License: ${p.license.name} (${p.license.url}). ${p.modifications}`;for(let at=0;at<credit.length;){let end=Math.min(credit.length,at+480);if(end<credit.length&&/[\uD800-\uDBFF]/.test(credit[end-1]))end--;value.manifest.warnings.push(`Source credit: ${credit.slice(at,end)}`);at=end;}}
         // All extracted sections AND their persisted source credits are reviewed before publication.
         await this.options.safety?.inspect(this.content(value),'study-material',signal);this.check(signal);
         if(value.provenance){if(createHash('sha256').update(value.sections.map(s=>s.text).join('')).digest('hex')!==value.provenance.normalizedSha256)throw Error('Online source canonical extraction hash mismatch');await this.provenanceStore.stage(directory,id,value.manifest.extractionVersion,value.provenance);this.check(signal);}
@@ -260,7 +275,7 @@ export class DocumentService {
       }
       for (const {directory, value} of staged) {this.check(signal); await rename(directory, join(this.options.rootDirectory, 'documents', value.manifest.id));}
       this.check(signal);
-      this.options.publication?.commit(batchId, [...new Map([...batch.values()].map(value => [value.manifest.id, value])).values()].map(value => structuredClone(this.content(value))), signal);
+      this.options.publication?.commit(batchId, [...new Map([...batch.values()].map(value => [value.manifest.id, value])).values()].map(value => structuredClone(this.content(value))), signal,finalize);
       if (!this.options.publication && journalCreated) {
         await writeFile(`${journalPath}.tmp`, JSON.stringify({...journal, committed: true}), {mode: 0o600});
         this.check(signal); await rename(`${journalPath}.tmp`, journalPath);

@@ -190,6 +190,7 @@ export interface AppStatus {
 export interface ModelRunMetadata { requestedModel: string; servedModel?: string; responseId?: string; completedAt: string; providerId?: import('./ai').ProviderId }
 export interface LessonMessage { id: string; role: 'student' | 'tutor'; text: string; createdAt: string }
 export interface LessonSession {
+  origin?: import('./universe-learning').UniverseLessonOrigin;
   understanding?:AnswerAssessment[];
   learningPreferences?:LearningPreferences;
   learnerEvidence?: LearnerEvidence[];
@@ -225,7 +226,8 @@ export interface SimulationInput {
   replay?: SimulationCheckpoint
 }
 export interface SimulationResult { state: unknown; entities: SceneEntity[]; measurements?: Record<string, number | string>; error?: string }
-export interface TutorBridge {
+export interface TutorBridge extends Partial<import('./universe').UniverseBridge> {
+  beginUniverseLesson(input: import('./universe-learning').BeginUniverseLessonRequest): Promise<LessonSession>;
   getLearningPreferences():Promise<LearningPreferences>;
   setLearningPreferences(preferences:LearningPreferences):Promise<void>;
   planTopic(input: { sessionId: string; level?: string }): Promise<import('./learning').LearningPlan>;

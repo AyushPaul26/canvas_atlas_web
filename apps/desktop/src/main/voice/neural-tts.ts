@@ -12,7 +12,8 @@ export class NeuralTtsWorker {
   private pending?: Pending;
   private nextId = 0;
   private disposed = false;
-  constructor(private options: Options) {}
+  private readonly options: Options;
+  constructor(options: Options) { this.options = options; }
   prepare(): Promise<void> {
     if (this.disposed) return Promise.reject(Error('Neural voice worker is disposed'));
     if (this.boot) return this.boot;
@@ -52,7 +53,7 @@ export class NeuralTtsWorker {
     });
     return this.boot;
   }
-  async synthesize(text: string, signal?: AbortSignal): Promise<AudioSegment> {
+  async synthesize(text: string, signal?: AbortSignal, speaker: 'af_heart' | 'am_michael' = 'af_heart'): Promise<AudioSegment> {
     if (!text.trim() || text.length > 600) throw Error('Neural voice segment must contain 1 to 600 characters');
     signal?.throwIfAborted();
     const abortStartup = () => this.reset(Error('Neural voice job canceled'));
@@ -66,7 +67,7 @@ export class NeuralTtsWorker {
       const timer = setTimeout(() => this.reset(Error('Neural voice synthesis timed out')), 60000);
       this.pending = { id, resolve, reject, timer, signal, abort };
       signal?.addEventListener('abort', abort, { once: true });
-      this.child!.stdin.write(JSON.stringify({ id, text }) + '\n');
+      this.child!.stdin.write(JSON.stringify({ id, text, speaker }) + '\n');
     });
   }
   private reset(error: Error) {

@@ -1,5 +1,9 @@
 # Canvas Atlas
 
+**Web classroom** · [Setup and lesson guide](docs/web-classroom.md). For personal ChatGPT sign-in, run `npm run build:classroom` and `npm run start:personal`, then open [Canvas Atlas on this computer](http://127.0.0.1:4187/). For the sample without credentials, use `npm run dev:site` and open [Start teaching](http://127.0.0.1:5174/teach/).
+
+## Desktop edition
+
 **One-page solution pitch:** [PDF](docs/Canvas-Atlas-Solution-Pitch.pdf) · [Read on GitHub](docs/solution-pitch.md)
 
 **A personal visual AI tutor that explains, draws and explores concepts with you—at your pace.**

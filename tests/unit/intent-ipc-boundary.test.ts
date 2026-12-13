@@ -138,3 +138,42 @@ describe('large saved lesson recovery review',()=>{
     expect(f.classify).toHaveBeenCalledTimes(calls);
   });
 });
+
+describe('roadmap interruption',()=>{
+  it('cancels the planner for the interrupted session',async()=>{
+    const planner={cancel:vi.fn()},f=setup(true,{planner});
+    await f.invoke('interrupt','lesson-one');
+    expect(planner.cancel).toHaveBeenCalledWith('lesson-one');
+  });
+});
+
+describe('Universe handoff IPC admission',()=>{
+  it('shares a pending request and rejects a different snapshot under the same ID',async()=>{
+    let finish!:(value:any)=>void;
+    const handoff={begin:vi.fn(()=>new Promise(resolve=>{finish=resolve;}))};
+    const f=setup(true,{universeHandoff:handoff});
+    const input={requestId:'same-request',objectId:'earth',snapshotId:'earth-seed'};
+    const first=f.invoke('beginUniverseLesson',input),second=f.invoke('beginUniverseLesson',input);
+    await expect(f.invoke('beginUniverseLesson',{...input,snapshotId:'other'})).rejects.toThrow();
+    await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));
+    const lesson=await f.invoke('createSession','Learn about Earth');finish(lesson);
+    await expect(first).resolves.toMatchObject({id:lesson.id});await expect(second).resolves.toMatchObject({id:lesson.id});
+    expect(handoff.begin).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('validates Universe request shape before any handoff work',async()=>{
+  const handoff={begin:vi.fn()},f=setup(true,{universeHandoff:handoff});
+  for(const input of [{requestId:'req',objectId:'earth',snapshotId:'earth',extra:true},{requestId:'bad id',objectId:'earth',snapshotId:'earth'},{requestId:'req',objectId:'earth'}])await expect(f.invoke('beginUniverseLesson',input)).rejects.toThrow();
+  expect(handoff.begin).not.toHaveBeenCalled();
+});
+it('aborts a reserved handoff when the learner cancels',async()=>{
+  let seen!:AbortSignal,finish!:()=>void;
+  const handoff={begin:vi.fn((_input,signal)=>{seen=signal;return new Promise((_resolve,reject)=>{finish=()=>reject(Error('cancelled'));});})};
+  const f=setup(true,{universeHandoff:handoff});const pending=f.invoke('beginUniverseLesson',{requestId:'cancel-request',objectId:'earth',snapshotId:'earth-seed'}),rejected=expect(pending).rejects.toThrow();
+  await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));await f.invoke('cancelSafetyAdmission','cancel-request');expect(seen.aborted).toBe(true);finish();await rejected;expect(f.store.list()).toEqual([]);
+});
+it('does not start a handoff without a configured teaching model',async()=>{
+  const handoff={begin:vi.fn()},f=setup(false,{universeHandoff:handoff});
+  await expect(f.invoke('beginUniverseLesson',{requestId:'offline-request',objectId:'earth',snapshotId:'earth-seed'})).rejects.toThrow();expect(handoff.begin).not.toHaveBeenCalled();expect(f.store.list()).toEqual([]);
+});

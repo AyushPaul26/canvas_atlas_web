@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A personal AI tutor that explains your schoolwork on a live, interactive canvas.">
+    <meta name="theme-color" content="#000000">
+    <title>Canvas Atlas | See what you’re learning</title>
+    <link rel="icon" href="/atlas.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/src/styles/site.css">
+    <link rel="stylesheet" href="/src/styles/spacewalk.css">
+  </head>
+  <body class="landing-page">
+    <header class="landing-header">
+      <a class="brand" href="#arrival" aria-label="Canvas Atlas home">
+        <svg viewBox="0 0 38 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="m8 27 11-23 11 23M13 20h12"/>
+          <ellipse cx="19" cy="17" rx="18" ry="6" transform="rotate(-29 19 17)"/>
+          <circle cx="32" cy="7" r="2.2" fill="currentColor" stroke="none"/>
+        </svg>Canvas Atlas
+      </a>
+      <nav aria-label="Spacewalk chapters">
+        <a href="#follow-the-orbit">Airlock</a>
+        <a href="#visor">Visor</a>
+        <a href="#heat">Heat</a>
+        <a href="#cooling">Cooling</a>
+        <a href="#orbit-diagram">Layers</a>
+        <a href="#pack">Pack</a>
+      </nav>
+      <a class="launch" href="/teach/">Start learning <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main class="orbital-story" data-orbital-story data-chapter="arrival">
+      <div class="orbital-stage" data-orbit-stage data-scene-state="poster" aria-hidden="true">
+        <picture>
+          <source media="(max-width: 767px) and (max-aspect-ratio: 2/3)" srcset="/media/orbit-poster-compact.webp" width="450" height="1000">
+          <source media="(max-width: 767px), (max-aspect-ratio: 1/1)" srcset="/media/orbit-poster-portrait.webp" width="768" height="1024">
+          <img class="orbital-poster" data-orbit-poster src="/media/orbit-poster.webp" alt="" width="1440" height="900" fetchpriority="high">
+        </picture>
+        <div class="masthead">
+          <div class="micro">Spacewalk <span>·</span> Low Earth orbit</div>
+          <svg class="wordmark" viewBox="0 0 1188 110" preserveAspectRatio="none" fill-rule="evenodd" aria-hidden="true">
+            <defs>
+              <linearGradient id="alloy" x2="0" y2="1">
+                <stop stop-color="#ececec"/><stop offset=".54" stop-color="#c4c5c8"/><stop offset="1" stop-color="#e3e2e0"/>
+              </linearGradient>
+              <path id="letter-a" d="M0 110 36 0h32l36 110H74l-5-18H35l-5 18Zm41-40h22L52 30Z"/>
+              <path id="letter-s" d="M88 34H61c0-8-5-11-16-11-12 0-17 3-17 9 0 5 5 7 14 8l16 2c23 3 32 13 32 33 0 23-16 35-46 35C14 110 0 99 0 74h28c0 9 5 12 17 12 13 0 17-2 17-9 0-5-4-7-15-8l-15-2C10 64 1 54 1 34 1 11 17 0 45 0c29 0 43 11 43 34Z"/>
+              <g id="lettering">
+                <path d="M96 45H67c0-13-6-19-19-19-14 0-19 7-19 26v6c0 19 5 26 19 26 13 0 19-6 19-19h29c0 29-16 45-48 45C15 110 0 93 0 57v-4C0 17 15 0 48 0c32 0 48 16 48 45Z"/>
+                <use href="#letter-a" x="106"/>
+                <path d="M220 110V0h28l37 60V0h27v110h-28l-37-59v59Zm102-110h31l21 76 21-76h31l-35 110h-34Z"/>
+                <use href="#letter-a" x="429"/>
+                <use href="#letter-s" x="543"/>
+                <use href="#letter-a" x="677"/>
+                <path d="M792 0h96v26h-34v84h-28V26h-34Zm106 0h28v84h54v26h-82Z"/>
+                <use href="#letter-a" x="984"/>
+                <use href="#letter-s" x="1098"/>
+              </g>
+            </defs>
+            <use href="#lettering" x="-2.6" fill="#ed3b21" opacity=".74"/>
+            <use href="#lettering" x="3.6" fill="#2349ff" opacity=".85"/>
+            <use href="#lettering" x="1.7" fill="#43cbdc" opacity=".75"/>
+            <use href="#lettering" fill="url(#alloy)"/>
+          </svg>
+        </div>
+        <canvas class="orbital-canvas" data-orbit-canvas></canvas>
+        <div class="suit-label" data-suit-label>
+          <svg viewBox="0 0 84 36" fill="none" stroke="currentColor">
+            <circle cx="4" cy="32" r="3"/><path d="M6 30 31 5h50"/>
+          </svg>
+          <span></span>
+        </div>
+      </div>
+      <div class="flight-rail" aria-hidden="true">
+        <svg viewBox="0 0 44 600" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="spectrum" x2="0" y2="1">
+              <stop stop-color="#ab72ff"/><stop offset=".26" stop-color="#607fff"/><stop offset=".46" stop-color="#3bd4ee"/>
+              <stop offset=".7" stop-color="#85d785"/><stop offset="1" stop-color="#ff9a51"/>
+            </linearGradient>
+          </defs>
+          <path class="rail-path" stroke="url(#spectrum)" pathLength="1" d="M15 3C58 64-1 116 15 206S36 360 15 463 36 556 15 597"/>
+        </svg>
+        <span class="rail-pin"></span>
+      </div>
+      <div class="story-content">
+        <section class="chapter chapter-arrival" id="arrival" aria-labelledby="arrival-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <h1 id="arrival-title">See what you’re learning.</h1>
+              <p>A personal AI tutor that explains your schoolwork on a live, interactive canvas.</p>
+            </div>
+            <a class="explore" href="#follow-the-orbit"><span aria-hidden="true">↓</span> Explore the scene</a>
+          </div>
+        </section>
+        <section class="chapter" id="follow-the-orbit" aria-labelledby="follow-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <div class="micro">01 <span></span> The airlock</div>
+              <h2 id="follow-title">Follow<br>the orbit.</h2>
+              <p>Why doesn’t the astronaut fall? They do. The station, the suit and everything inside are falling together. They move sideways so fast that Earth curves away beneath them.</p>
+              <div class="readings">
+                <div><b>Gravity</b> Pulls inward</div>
+                <div><b>Motion</b> Carries them forward</div>
+                <div><b>Orbit</b> Both at once</div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="chapter" id="visor" aria-labelledby="visor-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <div class="micro">02 <span></span> The visor</div>
+              <h2 id="visor-title">Why the<br>gold tint?</h2>
+              <p>A thin layer of gold reflects much of the Sun’s infrared radiation. Enough visible light still passes through for the astronaut to see Earth below.</p>
+              <p>Look closer. The reflection is about to change.</p>
+            </div>
+          </div>
+        </section>
+        <section class="chapter" id="heat" aria-labelledby="heat-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <div class="micro">03 <span></span> Thermal view</div>
+              <h2 id="heat-title">Sunlight.<br>Shadow.</h2>
+              <p>In orbit there’s almost no air to carry heat away. Sunlit surfaces absorb energy while surfaces in shadow lose heat by radiation.</p>
+              <div class="thermal-key"><span>Cooler</span><i></i><span>Warmer</span></div>
+              <small>Illustrative heat map</small>
+            </div>
+          </div>
+        </section>
+        <section class="chapter" id="cooling" aria-labelledby="cooling-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <div class="micro">04 <span></span> Liquid cooling</div>
+              <h2 id="cooling-title">Where does<br>the heat go?</h2>
+              <p>Even in shadow, working muscles make heat. Water flows through narrow tubes next to the skin and carries that heat to a cooling system in the backpack.</p>
+            </div>
+          </div>
+        </section>
+        <section class="chapter" id="orbit-diagram" aria-labelledby="diagram-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <div class="micro">05 <span></span> The sleeve</div>
+              <h2 id="diagram-title">Read the<br>diagram.</h2>
+              <p>A spacesuit has to bend at the elbow while holding air inside. Follow the colors from the outer fabric to the cooling layer next to the skin.</p>
+              <ol class="layer-key" aria-label="Suit layers from outside to inside">
+                <li>Outer cover</li><li>Thermal insulation</li><li>Restraint fabric</li><li>Pressure bladder</li><li>Cooling garment</li>
+              </ol>
+            </div>
+          </div>
+        </section>
+        <section class="chapter" id="pack" aria-labelledby="pack-title">
+          <div class="chapter-inner">
+            <div class="chapter-copy">
+              <div class="micro">06 <span></span> Life support</div>
+              <h2 id="pack-title">A spacecraft<br>you can wear.</h2>
+              <p>The backpack supplies oxygen, removes carbon dioxide and powers the suit. Together, the layers and the pack let one person work outside the station.</p>
+              <p>Watch the satellite move along its path around Earth. The same motion is easier to see when we trace its path.</p>
+              <a class="lesson-link" href="/learn/orbits/">Try the orbit lesson <span aria-hidden="true">↗</span></a>
+              <a class="replay" href="#arrival">Back to the start ↑</a>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="page-width">
+        <p>Earth imagery <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/">NASA Earth Observatory</a>. Clouds <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</p>
+      </div>
+    </footer>
+    <script type="module" src="/src/landing/main.ts"></script>
+  </body>
+</html>
+

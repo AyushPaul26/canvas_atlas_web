@@ -18,6 +18,8 @@ export function createPreviewBridge(): LivingCanvasBridge {
   };
   const write = (sessions: LessonSession[]) => localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
   return {
+    beginUniverseLesson:unavailable,getUniverseCatalog:unavailable,getUniverseObject:unavailable,loadUniverseMedia:unavailable,askUniverseGuide:unavailable,
+    cancelUniverseRequest:async()=>{},listUniverseExplorations:async()=>[],saveUniverseExploration:unavailable,deleteUniverseExploration:unavailable,openUniverseSource:unavailable,
     getLearningPreferences:async()=>({...DEFAULT_LEARNING_PREFERENCES}),setLearningPreferences:unavailable,
     listLessonNotes:async()=>({records:[],skipped:0}),
     getLessonNotes:async()=>null,recoverLessonNotes:unavailable,generateLessonNotes:unavailable,cancelLessonNotes:async()=>{},openLessonNotes:unavailable,exportLessonNotes:unavailable,

@@ -1,16 +1,10 @@
 import {adaptiveCycleSchema,answerAssessmentSchema,type AdaptiveCycle,type AnswerAssessment,type AdaptiveAction} from '../../../../../packages/protocol/src/assessment'
+import {nextAction} from '../../../../../packages/teacher/src/live/policy'
 
 export function chooseAdaptiveAction(input:{cycle:AdaptiveCycle;assessment:AnswerAssessment;prerequisiteGap?:string}):AdaptiveAction {
   const c=adaptiveCycleSchema.parse(input.cycle),a=answerAssessmentSchema.parse(input.assessment)
   if(c.rubricId!==a.rubricId)throw new Error('Adaptive action requires an assessment for the current rubric.')
-  if(c.phase==='closed')return 'offer-choice'
-  if(a.verdict==='correct'&&c.phase==='transfer'&&!a.hintUsed)return 'advance'
-  if(a.verdict==='correct')return 'transfer-check'
-  if(c.attempt>=2)return 'offer-choice'
-  if(a.verdict==='insufficient-evidence')return 'clarify'
-  if(input.prerequisiteGap)return 'revisit-prerequisite'
-  if(a.misconceptionIds.length)return 'alternative-visual'
-  return a.verdict==='partial'?'guided-experiment':'alternative-visual'
+  return nextAction(c,a,input.prerequisiteGap)
 }
 
 /** Reserve one attempt for a chosen remedial intervention, never for coverage. */

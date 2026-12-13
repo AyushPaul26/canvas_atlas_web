@@ -5,6 +5,7 @@ import {abortableProviderCall,sameProviderScope,type AIProvider,type ApiKeyAIPro
 import type {CompletedResponse} from './tool-stream';
 import {assertLearnerSafe,buildLearnerSafetyInstructions} from '../../../../../packages/teacher/src/learner-safety';
 import {buildIntentClassifierInstructions} from '../../../../../packages/teacher/src/intent-policy';
+import {preparationError,publicPreparationFailure,type PublicPreparationFailure} from './preparation-errors';
 import type {SafetyEvaluation,SafetyGate,SafetyReviewBudget} from '../safety/contracts';
 
 type Options={auth:{status():AppStatus};providers:{chatgpt:AIProvider;gemini:ApiKeyAIProvider;groq:ApiKeyAIProvider};keyStores:{gemini:ApiKeyStore;groq:ApiKeyStore};preferences:{getPreference(key:string):string|undefined;setPreference(key:string,value:string):void};onBeforeChange?:()=>void;onChange?:()=>void};
@@ -33,6 +34,7 @@ export class ProviderManager implements AIProvider {
   private models:Record<ProviderId,ModelInfo[]>={chatgpt:[],gemini:[],groq:[]};
   private loaded=new Set<ProviderId>();
   private errors:Partial<Record<ProviderId,string>>={};
+  private readinessFailures:Partial<Record<ProviderId,PublicPreparationFailure>>={};
   private records:Partial<Record<ApiProviderId,ApiKeyRecord>>={};
   private controllers=new Set<AbortController>();
   private requests=new Set<AbortController>();
@@ -78,14 +80,14 @@ export class ProviderManager implements AIProvider {
         const next:TeachingSettings={...this.settings,models:{...this.settings.models,[id]:models[0].id}};
         this.persist(next);this.settings=next;
       }
-      this.models[id]=models.map(model=>({...model}));this.loaded.add(id);delete this.errors[id];
+      this.models[id]=models.map(model=>({...model}));this.loaded.add(id);delete this.errors[id];delete this.readinessFailures[id];
       // Discovering the same saved selection is readiness, not a connection
       // change. Invalidating it here cancels saved playback and voice previews
       // that began while the background catalog request was still pending.
       const invalidated=wasAvailable&&!this.modelAvailable(id);
       if(id===this.id&&(previous!==this.settings.models[id]||invalidated))this.changed();else this.notify();
     }catch(error){
-      if(!this.disposed&&generation===this.generations[id]&&catalog===this.catalogs[id]){this.errors[id]=safeFailure(id,error);this.notify();}
+      if(!this.disposed&&generation===this.generations[id]&&catalog===this.catalogs[id]){this.errors[id]=safeFailure(id,error);this.readinessFailures[id]=publicPreparationFailure(error);this.notify();}
     }finally{this.controllers.delete(controller);}
     return this.configuration();
   }
@@ -115,7 +117,7 @@ export class ProviderManager implements AIProvider {
       }finally{staged.rollback();}
       // An old-key catalog may have started while validation was pending.
       this.catalogs[id]++;
-      this.records[id]=record;this.models[id]=models.map(model=>({...model}));this.loaded.add(id);delete this.errors[id];
+      this.records[id]=record;this.models[id]=models.map(model=>({...model}));this.loaded.add(id);delete this.errors[id];delete this.readinessFailures[id];
       this.settings=next;this.changed();return this.configuration();
     }catch(error){
       // eslint-disable-next-line preserve-caught-error -- Storage/transport causes can contain credentials; only fixed public diagnostics leave this boundary.
@@ -124,16 +126,16 @@ export class ProviderManager implements AIProvider {
   }
   clearKey(providerId:ApiProviderId):TeachingConfiguration{
     this.assertAlive();const id=teachingKeyInputSchema.shape.providerId.parse(providerId);this.intent++;this.generations[id]++;
-    this.options.keyStores[id].clear();delete this.records[id];delete this.errors[id];this.models[id]=[];this.loaded.delete(id);
+    this.options.keyStores[id].clear();delete this.records[id];delete this.errors[id];delete this.readinessFailures[id];this.models[id]=[];this.loaded.delete(id);
     if(id===this.id)this.changed();else this.notify();return this.configuration();
   }
   async ensureReady():Promise<ProviderScope>{
     this.assertAlive();const id=this.id,intent=this.intent;
-    if(!this.connected(id))throw new Error(id==='chatgpt'?'Continue with ChatGPT to begin your lesson.':`Connect a ${label(id)} API key in Settings to begin your lesson.`);
-    if(id==='chatgpt'&&!this.options.auth.status().planEnabled)throw new Error('ChatGPT plan use was not enabled. Continue with ChatGPT and grant plan access.');
+    if(!this.connected(id))throw preparationError(new Error(id==='chatgpt'?'Continue with ChatGPT to begin your lesson.':`Connect a ${label(id)} API key in Settings to begin your lesson.`),'authentication',false);
+    if(id==='chatgpt'&&!this.options.auth.status().planEnabled)throw preparationError(new Error('ChatGPT plan use was not enabled. Continue with ChatGPT and grant plan access.'),'authentication',false);
     if(!this.loaded.has(id))await this.refreshModels(id);
     if(this.disposed||id!==this.id||intent!==this.intent)throw canceled();
-    if(!this.modelAvailable(id))throw new Error(this.errors[id]??`The selected ${label(id)} model is unavailable. Choose an available model in Settings.`);
+    if(!this.modelAvailable(id)){const failure=this.readinessFailures[id]??{code:'model_unavailable' as const,retryable:false};throw preparationError(new Error(this.errors[id]??`The selected ${label(id)} model is unavailable. Choose an available model in Settings.`),failure.code,failure.retryable,failure.retryAfterSeconds);}
     const scope=this.scope();if(!scope)throw canceled();return scope;
   }
   scope():ProviderScope|undefined{
@@ -186,7 +188,7 @@ export class ProviderManager implements AIProvider {
   }
   authChanged(){
     const identity=this.authIdentity();if(identity===this.chatIdentity)return;
-    this.chatIdentity=identity;this.chatRevision=randomUUID();this.generations.chatgpt++;this.models.chatgpt=[];this.loaded.delete('chatgpt');delete this.errors.chatgpt;
+    this.chatIdentity=identity;this.chatRevision=randomUUID();this.generations.chatgpt++;this.models.chatgpt=[];this.loaded.delete('chatgpt');delete this.errors.chatgpt;delete this.readinessFailures.chatgpt;
     if(this.id==='chatgpt'){this.intent++;this.changed();}else this.notify();
   }
   dispose(){if(this.disposed)return;this.disposed=true;this.intent++;for(const controller of [...this.requests,...this.controllers])controller.abort(canceled());this.requests.clear();this.controllers.clear();}

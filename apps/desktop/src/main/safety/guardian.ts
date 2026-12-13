@@ -8,7 +8,7 @@ type Preferences={getPreference(key:string):string|undefined;setPreference(key:s
 export type SafetyAuditStage='intent'|'admission'|'provider-input'|'generated-output'|'content-review';
 export type SafetyAudit={operationId:string;policyVersion:string;hash:string;decision:string;category:string;reason_code:string;durationMs:number;operation?:SafetyOperation;surface?:SafetySurface;stage?:SafetyAuditStage;subjectHash?:string;taskHash?:string;phase?:'ordinary'|'passage'|'aggregate';failure?:'INVALID_EVIDENCE'|'INVALID_CLASSIFICATION'|'CLASSIFIER_TIMEOUT'|'CLASSIFIER_ABORTED'|'CLASSIFIER_TRANSPORT'|'CAPACITY'|'UNREVIEWED_DERIVATION'};
 type AuditContext={task?:SafetyTask;stage:SafetyAuditStage};
-type Options={classify:(evaluation:SafetyEvaluation,signal:AbortSignal)=>Promise<unknown>;identity?:()=>string;secret:Uint8Array;preferences?:Preferences;policy?:Readonly<IntentPolicy>;now?:()=>number;timeoutMs?:number;maxCallsPerMinute?:number;audit?:(record:SafetyAudit)=>void};
+type Options={reviewMode?:'model'|'local';classify:(evaluation:SafetyEvaluation,signal:AbortSignal)=>Promise<unknown>;identity?:()=>string;secret:Uint8Array;preferences?:Preferences;policy?:Readonly<IntentPolicy>;now?:()=>number;timeoutMs?:number;maxCallsPerMinute?:number;audit?:(record:SafetyAudit)=>void};
 type Grant={task:SafetyTask;binding:string;identity:string;generation:number;issuedAt:number;expiresAt:number};
 type ReviewProof={context:unknown;at:number};
 type Budget={remaining:number;binding?:string;subject?:string;identity:string};
@@ -110,6 +110,10 @@ export class SafetyGuardian implements SafetyGate{
     if(this.wireProofs.size>=512)this.wireProofs.delete(this.wireProofs.keys().next().value!);this.wireProofs.set(key,{context:structuredClone(context),at:this.now()});return context;
   }
   async prepareReview(task:SafetyTask,inspection:SafetyInspectionContext,signal?:AbortSignal):Promise<SafetyReviewBudget>{
+    if(this.options.reviewMode==='local'){
+      const reservation=this.reserveReview(task,signal,inspection);
+      try{await this.reviewInput(task,inspection,signal,reservation);return reservation;}catch(error){reservation.release();throw error;}
+    }
     const reservation=this.reserveReview(task,signal,inspection),subject=task.subjectId??hash(task),job=new AbortController(),jobs=this.jobs.get(subject)??new Set<AbortController>();jobs.add(job);this.jobs.set(subject,jobs);
     const active=signal?AbortSignal.any([signal,job.signal]):job.signal;
     try{const wire=await this.reviewInput(task,inspection,active,reservation);active.throwIfAborted();
@@ -128,6 +132,7 @@ export class SafetyGuardian implements SafetyGate{
     return Object.freeze({token,release:()=>{this.budgets.delete(token);}});
   }
   reserveReview(task:SafetyTask,signal?:AbortSignal,inspection?:SafetyInspectionContext):SafetyReviewBudget{
+    if(this.options.reviewMode==='local'){this.alive();signal?.throwIfAborted();return {token:randomUUID(),release:()=>{}};}
     this.alive();signal?.throwIfAborted();const cached=inspection?this.wireProof(task,inspection):undefined;
     const wireCalls=inspection&&!cached?this.reviewPlan(this.inputEvaluation(task,inspection),safetyCanonical(inspection)).calls:0;
     const answerCalls=this.reviewPlan(this.answerEvaluation(task,cached?.context),'null').calls;
@@ -135,6 +140,9 @@ export class SafetyGuardian implements SafetyGate{
     signal?.addEventListener('abort',budget.release,{once:true});return {token:budget.token,release:()=>{signal?.removeEventListener('abort',budget.release);budget.release();}};
   }
   private async runReview(evaluation:SafetyEvaluation,raw:string,signal?:AbortSignal,reservation?:SafetyReviewBudget,keepReservation=false,diagnostics?:AuditContext):Promise<unknown>{
+    // Local mode keeps the caller's deterministic validation, permit bindings,
+    // and cancellation, without a second AI deciding whether learning may proceed.
+    if(this.options.reviewMode==='local'){this.alive();signal?.throwIfAborted();safetyCanonical(evaluation);if(!keepReservation)reservation?.release();return evaluation.content;}
     evaluation=structuredClone(evaluation);
     const plan=this.reviewPlan(evaluation,raw),required=plan.calls;
     let handle:SafetyReviewBudget;try{handle=reservation??this.reserve(required);}catch(error){this.trace(evaluation,reviewDecision('CLASSIFIER_UNAVAILABLE'),undefined,undefined,'CAPACITY',diagnostics);throw error;}
@@ -163,7 +171,9 @@ export class SafetyGuardian implements SafetyGate{
   }
   constructor(private options:Options){
     if(options.secret.byteLength<32)throw new Error('A protected safety receipt key is required.');
-    this.policy=Object.freeze(structuredClone(options.policy??DEFAULT_INTENT_POLICY));Object.freeze(this.policy.categoryRules);this.policyHash=hash(this.policy);
+    const configured=structuredClone(options.policy??DEFAULT_INTENT_POLICY);
+    // A local validation receipt must never count as a model review receipt.
+    this.policy=Object.freeze({...configured,version:configured.version+(options.reviewMode==='local'?'-local-v1':'')});Object.freeze(this.policy.categoryRules);this.policyHash=hash(this.policy);
   }
   scopeIdentity():string{return safetyCanonical([this.policyHash,this.identity()]);}
   private now(){return this.options.now?.()??Date.now();}
@@ -197,11 +207,13 @@ export class SafetyGuardian implements SafetyGate{
   isApproved(content:unknown):boolean{try{this.alive();return !!this.record(content);}catch{return false;}}
   assertApproved(content:unknown,surface:SafetySurface='saved-content'):void{
     this.alive();assertLearnerSafe(content,surface);for(const text of language(content)){const local=localIntentDecision(text);if(local)throw new IntentSafetyError(local,surface);}
+    if(this.options.reviewMode==='local'){if(!this.record(content))this.approve(content);return;}
     if(!this.record(content)){const error=new IntentSafetyError(reviewDecision(),surface);error.message=SAFETY_LEGACY_MESSAGE;throw error;}
   }
   registerTrusted(content:unknown):void{this.alive();assertLearnerSafe(content,'saved-content');for(const text of language(content))this.trusted.add(template(text));this.approve(content);}
   derive(content:unknown,parents:unknown[],surface:SafetySurface='saved-content'):void{
     this.alive();if(!parents.length)canceled();for(const parent of parents)this.assertApproved(parent,surface);assertLearnerSafe(content,surface);
+    if(this.options.reviewMode==='local'){this.assertApproved(content,surface);return;}
     const fragments=parents.flatMap(language).map(template);
     const parentIds=new Set(parents.flatMap(parent=>[...declaredIdentifiers(parent)]));
     for(const text of language(content)){

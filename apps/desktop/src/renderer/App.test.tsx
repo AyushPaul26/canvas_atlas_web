@@ -29,6 +29,7 @@ const fixture = vi.hoisted(() => {
   };
   const bridge = {
     saveVisualExploration:vi.fn(async (_input:unknown)=>{}), retryAnimation:vi.fn(async (_input:unknown)=>{}), getAcceptedVisual:vi.fn(),
+    beginUniverseLesson:vi.fn(async (_input:{objectId:string;snapshotId:string;requestId:string})=>session),
     planTopic: vi.fn(async () => plan), startConcept: vi.fn(async () => {}), savePlayback: vi.fn(async (_input?: {checkpoint?: {receipt?: unknown}}) => {}), resumePlayback: vi.fn(), returnToLesson: vi.fn(),
     importStudyMaterial: vi.fn(async (): Promise<DocumentManifest[]> => []), cancelDocumentImport: vi.fn(async () => {}), getDocuments: vi.fn(async (): Promise<DocumentManifest[]> => []), getCourses: vi.fn(async (): Promise<CourseRecord[]> => []), loadCourse: vi.fn(), startCourseLesson: vi.fn(), planCourse: vi.fn(), getSourcePreview: vi.fn(),
     getStatus: vi.fn(async (): Promise<AppStatus> => ({ connected: state.connected, planEnabled: state.connected, desktop: true, model: 'model-one', modelAvailable: state.modelAvailable })),
@@ -46,6 +47,7 @@ const fixture = vi.hoisted(() => {
   return { state, bridge, session, voiceCallbacks, voice, audioPlayback, plan };
 });
 vi.mock('./bridge', () => ({ bridge: fixture.bridge }));
+vi.mock('./universe/UniverseWorkspace',()=>({default:({onLearnInCanvasAtlas,onCancelLearningHandoff}:{onLearnInCanvasAtlas:(input:{objectId:string;snapshotId:string})=>Promise<void>;onCancelLearningHandoff:(selection?:{objectId:string;snapshotId?:string})=>void})=>{React.useEffect(()=>{onCancelLearningHandoff({objectId:'crab'});},[]);return <div><button onClick={()=>void onLearnInCanvasAtlas({objectId:'crab',snapshotId:'crab-v1'})}>Learn in Canvas Atlas</button><button onClick={()=>onCancelLearningHandoff({objectId:'other',snapshotId:'other-v1'})}>Select another object</button></div>;}}));
 vi.mock('./SceneCanvas', () => ({ default: ({ entities, onChange, onVisible }: { entities: { id: string }[]; onChange: (entities: unknown[]) => void; onVisible?: (entities: unknown[]) => void }) => { React.useLayoutEffect(() => { onVisible?.(entities); }, [entities, onVisible]); return <div data-testid="canvas">{entities.map((entity) => <span key={entity.id}>{entity.id}</span>)}<button onClick={() => onChange([{ id: 'note-test', kind: 'text', x: 10, y: 10, text: 'My note' }])}>Test edit canvas</button></div>; }, OrbitMark: () => <svg /> }));
 vi.mock('./visuals/VisualStage', () => ({ default: ({ frame, onVisible, onReady, onChange }: { frame: { entities: SceneEntity[]; camera?: { x: number; y: number; zoom: number }; cameraSpace?: string }; onVisible?: (entities: unknown[]) => void; onReady?: () => void; onChange: (entities: unknown[]) => void }) => { React.useLayoutEffect(() => { onVisible?.(frame.entities); onReady?.(); }, [frame, onVisible, onReady]); return <div data-testid="canvas" data-frame-camera={JSON.stringify(frame.camera)} data-camera-space={frame.cameraSpace}>{frame.entities.map(entity => <span key={entity.id}>{entity.id}</span>)}<button onClick={() => onChange(frame.entities.map(entity => entity.semanticRole === 'learner-note' ? entity : { ...entity, x: 999 }))}>Test move teacher object</button><button onClick={() => onChange([{ id: 'note-test', kind: 'text', x: 10, y: 10, text: 'My note', semanticRole: 'learner-note' }])}>Test edit canvas</button></div>; } }));
 vi.mock('./useVoice', () => ({ useVoice: (_transcript: unknown, _error: unknown, options = {}) => { Object.assign(fixture.voiceCallbacks, options); const [recording, setRecording] = React.useState(false); const [enabled,setEnabled]=React.useState(true); fixture.state.voiceEnabled=enabled; return { status: { recognitionReady: fixture.state.recognitionReady, synthesisReady: false }, recording, listening: recording, transcribing: false, speaking: false, enabled, localVoice: false, ...fixture.voice, audioPlayback: fixture.audioPlayback, stopRecording: vi.fn(async () => { setRecording(false); }), startRecording: vi.fn(async () => { setRecording(true); }), resumeListening: vi.fn(), toggle: () => setEnabled(value=>!value), install: vi.fn() }; } }));
@@ -1500,4 +1502,36 @@ describe('first concept safety-service recovery',()=>{
   await act(async()=>{rejectStart(new Error(SAFETY_UNAVAILABLE_MESSAGE));});
   expect(screen.queryByRole('button',{name:'Retry teaching'})).toBeNull();
  });
+});
+
+describe('universe navigation', () => {
+  it('places Know Your Universe immediately after My space without creating a lesson', async () => {
+    render(<App />);
+    const home = await screen.findByRole('button', { name: 'My space' });
+    const universe = screen.getByRole('button', { name: 'Know Your Universe' });
+    expect(home.nextElementSibling).toBe(universe);
+    expect(universe.nextElementSibling?.getAttribute('aria-label')).toBe('My lessons');
+    expect(fixture.bridge.createSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('universe lesson admission',()=>{
+ it('opens an existing roadmap without teaching or replanning',async()=>{
+  fixture.state.connected=true;fixture.bridge.beginUniverseLesson.mockReset().mockResolvedValue(fixture.session);fixture.bridge.planTopic.mockClear();
+  render(<App/>);fireEvent.click(await screen.findByRole('button',{name:'Know Your Universe'}));fireEvent.click(await screen.findByRole('button',{name:'Learn in Canvas Atlas'}));
+  await waitFor(()=>expect(fixture.bridge.beginUniverseLesson).toHaveBeenCalledOnce());await screen.findByText('A fresh roadmap');
+  expect(fixture.bridge.beginUniverseLesson).toHaveBeenCalledWith(expect.objectContaining({objectId:'crab',snapshotId:'crab-v1'}));expect(fixture.bridge.planTopic).not.toHaveBeenCalled();expect(fixture.bridge.startConcept).not.toHaveBeenCalled();expect(fixture.bridge.sendMessage).not.toHaveBeenCalled();expect(fixture.voice.speak).not.toHaveBeenCalled();
+ });
+ it('ignores a late admission after selection changes',async()=>{
+  fixture.state.connected=true;let finish!:(session:LessonSession)=>void;fixture.bridge.beginUniverseLesson.mockReset().mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));
+  render(<App/>);fireEvent.click(await screen.findByRole('button',{name:'Know Your Universe'}));fireEvent.click(await screen.findByRole('button',{name:'Learn in Canvas Atlas'}));await waitFor(()=>expect(fixture.bridge.beginUniverseLesson).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole('button',{name:'Select another object'}));await act(async()=>finish(fixture.session));expect(fixture.bridge.cancelSafetyAdmission).toHaveBeenCalled();expect(screen.queryByText('A fresh roadmap')).toBeNull();
+ });
+});
+
+it('reuses the same handoff request after navigating away and remounting the same object',async()=>{
+ fixture.state.connected=true;let finish!:(session:LessonSession)=>void;fixture.bridge.beginUniverseLesson.mockReset().mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;})).mockResolvedValueOnce(fixture.session);
+ render(<App/>);fireEvent.click(await screen.findByRole('button',{name:'Know Your Universe'}));fireEvent.click(await screen.findByRole('button',{name:'Learn in Canvas Atlas'}));await waitFor(()=>expect(fixture.bridge.beginUniverseLesson).toHaveBeenCalledTimes(1));const first=fixture.bridge.beginUniverseLesson.mock.calls[0][0];
+ fireEvent.click(screen.getByRole('button',{name:'My space'}));await waitFor(()=>expect(screen.queryByRole('button',{name:'Learn in Canvas Atlas'})).toBeNull());await act(async()=>finish(fixture.session));fireEvent.click(screen.getByRole('button',{name:'Know Your Universe'}));fireEvent.click(await screen.findByRole('button',{name:'Learn in Canvas Atlas'}));
+ await waitFor(()=>expect(fixture.bridge.beginUniverseLesson).toHaveBeenCalledTimes(2));expect(fixture.bridge.beginUniverseLesson.mock.calls[1][0].requestId).toBe(first.requestId);
 });

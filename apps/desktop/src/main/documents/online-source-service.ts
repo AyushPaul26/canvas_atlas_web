@@ -3,7 +3,7 @@ import {mkdir,open,readdir,rename,rm,stat} from 'node:fs/promises';
 import {join} from 'node:path';
 import {z} from 'zod';
 import type {DocumentManifest} from '@living-canvas/protocol';
-import {sourceProvenanceSchema,sourceLicenseSchema,type SourceProvenance} from './source-provenance';
+import {wikipediaSourceProvenanceSchema,sourceLicenseSchema,type WikipediaSourceProvenance} from './source-provenance';
 
 const ORIGIN='https://en.wikipedia.org',ENDPOINT=`${ORIGIN}/w/api.php`,MAX_RESPONSE=2*1024*1024,MAX_TEXT=1024*1024;
 const selectionSchema=z.object({provider:z.literal('wikipedia'),pageId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),revisionId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict();
@@ -11,7 +11,7 @@ const hasControl=(text:string)=>Array.from(text).some(c=>c.charCodeAt(0)<32||c.c
 const searchSchema=z.object({query:z.string().trim().min(1).max(200).refine(s=>!s.includes('://')&&!hasControl(s),'Use a study topic, not a URL'),language:z.literal('en')}).strict();
 export type OnlineSourceSelection=z.infer<typeof selectionSchema>;
 export type OnlineSourceCandidate=OnlineSourceSelection&{title:string;url:string;license:z.infer<typeof sourceLicenseSchema>};
-export type PreparedStudySource={name:string;text:string;sha256:string;provenance:SourceProvenance};
+export type PreparedStudySource={name:string;text:string;sha256:string;provenance:WikipediaSourceProvenance};
 type SourceFetch=(url:URL,init:RequestInit)=>Promise<Response>;
 type Options={fetch?:SourceFetch;userAgent?:string;timeoutMs?:number;retryDelayMs?:number;cacheDirectory?:string;publish?:(source:PreparedStudySource,signal:AbortSignal)=>Promise<DocumentManifest>};
 const hash=(text:string)=>createHash('sha256').update(text,'utf8').digest('hex');
@@ -79,12 +79,12 @@ export class OnlineSourceService{
       const result=await this.request({action:'parse',oldid:String(selection.revisionId),prop:'text',disablelimitreport:'1',disableeditsection:'1',disablestylededuplication:'1'},signal),parsed=object(result.parse);
       if(parsed.pageid!==selection.pageId||parsed.revid!==selection.revisionId)throw Error('Source revision changed or does not match the selected page');
       const title=plainLabel(parsed.title),text=normalizeSourceHtml(typeof parsed.text==='string'?parsed.text:object(parsed.text)['*']);if(!text)throw Error('No readable source text is available');const sha256=hash(text);
-      const provenance=sourceProvenanceSchema.parse({version:1,...selection,language:'en',title,url:urlForRevision(selection.revisionId),license:this.license,retrievedAt:new Date().toISOString(),normalization:'mediawiki-plain-v1',normalizedSha256:sha256,attribution:`${title}, Wikipedia contributors, revision ${selection.revisionId}. See the revision history for authors.`,modifications:'HTML removed; whitespace normalized. Figures, tables, equations and references may be omitted.'});
+      const provenance=wikipediaSourceProvenanceSchema.parse({version:1,...selection,language:'en',title,url:urlForRevision(selection.revisionId),license:this.license,retrievedAt:new Date().toISOString(),normalization:'mediawiki-plain-v1',normalizedSha256:sha256,attribution:`${title}, Wikipedia contributors, revision ${selection.revisionId}. See the revision history for authors.`,modifications:'HTML removed; whitespace normalized. Figures, tables, equations and references may be omitted.'});
       const value={name:`${title.replace(/[<>:"/\\|?*]/g,'-').slice(0,240)}.txt`,text,sha256,provenance};signal.throwIfAborted();await this.writeCache(key,value);signal.throwIfAborted();return value;});
   }
   async importStudySource(input:OnlineSourceSelection,signal:AbortSignal):Promise<DocumentManifest>{if(!this.options.publish)throw Error('Online source publication is unavailable');const source=await this.prepareStudySource(input,signal);signal.throwIfAborted();return this.options.publish(source,signal);}
   private validateCached(value:unknown,selection:OnlineSourceSelection):PreparedStudySource{
-    const entry=z.object({name:z.string().min(1).max(250),text:z.string().min(1).max(MAX_TEXT),sha256:z.string().regex(/^[a-f0-9]{64}$/),provenance:sourceProvenanceSchema}).strict().parse(value);if(Buffer.byteLength(entry.text)>MAX_TEXT||entry.sha256!==hash(entry.text)||entry.sha256!==entry.provenance.normalizedSha256||entry.provenance.pageId!==selection.pageId||entry.provenance.revisionId!==selection.revisionId)throw Error('Invalid cached source integrity');return entry;
+    const entry=z.object({name:z.string().min(1).max(250),text:z.string().min(1).max(MAX_TEXT),sha256:z.string().regex(/^[a-f0-9]{64}$/),provenance:wikipediaSourceProvenanceSchema}).strict().parse(value);if(Buffer.byteLength(entry.text)>MAX_TEXT||entry.sha256!==hash(entry.text)||entry.sha256!==entry.provenance.normalizedSha256||entry.provenance.pageId!==selection.pageId||entry.provenance.revisionId!==selection.revisionId)throw Error('Invalid cached source integrity');return entry;
   }
   private async readCache(key:string,selection:OnlineSourceSelection){const memory=this.cache.get(key);if(memory)return this.validateCached(memory,selection);if(!this.options.cacheDirectory)return;
     let file;try{file=await open(join(this.options.cacheDirectory,`${key}.json`),'r');const info=await file.stat();if(!info.isFile()||info.size>MAX_RESPONSE)throw Error('Invalid cached source size');const entry=this.validateCached(JSON.parse(await file.readFile('utf8')),selection);this.remember(key,entry);return entry;}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}finally{await file?.close();}

@@ -1,0 +1,117 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { createHash } from 'node:crypto';
+import { ClientError } from '../repository.ts';
+import type { Command, Reply } from '../../../../packages/protocol/src/live-classroom.ts';
+import { activity } from '../../../../packages/teacher/src/live/activities.ts';
+export const planInstructions =
+  'Plan only. Return JSON without fences {title,subject,reason,goals:[{title,objective,evidence,minutes,kind,value,page}]}. Provide 3 to 5 editable objectives, with no script or answer key. Short titles (120 characters), reason under 300 characters, objective and expected evidence under 180 characters each. minutes 1 to 15, page a supplied page number or null. Start from relevant prior evidence, respect syllabus prerequisites. If ambiguous first ask a clarifying question during teaching. Kinds: open for arbitrary subjects including diagrams, earth for Earth rotation and orbit, square for side of a tiled square (value is its perfect square AREA from 4 to 144), garden for side in metres of a square of a different perfect square area, estimate for bounding a non-square root below 144, equation for x+n=2n+2 with n=value, parabola for y=x²-c. Use an integer value from 1 to 144, 1 for open or earth. Use open for anything that does not exactly fit. For square roots prefer square 36, garden 49 and estimate 50 unless prior evidence or the request suggests another number.';
+export const turnInstructions =
+  'Conduct ONE short live tutoring turn in the learner language. The roadmap is context. Never script future turns. Read the visible board, selected object, recent discussion, experiment state and the student’s latest event. Start by illustrating a single idea and inviting a prediction. On continue, use new evidence and the interruption to choose the next explanation or demonstration. Do not repeat the previous transcript. On ask or help answer the student’s question with a temporary board example and preserve the original task. On answer assess the method, use a different visual to repair mistakes and clarify when ambiguous. Follow supplied math constraints. Only actual hints or solutions count as assisted. ' +
+  'Return plain JSON without markdown: {"action":"demonstrate","cues":[{"say":"short spoken phrase","write":"equation or caption","focus":"none"}],"question":"one check","why":"short explanation of the teaching choice for the student","verdict":"unassessed","assisted":false,"marks":[]}. Use 1-4 cues. say and why up to 300 characters each, write up to 120, question up to 240. focus top, left, both, total or none. action explain, clarify, demonstrate, experiment, check, advance or choice. verdict unassessed except answer (unclear, retry, correct). ' +
+  'For each new concept or request to illustrate, create a fresh visual for THIS explanation. For open topics always include a drawing or marks. Choose one form. A diagram uses marks [{id,label,column,row,shape,cue,from}] with unique cells on a 3 by 3 grid, indices 0-2, shape circle, box or text, from an earlier id for a link or null. A custom sketch uses drawing [{id,kind,points,label,tone,cue}] up to 24 shapes in a 900 by 450 canvas. points are [x,y] pairs. Use two opposite corners for box or ellipse, two endpoints for line or arrow, 2 to 48 points for path, one point for label. Only label draws text. Other shapes need short accessible names too. Use tone sky, gold, mint or ink. Keep text short, inside the canvas and separate. All ids unique lowercase slugs starting with letters, labels up to 64 characters, cue is the zero-based index of the matching spoken phrase. Build the visual across cues and reuse relevant IDs. ' +
+  'Prefer the interactive board when it fits. For square choose board:{rows:integer factor of area no larger than its root}. For parabola choose board:{variable:integer from -9 to 9}, for equation a subtraction 0 to value. Do not change the problem under assessment. For a direct visual follow-up you may use a diagram or sketch instead. No code, markup or external resources.';
+export function constraints(command: Command) {
+  const { goal, frame, event } = command;
+  if (['open', 'earth'].includes(goal.kind) || event.kind === 'continue') return undefined;
+  const { question, verdict, action } = activity(goal, frame, event);
+  return { question, verdict, action };
+}
+type Entry = {
+  fingerprint: string;
+  response: Promise<unknown>;
+  revision: number;
+  step: string;
+  event: Command['event'];
+};
+type Track = { next: number; cache: Map<string, Entry>; time: number; pending: boolean };
+// Short-lived retry window for an authenticated pilot. Saved lessons are authoritative on cold start.
+export function turnQueue() {
+  const tracks = new Map<string, Track>();
+  const run = async (
+    owner: string,
+    input: { command?: Command },
+    signal: AbortSignal,
+    generate: () => Promise<unknown>,
+  ) => {
+    const c = input.command;
+    if (!c) return generate();
+    const id = JSON.stringify([owner, c.lesson]);
+    for (const [key, t] of tracks) if (!t.pending && Date.now() - t.time > 30 * 60 * 1000) tracks.delete(key);
+    if (!tracks.has(id) && tracks.size >= 256)
+      throw new ClientError('This classroom is busy. Try again later.', 429);
+    const track: Track = tracks.get(id) ?? {
+      next: c.revision,
+      cache: new Map(),
+      time: Date.now(),
+      pending: false,
+    };
+    const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    const prior = track.cache.get(c.key);
+    if (prior) {
+      if (prior.fingerprint !== fingerprint)
+        throw new ClientError('That command has changed. Reload this lesson.', 409);
+      return prior.response;
+    }
+    if (track.pending || c.revision !== track.next)
+      throw new ClientError('The lesson changed in another request. Reopen the latest saved lesson.', 409);
+    tracks.set(id, track);
+    track.pending = true;
+    const response = Promise.resolve()
+      .then(generate)
+      .then((result) => {
+        signal.throwIfAborted();
+        const reply = (result as { reply: Reply }).reply;
+        if (!reply) throw new ClientError('A teaching turn is missing.', 502);
+        track.next++;
+        const modelUse = (result as { modelUse?: unknown }).modelUse;
+        return { reply, revision: track.next, key: c.key, ...(modelUse ? { modelUse } : {}) };
+      })
+      .catch((e) => {
+        track.cache.delete(c.key);
+        throw e;
+      })
+      .finally(() => {
+        track.pending = false;
+        track.time = Date.now();
+      });
+    track.cache.set(c.key, { fingerprint, response, revision: c.revision, step: c.step, event: c.event });
+    if (track.cache.size > 20) track.cache.delete(track.cache.keys().next().value!);
+    return response;
+  };
+  const replay = async (owner: string, lesson: string, after: number, key: string) => {
+    const track = tracks.get(JSON.stringify([owner, lesson]));
+    if (!track || Date.now() - track.time > 30 * 60 * 1000) return;
+    const entry = track.cache.get(key);
+    if (!entry || entry.revision !== after) return;
+    const accepted = (await entry.response) as { reply: Reply; revision: number; key: string };
+    return { ...accepted, step: entry.step, event: entry.event };
+  };
+  return Object.assign(run, { replay });
+}
+
+// Finite catch-up stream. A reconnect can only replay a committed turn for that account.
+export function eventRoutes(
+  app: FastifyInstance,
+  queue: ReturnType<typeof turnQueue>,
+  owner: (req: FastifyRequest) => Promise<string> | string,
+) {
+  app.get(
+    '/api/lessons/:id/events',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const account = await owner(req);
+      const { id } = z.object({ id: z.uuid() }).parse(req.params);
+      const { after, key } = z
+        .object({ after: z.coerce.number().int().nonnegative(), key: z.uuid() })
+        .parse(req.query);
+      const accepted = await queue.replay(account, id, after, key);
+      if (!accepted) return reply.code(204).send();
+      if ((await owner(req)) !== account) throw new ClientError('Reconnect your account.', 403);
+      return reply
+        .type('text/event-stream')
+        .header('Cache-Control', 'private, no-store')
+        .send('id: ' + accepted.revision + '\nevent: turn\ndata: ' + JSON.stringify(accepted) + '\n\n');
+    },
+  );
+}

@@ -1,0 +1,1322 @@
+import { createRoot } from 'react-dom/client';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Check,
+  ChevronRight,
+  ChevronDown,
+  CircleCheck,
+  History,
+  LoaderCircle,
+  Menu,
+  NotebookPen,
+  Paperclip,
+  Plus,
+  Search,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  librarySchema,
+  type Account,
+  type Library,
+  type Lesson,
+  type Material,
+  type Prefs,
+  type VoiceKey,
+} from '../../../../packages/protocol/src/classroom';
+import {
+  access,
+  blank,
+  clearLocal,
+  clipText,
+  connected,
+  loadLocal,
+  openMaterial,
+  request,
+  saveLocal,
+} from './store';
+import { catalogue, getSample, newLesson, readingPlan } from './lessons';
+import { Brand, Modal, Source, VoiceOptions } from './shared';
+import { Recap, Roadmap, Syllabus, Universe } from './Workspace';
+import { Player } from './Player';
+import { LiveClassroom } from './live/LiveClassroom';
+import { guidedOutline, subjectFor, progress } from '../../../../packages/teacher/src/live/activities';
+import { asPlan, emptyTutor } from '../../../../packages/teacher/src/live/reducer';
+import { ModelPicker, ModelLabel, modelId } from './live/ModelPicker';
+import { outlineSchema, modelUseSchema } from '../../../../packages/protocol/src/live-classroom';
+import { PhotoCrop } from './PhotoCrop';
+import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
+import './style.css';
+import './live/conversation.css';
+
+const links = [
+  ['home', 'Start teaching'],
+  ['library', 'My lessons'],
+  ['syllabus', 'Syllabus'],
+  ['universe', 'Know your universe'],
+];
+const names: Record<string, string> = {
+  ...Object.fromEntries(links),
+  roadmap: 'Your roadmap',
+  lesson: 'Lesson',
+  recap: 'Lesson review',
+  settings: 'Settings',
+  signin: 'Welcome',
+};
+const shortDate = (v: number) => new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(v);
+const signInMessages = new Map([
+  ['declined', 'Sign-in was cancelled. Try again when you’re ready.'],
+  ['revoke', 'Signed out locally. Check connected apps in ChatGPT to confirm disconnection.'],
+  [
+    'browser',
+    'This browser didn’t start the sign-in. Open Canvas Atlas in Chrome or Edge and complete all steps in that same browser. Allow cookies for 127.0.0.1.',
+  ],
+  ['state', 'This reply belongs to a different sign-in attempt. Close other sign-in tabs and start again here.'],
+  ['expired', 'That sign-in expired or was already used. Start a fresh sign-in below.'],
+  [
+    'authorization',
+    'OpenAI couldn’t approve this sign-in. Check the selected ChatGPT account and workspace before trying again.',
+  ],
+  ['registration', 'OpenAI didn’t return a matching app registration. Start again from this page.'],
+  [
+    'exchange',
+    'The sign-in code could not be exchanged. Start a new sign-in here instead of reloading the previous callback.',
+  ],
+  [
+    'certificate',
+    'This computer couldn’t verify OpenAI’s secure connection. Check your network and the computer’s date and time, then try again.',
+  ],
+  ['connection', 'The local server couldn’t reach OpenAI. Check your internet connection and try again.'],
+  ['service', 'The sign-in service is temporarily unavailable. Please try again in a few minutes.'],
+  ['identity', 'The OpenAI identity check failed. Start a new sign-in in the same browser.'],
+  ['account', 'This ChatGPT account differs from the previous one. Choose another account below to switch.'],
+  [
+    'storage',
+    'Canvas Atlas couldn’t save the registration on this computer. Check available disk space and write access to the project’s private folder.',
+  ],
+]);
+function App() {
+  const [loading, load] = useState(true),
+    [canLogin, login] = useState(false);
+  const [account, user] = useState<Account | null>(null);
+  const [data, store] = useState<Library>(blank),
+    [saved, persist] = useState(false);
+  const [page, pageTo] = useState('home'),
+    [id, choose] = useState('');
+  const [modal, open] = useState(''),
+    [menu, expand] = useState(false);
+  const [prompt, write] = useState(''),
+    [topic, setTopic] = useState(''),
+    [query, search] = useState('');
+  const [material, attach] = useState<Material>();
+  const [busy, wait] = useState(''),
+    [warning, warn] = useState(''),
+    [toast, say] = useState('');
+  const [sample, offline] = useState(true),
+    [permit, allow] = useState(false);
+  const [photoText, transcribe] = useState(''),
+    [checked, verify] = useState(false);
+  const [voiceKeys, setVoiceKeys] = useState<VoiceKey[]>([]);
+  const file = useRef<HTMLInputElement>(null),
+    serial = useRef(Promise.resolve());
+  const generation = useRef<AbortController | null>(null);
+  const memory = useRef(data),
+    lastSave = useRef(''),
+    remoteVersion = useRef(-1),
+    allowedSave = useRef(true);
+  const item = data.lessons.find((x) => x.id === id);
+  const prefs = data.prefs;
+  const live = !sample && !!account?.granted;
+  const remote = !!account && !account.local;
+  const connectedSave = saved || remote;
+  const shareRequired = remote || live;
+  const [personal, setPersonal] = useState(false),
+    [returning, setReturning] = useState(false);
+  const [loginNotice, notice] = useState('');
+  const latest = data.lessons[0];
+  function change(p: Prefs) {
+    store((d) => ({ ...d, prefs: p }));
+  }
+  async function refreshModels() {
+    if (!account) return;
+    const caps = await request<{ account: Account | null }>('capabilities?refresh=models');
+    if (!caps.account || caps.account.id !== account.id)
+      throw Error('The account changed. Reload before continuing.');
+    const fresh = caps.account;
+    user(fresh);
+    if (fresh.granted && !account.granted) offline(false);
+    if (fresh.issue) throw Error(fresh.issue);
+    if (!fresh.liveEvents && fresh.local)
+      throw Error(
+        'This older server uses the model list from sign-in. Open the updated classroom for live refresh.',
+      );
+    if (prefs.ai !== 'auto' && !fresh.models.some((m) => m.id === prefs.ai))
+      say('Your previous model is unavailable. Select another model to continue.');
+  }
+  function chooseModel(ai: string) {
+    const selected = account?.models.find((m) => m.id === ai);
+    if (!selected) return;
+    change({ ...prefs, ai });
+  }
+  function picker(disabled = false, compact = false) {
+    return account && (account.granted || account.issue) ? (
+      <ModelPicker
+        account={account}
+        value={prefs.ai}
+        onSelect={chooseModel}
+        refresh={refreshModels}
+        disabled={disabled}
+        compact={compact}
+      />
+    ) : null;
+  }
+  function replace(l: Lesson) {
+    store((d) => ({ ...d, lessons: [l, ...d.lessons.filter((x) => x.id !== l.id)].slice(0, 40) }));
+  }
+  function route(dest: string, lid = id, replaceRoute = false) {
+    if (generation.current) generation.current.abort();
+    const sub = ['roadmap', 'lesson', 'recap'].includes(dest) ? '/' + lid : '';
+    const path = location.pathname + (dest === 'home' ? '' : '#' + dest + sub);
+    if (replaceRoute) history.replaceState(null, '', path);
+    else history.pushState(null, '', path);
+    choose(lid);
+    pageTo(dest);
+    warn('');
+    expand(false);
+    open('');
+    window.scrollTo(0, 0);
+  }
+  function restore(lib: Library, signin = false) {
+    const [dest, lid] = location.hash.slice(1).split('/');
+    if (signin) {
+      route('signin', '', true);
+      return;
+    }
+    route(
+      (dest in names && !['lesson', 'roadmap', 'recap'].includes(dest)) ||
+        (lib.lessons.some((l) => l.id === lid) && ['lesson', 'roadmap', 'recap'].includes(dest))
+        ? dest
+        : 'home',
+      lid || '',
+      true,
+    );
+  }
+  useEffect(() => {
+    async function init() {
+      let lib = blank(),
+        signin = false;
+      const error = new URLSearchParams(location.search).get('error');
+      const message =
+        error &&
+        (signInMessages.get(error) ??
+          'Sign-in could not be verified. Start a new sign-in or choose another account.');
+      if (message) notice(message);
+      try {
+        const caps = connected ? await access() : { account: null, login: false, local: false, returning: false };
+        setPersonal(!!caps.local);
+        setReturning(!!caps.returning);
+        signin = caps.login && !caps.account && (!location.hash || !!error);
+        offline(!caps.account?.granted);
+        login(caps.login);
+        user(caps.account);
+        if (caps.account && !caps.account.local) {
+          const result = await request<{ library: Library | null; version: number }>('library');
+          lib = librarySchema.parse(result.library ?? blank());
+          remoteVersion.current = result.version;
+          offline(!caps.account.granted);
+        } else {
+          // Voice playback can work even when the browser blocks local storage.
+          if (caps.local) {
+            await connectLocalVoice();
+            if (hasKokoro()) lib.prefs.voice = localDefault(lib.prefs.voice);
+          }
+          const local = await loadLocal();
+          if (local) {
+            lib = local;
+            persist(true);
+          }
+          if (caps.local && local) {
+            const v = lib.prefs.voice;
+            if (
+              (v.provider === 'off' && !v.speaker && hasKokoro()) ||
+              (v.provider === 'kokoro' && !hasKokoro()) ||
+              v.provider === 'gnani' ||
+              v.provider === 'elevenlabs'
+            ) {
+              lib.prefs.voice = localDefault(v);
+            }
+          }
+          if (
+            caps.account?.granted &&
+            lib.prefs.ai !== 'auto' &&
+            !caps.account.models.some((m) => m.id === lib.prefs.ai)
+          )
+            lib.prefs.ai = 'auto';
+        }
+      } catch {
+        allowedSave.current = false;
+        say('Saved data could not be loaded. You can work in this tab. Reload to reconnect before saving.');
+      }
+      store(lib);
+      memory.current = lib;
+      lastSave.current = JSON.stringify(lib);
+      restore(lib, signin);
+      load(false);
+      if (message && !signin) say(message);
+    }
+    void init();
+    const pop = () => restore(memory.current);
+    const onExpiry = () => {
+      offline(true);
+      user((a) => (a ? { ...a, granted: false, planAvailable: true, models: [] } : null));
+      say('Reconnect your ChatGPT plan in Settings. Your work is still available.');
+    };
+    window.addEventListener('atlas-expired', onExpiry);
+    window.addEventListener('popstate', pop);
+    return () => {
+      window.removeEventListener('popstate', pop);
+      window.removeEventListener('atlas-expired', onExpiry);
+    };
+  }, []);
+  const revision = useRef(0);
+  function flush(lib: Library) {
+    const v = revision.current,
+      hash = JSON.stringify(lib);
+    if (lastSave.current === hash) return;
+    serial.current = serial.current
+      .then(async () => {
+        if (v !== revision.current || hash === lastSave.current) return;
+        if (!allowedSave.current) throw Error('Please reload to recover existing work before saving.');
+        if (remote)
+          remoteVersion.current = (
+            await request<{ version: number }>('library', { library: lib, version: remoteVersion.current })
+          ).version;
+        else await saveLocal(lib);
+        lastSave.current = hash;
+      })
+      .catch((e) => {
+        say('Could not save. ' + e.message);
+        if (!remote) persist(false);
+      });
+  }
+  useEffect(() => {
+    memory.current = data;
+    if (!connectedSave || loading) return;
+    const save = () => flush(memory.current);
+    const t = setTimeout(save, page === 'lesson' ? 850 : 150);
+    window.addEventListener('pagehide', save);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [data, connectedSave, page, loading]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => say(''), 5800);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    document.title = (page === 'lesson' ? item?.plan.title : names[page]) + ' · Canvas Atlas';
+  }, [page]);
+  async function read(f: File) {
+    try {
+      wait('Reading material');
+      warn('');
+      const m = await openMaterial(f);
+      attach(m);
+      allow(false);
+      transcribe('');
+      verify(false);
+      if (m.image) open('material');
+    } catch (e) {
+      warn((e as Error).message);
+    } finally {
+      wait('');
+    }
+  }
+  async function readPhoto() {
+    if (!live || !material?.image || !permit) return;
+    const ctl = new AbortController();
+    generation.current = ctl;
+    try {
+      wait('Reading handwriting');
+      warn('');
+      const r = await request<{ text: string }>(
+        'ai',
+        {
+          task: 'read',
+          model: modelId(account, prefs.ai, true),
+          prompt: ' Transcribe the written problem. Mark uncertain symbols.',
+          context: '',
+          image: material.image,
+        },
+        ctl.signal,
+      );
+      if (!ctl.signal.aborted) {
+        transcribe(r.text);
+        verify(false);
+      }
+    } catch (e) {
+      if (!ctl.signal.aborted) warn((e as Error).message);
+    } finally {
+      wait('');
+    }
+  }
+  async function start(q = prompt, earthView?: Lesson['model'], forceSample = false, guided = false) {
+    const earthSpin = earthView?.spin;
+    const question = q.trim();
+    warn('');
+    const doc = earthSpin === undefined && !guided ? material : undefined;
+    const ctl = new AbortController();
+    generation.current = ctl;
+    try {
+      let lesson: Lesson;
+      if (doc && account && !account.local && !account.storage)
+        throw Error('Private files are unavailable. Remove the attachment before starting a lesson.');
+      if (doc && shareRequired && !permit) throw Error('Confirm sharing the selected material for this lesson.');
+      const subject = earthView ? 'earth' : subjectFor(question || topic);
+      if (guided || (personal && !live && !doc && subject && !forceSample)) {
+        const outline = guidedOutline(earthView ? 'Earth · ' + question : question || topic, data.lessons);
+        lesson = newLesson(asPlan(outline), subject, question || topic);
+        lesson.tutor = emptyTutor();
+        if (earthView) {
+          lesson.model = { ...earthView };
+          lesson.tutor.origin = {
+            object: 'Earth',
+            question: question.slice(0, 500),
+            source: 'NASA Earth facts',
+            spin: earthView.spin,
+            orbit: earthView.orbit,
+            three: earthView.three,
+          };
+        }
+      } else if (live && !forceSample) {
+        if (!account?.tutor)
+          throw Error('This server only supports prepared lessons. Open the live classroom to use your model.');
+        if (doc?.image && (!photoText.trim() || !checked || photoText.includes('[?]')))
+          throw Error('Check the transcription and confirm it before creating your lesson.');
+
+        wait('Planning your lesson');
+        const previous = progress(data.lessons, subject || question || topic).slice(0, 4);
+        const selected = modelId(account, prefs.ai);
+        const result = await request<{ modelUse?: unknown; outline: unknown }>(
+          'ai',
+          {
+            task: 'outline',
+            model: selected,
+            prompt: question || topic || 'Teach me the main idea in my material.',
+            context: JSON.stringify({
+              level: prefs.level,
+              language: prefs.language,
+              syllabus: prefs.syllabus
+                .map((t) => ({
+                  name: t.name,
+                  prerequisites: t.prerequisites
+                    ? prefs.syllabus.filter((p) => p.id && t.prerequisites?.includes(p.id)).map((p) => p.name)
+                    : [t.depends],
+                }))
+                .sort(
+                  (a, b) =>
+                    Number((question + ' ' + topic).toLowerCase().includes(b.name.toLowerCase())) -
+                    Number((question + ' ' + topic).toLowerCase().includes(a.name.toLowerCase())),
+                )
+                .slice(0, 20)
+                .map((t) => [t.name, t.prerequisites.join(', ').slice(0, 180)]),
+              topic,
+              earthView,
+              confirmedWork: doc?.image ? photoText : undefined,
+              previous,
+              material: clipText(doc, question || topic),
+            }).slice(0, 15000),
+          },
+          ctl.signal,
+        );
+        {
+          const outline = outlineSchema.parse(result.outline);
+          for (const g of outline.goals) if (g.page && !doc?.pages[g.page - 1]) g.page = null;
+          if (earthSpin !== undefined) outline.goals[0].kind = 'earth';
+          lesson = newLesson(
+            asPlan(outline),
+            earthSpin === undefined ? subject || 'custom' : 'earth',
+            question,
+            doc,
+            'live',
+          );
+          lesson.tutor = {
+            ...emptyTutor(),
+            plannedBy: modelUseSchema.parse(result.modelUse ?? { requested: selected }),
+            materialText: doc?.image ? photoText.slice(0, 1800) : undefined,
+            memory: JSON.stringify(previous).slice(0, 1200),
+          };
+          if (earthView) {
+            lesson.model = { ...earthView };
+            lesson.tutor.origin = {
+              object: 'Earth',
+              question: question.slice(0, 500),
+              source: 'NASA Earth facts',
+              spin: earthView.spin,
+              orbit: earthView.orbit,
+              three: earthView.three,
+            };
+          }
+        }
+      } else {
+        const found = getSample(earthView ? 'Why does Earth have days and years?' : question || topic);
+        const practice = doc && readingPlan(doc);
+        if (!found && !practice) {
+          warn(
+            doc?.image
+              ? 'The photo stays local. Type a supported topic to keep the photo beside a prepared lesson.'
+              : 'Choose a prepared topic below, or attach text to make a reading exercise. New AI lessons require connected access.',
+          );
+          open('catalogue');
+          return;
+        }
+        if (found) lesson = newLesson(found.plan, found.topic, question || topic, doc);
+        else lesson = newLesson(practice!, 'reading', question || 'Read my material', doc, 'reading');
+        if (earthSpin !== undefined) lesson.model.spin = earthSpin;
+        const prior = data.lessons.find((l) => l.topic === lesson.topic && l.done && l.mode === 'sample');
+        if (prior) {
+          const next = lesson.plan.steps.findIndex(
+            (s) => !prior.attempts[s.id]?.some((a) => a.correct && !a.hinted),
+          );
+          if (next >= 0)
+            lesson.plan.reason =
+              'Last time you needed practice on “' +
+              lesson.plan.steps[next].title +
+              '”. Start there from the list or review from the beginning.';
+        }
+      }
+      if (data.lessons.length >= 40)
+        throw Error('Your library has 40 lessons. Delete a lesson before adding another.');
+      if (ctl.signal.aborted) return;
+      replace(lesson);
+      route('roadmap', lesson.id);
+      attach(undefined);
+      allow(false);
+      transcribe('');
+      verify(false);
+    } catch (e) {
+      if (!ctl.signal.aborted) warn((e as Error).message);
+    } finally {
+      wait('');
+    }
+  }
+  async function save(exit = false) {
+    if (!connectedSave) {
+      open(exit ? 'save' : 'saveHere');
+      return;
+    }
+    const pending = memory.current;
+    flush(pending);
+    await serial.current;
+    if (exit && lastSave.current === JSON.stringify(pending)) route('library');
+  }
+  async function enable() {
+    try {
+      if (!allowedSave.current) throw Error();
+      await saveLocal(data);
+      lastSave.current = JSON.stringify(data);
+      persist(true);
+      say('Progress saved in this browser.');
+      if (modal === 'save') route('library');
+      open('');
+    } catch (e) {
+      say(
+        e instanceof Error && e.message.includes('Another tab')
+          ? e.message
+          : 'This browser blocked storage. Keep working in this tab.',
+      );
+    }
+  }
+  async function erase() {
+    try {
+      revision.current++;
+      await serial.current;
+      if (remote)
+        remoteVersion.current = (
+          await request<{ version: number }>('clear', { version: remoteVersion.current })
+        ).version;
+      else await clearLocal();
+      const lib = blank();
+      if (personal) {
+        clearLocalSpeech();
+        setVoiceKeys([]);
+        lib.prefs.voice = localDefault(lib.prefs.voice);
+      }
+      store(lib);
+      persist(false);
+      lastSave.current = JSON.stringify(lib);
+      write('');
+      attach(undefined);
+      setTopic('');
+      route('home', '');
+      say('Progress cleared.');
+    } catch (e) {
+      say((e as Error).message);
+    }
+  }
+  async function connectKey(provider: VoiceKey, key: string) {
+    if (personal) setVoiceKeys(await setLocalKey(provider, key));
+    else {
+      await request('connections', { provider, key });
+      user((await access()).account);
+    }
+    if (!key)
+      store((d) => {
+        const v = d.prefs.voice;
+        if (v.provider !== provider || v.payer !== 'own') return d;
+        return { ...d, prefs: { ...d.prefs, voice: localDefault(v) } };
+      });
+  }
+  const voiceControls = (
+    <VoiceOptions
+      prefs={prefs}
+      account={account}
+      change={change}
+      personal={personal}
+      keys={personal ? voiceKeys : (account?.keys ?? [])}
+      connect={connectKey}
+    />
+  );
+  const goLesson = (l: Lesson) => route(l.done ? 'recap' : 'lesson', l.id);
+  const alert = toast && (
+    <div className="toast" role="status">
+      {toast}
+      <button aria-label="Dismiss" onClick={() => say('')}>
+        <X />
+      </button>
+    </div>
+  );
+  function welcomeDone() {
+    user((a) => (a ? { ...a, welcome: false } : a));
+    void request('welcome', {}).catch(() => say('Could not save this preference.'));
+  }
+  const dialogs = account?.welcome ? (
+    <Modal title="You’re using your ChatGPT plan" close={welcomeDone}>
+      <p>
+        Creating lessons, reading handwriting and asking the AI tutor use your ChatGPT plan or available credits.
+        You can check limits in ChatGPT settings.
+      </p>
+      <p>Lessons stay in this tab until you choose to save them in this browser.</p>
+      <div className="actionRow">
+        <button className="primary" onClick={welcomeDone}>
+          Got it <Check />
+        </button>
+        <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+          Manage usage <ArrowUpRight />
+        </a>
+      </div>
+    </Modal>
+  ) : (
+    modal && (
+      <Modal
+        close={() => open('')}
+        title={
+          {
+            voice: 'Teacher voice',
+            catalogue: 'Choose a sample lesson',
+            save: 'Save your progress?',
+            saveHere: 'Save in this browser?',
+            source: 'Lesson source',
+            material: 'Review material',
+            clear: 'Clear all progress?',
+            remove: 'Delete this lesson?',
+            topic: 'Choose a syllabus topic',
+          }[modal as 'source']
+        }
+      >
+        {modal === 'voice' && voiceControls}
+        {modal === 'catalogue' && (
+          <>
+            {warning && <p className="warning">{warning}</p>}
+            <div className="choices">
+              {catalogue.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => {
+                    offline(true);
+                    write(c.prompt);
+                    open('');
+                    warn('');
+                    void start(c.prompt, undefined, true);
+                  }}
+                >
+                  <span>
+                    {c.title}
+                    <small>{c.prompt}</small>
+                  </span>
+                  <ArrowUpRight />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {modal === 'topic' && (
+          <div className="choices">
+            {prefs.syllabus.map((v) => (
+              <button
+                key={v.name}
+                onClick={() => {
+                  setTopic(v.name);
+                  write(v.name);
+                  open('');
+                }}
+              >
+                {v.name}
+                <ChevronRight />
+              </button>
+            ))}
+            <button onClick={() => route('syllabus')}>
+              Edit syllabus <NotebookPen />
+            </button>
+          </div>
+        )}
+        {modal === 'source' && <Source lesson={item} />}
+        {modal === 'material' &&
+          (material?.image ? (
+            <PhotoCrop
+              material={material}
+              apply={(m) => {
+                if (m !== material) {
+                  attach(m);
+                  allow(false);
+                  transcribe('');
+                  verify(false);
+                }
+                open('');
+              }}
+            />
+          ) : (
+            <Source material={material} />
+          ))}
+        {modal.startsWith('save') && (
+          <>
+            <p>
+              Keep lessons, handwriting, attached materials and preferences on this device. Anyone using this
+              browser profile can see them. You can clear them in Settings.
+            </p>
+            <div className="actionRow">
+              <button className="primary" onClick={enable}>
+                Save on this device
+              </button>
+              <button
+                onClick={() => {
+                  if (modal === 'save') route('library');
+                  open('');
+                }}
+              >
+                Keep in this tab
+              </button>
+            </div>
+          </>
+        )}
+        {modal === 'clear' && (
+          <>
+            <p>
+              This removes your lesson history, attached materials, syllabus and preferences{' '}
+              {remote ? 'from your account' : 'from this browser'}. This cannot be undone.
+            </p>
+            <button className="danger" onClick={erase}>
+              Clear all progress
+            </button>
+          </>
+        )}
+        {modal === 'remove' && (
+          <>
+            <p>Remove “{item?.plan.title}” and its saved work?</p>
+            <button
+              className="danger"
+              onClick={() => {
+                store((d) => ({ ...d, lessons: d.lessons.filter((l) => l.id !== id) }));
+                open('');
+              }}
+            >
+              Delete lesson
+            </button>
+          </>
+        )}
+      </Modal>
+    )
+  );
+  if (loading)
+    return (
+      <main className="waiting">
+        <Brand />
+      </main>
+    );
+  const Classroom = item?.tutor ? LiveClassroom : Player;
+  if (page === 'lesson' && item)
+    return (
+      <>
+        <Classroom
+          key={id + ':' + item.plan.steps[item.index].id}
+          item={item}
+          update={replace}
+          leave={route}
+          prefs={prefs}
+          change={change}
+          account={account}
+          voiceControls={voiceControls}
+          modelPicker={item.mode === 'live' ? picker : undefined}
+          teachLive={
+            live && account?.tutor && !item.tutor
+              ? () => {
+                  write(item.prompt || item.plan.title);
+                  route('home');
+                }
+              : undefined
+          }
+          saved={connectedSave}
+          onSave={() => void save(true)}
+        />
+        {dialogs}
+        {alert}
+      </>
+    );
+  if (page === 'signin')
+    return (
+      <div className="signin">
+        <Brand />
+        <section>
+          <div className="kicker rule">Sign in</div>
+          <h1 className="display">
+            Welcome to
+            <br />
+            Canvas Atlas.
+          </h1>
+          <p>
+            {personal
+              ? 'Turn a question or your own notes into a visual lesson.'
+              : 'Keep your lessons, syllabus and progress together.'}
+          </p>
+          {loginNotice && (
+            <p className="loginNotice" role="alert">
+              {loginNotice}
+            </p>
+          )}
+          {canLogin ? (
+            <>
+              <a className="primary large" data-oai-siwc-button="" href="/auth/openai">
+                Continue with ChatGPT <ArrowUpRight />
+              </a>
+              <p className="subline">
+                {personal
+                  ? 'Sign in with OpenAI and approve plan usage. AI lessons and questions use your eligible ChatGPT plan or credits.'
+                  : 'You’ll choose separately whether to use an eligible ChatGPT plan. Check age and guardian requirements before continuing.'}
+              </p>
+            </>
+          ) : (
+            <p>Hosted sign-in is not enabled here.</p>
+          )}
+          {returning && (
+            <a className="anotherLogin" data-oai-siwc-button="" href="/auth/openai?new=1">
+              Use another ChatGPT account <ArrowUpRight />
+            </a>
+          )}
+          <button onClick={() => route('home')}>
+            Try a sample lesson <ArrowRight />
+          </button>
+        </section>
+        {alert}
+      </div>
+    );
+  return (
+    <div className={'app page-' + page}>
+      <header className="bar">
+        <Brand />
+        <nav className={menu ? 'shown' : ''}>
+          {links.map(([dest, label]) => (
+            <button key={dest} className={'micro ' + (page === dest ? 'current' : '')} onClick={() => route(dest)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button className="profile" aria-label="Settings" onClick={() => route('settings')}>
+          <span>{account ? account.name.slice(0, 2).toUpperCase() : <Settings />}</span>
+          <ChevronDown />
+        </button>
+        <button className="mobileMenu" aria-label="Menu" onClick={() => expand(!menu)}>
+          {menu ? <X /> : <Menu />}
+        </button>
+      </header>
+      <div className="rail" aria-hidden>
+        {['01', '02', '03', '04'].map((s, i) => (
+          <b
+            key={i}
+            className={(page === 'home' ? 1 : page === 'roadmap' ? 2 : page === 'recap' ? 3 : 0) === i ? 'on' : ''}
+          >
+            {s}
+          </b>
+        ))}
+      </div>
+      {page === 'home' && (
+        <main className="home">
+          <div className="kicker rule">Start teaching · {live ? 'New lesson' : 'Sample lesson'}</div>
+          <h1 className="display">What did you learn today?</h1>
+          <form
+            className="composer"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy) void start();
+            }}
+          >
+            <textarea
+              aria-label="What do you want to learn?"
+              rows={2}
+              value={prompt}
+              maxLength={1500}
+              placeholder="Tell me about a topic, a question, or a step you got stuck on…"
+              onChange={(e) => {
+                write(e.target.value);
+                warn('');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <div className="chips">
+              <button
+                className="outline"
+                type="button"
+                onClick={() => (prefs.syllabus.length ? open('topic') : route('syllabus'))}
+              >
+                <NotebookPen />
+                {topic || (prefs.syllabus.length ? 'My syllabus' : 'Add syllabus')}{' '}
+                {prefs.syllabus.length ? <ChevronDown /> : <Plus />}
+              </button>
+              {!material && !topic && <small>Optional</small>}
+              {topic && (
+                <button aria-label="Unselect topic" type="button" onClick={() => setTopic('')}>
+                  <X />
+                </button>
+              )}
+              {material && (
+                <>
+                  <button type="button" className="outline" onClick={() => open('material')}>
+                    <Paperclip />
+                    {material.name}
+                  </button>
+                  <button aria-label="Remove material" type="button" onClick={() => attach(undefined)}>
+                    <X />
+                  </button>
+                </>
+              )}
+            </div>
+            {material && shareRequired && (
+              <label className="permit">
+                <input type="checkbox" checked={permit} onChange={(e) => allow(e.target.checked)} />{' '}
+                {remote
+                  ? 'Save this material privately with my lesson' + (live ? ' and share it with my tutor' : '')
+                  : 'Share this material with ChatGPT for this lesson'}
+              </label>
+            )}
+            {material?.image && live && (
+              <div className="stack photoReview">
+                <button type="button" disabled={!permit || !!busy} className="outline" onClick={readPhoto}>
+                  Read handwriting
+                </button>
+                <label>
+                  Check the problem against your photo or type it here
+                  <textarea
+                    rows={3}
+                    value={photoText}
+                    maxLength={1800}
+                    onChange={(e) => {
+                      transcribe(e.target.value);
+                      verify(false);
+                    }}
+                  />
+                </label>
+                <label className="permit">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!photoText.trim() || photoText.includes('[?]')}
+                    onChange={(e) => verify(e.target.checked)}
+                  />{' '}
+                  I checked the symbols and corrected any [?] marks.
+                </label>
+              </div>
+            )}
+            <div className="line composeBottom">
+              <input
+                type="file"
+                hidden
+                ref={file}
+                accept="image/jpeg,image/png,image/webp,.pdf,.txt,.md"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void read(f);
+                  e.target.value = '';
+                }}
+              />
+              <button type="button" onClick={() => file.current?.click()}>
+                <Plus />
+                Add material
+              </button>
+              {busy ? (
+                <button type="button" onClick={() => generation.current?.abort()}>
+                  <LoaderCircle className="spin" />
+                  {busy} <X />
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={
+                    (!prompt.trim() && !material && !topic) ||
+                    !!(shareRequired && material && !permit) ||
+                    !!(material?.image && live && !checked)
+                  }
+                >
+                  Create roadmap <ArrowRight />
+                </button>
+              )}
+            </div>
+          </form>
+          <div className="line subline">
+            <span>
+              <CircleCheck />
+              {live ? 'Using ChatGPT plan' : account ? 'Prepared examples' : 'On this device · No sign-in needed'}
+            </span>
+            {account?.granted ? (
+              <button onClick={() => offline(!sample)}>
+                {sample ? 'Use ChatGPT plan' : 'Use sample mode'} <ArrowUpRight />
+              </button>
+            ) : (
+              <button onClick={() => open('catalogue')}>
+                Browse lessons <ArrowUpRight />
+              </button>
+            )}
+          </div>
+          {(live || (!account?.granted && account?.issue)) && (
+            <div className="line subline model-home">
+              {picker(!!busy)}
+              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                Manage usage <ArrowUpRight />
+              </a>
+            </div>
+          )}
+          {live && !account?.tutor && (
+            <p className="warning">
+              This session has the earlier lesson player.{' '}
+              {personal && location.hostname === '127.0.0.1' && (
+                <a href="http://127.0.0.1:4189/teach/">Open the live classroom ↗</a>
+              )}
+            </p>
+          )}
+          {account?.issue && (
+            <p className="warning" role="status">
+              {account.issue}
+            </p>
+          )}
+          {!material && !busy && !live && (
+            <div className="line subline guided-link">
+              <button
+                onClick={() => void start(subjectFor(prompt) ? prompt : 'Square roots', undefined, false, true)}
+              >
+                Try adaptive practice <ArrowUpRight />
+              </button>
+              <span>{subjectFor(prompt) ? 'Use this topic' : 'Square roots'} · Guided locally</span>
+            </div>
+          )}
+          {personal && !account && (
+            <a className="outline" data-oai-siwc-button="" href="/auth/openai">
+              Continue with ChatGPT <ArrowUpRight />
+            </a>
+          )}
+          {account?.planAvailable && !account.granted && (
+            <button className="outline" onClick={() => route('settings')}>
+              Connect ChatGPT plan <ArrowRight />
+            </button>
+          )}
+          {warning && (
+            <p className="warning" role="status">
+              {warning}
+            </p>
+          )}
+          <div className="suggest">
+            <div className="micro">Try a question</div>
+            <div className="examples">
+              {catalogue.slice(0, 3).map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => {
+                    write(c.prompt);
+                    warn('');
+                    document.querySelector('textarea')?.focus();
+                  }}
+                >
+                  {c.prompt} <ArrowUpRight />
+                </button>
+              ))}
+            </div>
+          </div>
+          {latest && (
+            <button className="resume" onClick={() => goLesson(latest)}>
+              <History />
+              <span>
+                {latest.done ? 'Review' : 'Resume'} · {latest.plan.title}
+              </span>
+              <ArrowUpRight />
+            </button>
+          )}
+        </main>
+      )}
+      {page === 'library' && (
+        <main className="homeWidth listing">
+          <span className="kicker rule">
+            {remote ? 'Your account' : saved ? 'Saved on this device' : 'This tab only'}
+          </span>
+          <div className="line">
+            <h1 className="display">My lessons.</h1>
+            <button onClick={() => route('home')} className="primary">
+              <Plus />
+              New lesson
+            </button>
+          </div>
+          <div className="line">
+            <label className="search">
+              <Search />
+              <input value={query} onChange={(e) => search(e.target.value)} placeholder="Search your lessons" />
+            </label>
+            {!connectedSave && (
+              <button onClick={() => open('saveHere')}>
+                Save on device <ArrowRight />
+              </button>
+            )}
+          </div>
+          {!data.lessons.length && (
+            <div className="empty">
+              <BookOpen />
+              <h2>Your first lesson starts with a question.</h2>
+              <button onClick={() => open('catalogue')}>
+                Choose a sample <ArrowRight />
+              </button>
+            </div>
+          )}
+          {data.lessons.length > 0 &&
+            !data.lessons.some((l) => (l.plan.title + l.prompt).toLowerCase().includes(query.toLowerCase())) && (
+              <p>No matching lessons.</p>
+            )}
+          {data.lessons
+            .filter((l) => (l.plan.title + l.prompt).toLowerCase().includes(query.toLowerCase()))
+            .map((l) => (
+              <div className="entry" key={l.id}>
+                <button className="entryLink" onClick={() => goLesson(l)}>
+                  <span className={'thumb ' + l.topic}>
+                    {l.topic === 'earth' ? (
+                      <img alt="" src="/media/world.jpg" />
+                    ) : l.topic === 'roots' ? (
+                      '√25'
+                    ) : l.topic === 'fraction' ? (
+                      '½'
+                    ) : l.topic === 'algebra' ? (
+                      'x + 3'
+                    ) : l.topic === 'graph' ? (
+                      'y = 2x'
+                    ) : (
+                      <BookOpen />
+                    )}
+                  </span>
+                  <div>
+                    <small>
+                      {l.plan.subject} · {shortDate(l.touched)}
+                    </small>
+                    <h3>{l.plan.title}</h3>
+                    <p>
+                      {l.done ? 'Reviewed' : 'Step ' + (l.index + 1) + ' of ' + l.plan.steps.length} · {l.prompt}
+                    </p>
+                  </div>
+                  <span>
+                    {l.done ? 'Review' : 'Resume'} <ArrowUpRight />
+                  </span>
+                </button>
+                <button
+                  aria-label={'Delete ' + l.plan.title}
+                  onClick={() => {
+                    choose(l.id);
+                    open('remove');
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            ))}
+        </main>
+      )}
+      {page === 'roadmap' && item && (
+        <Roadmap
+          voice={prefs.voice}
+          openVoice={() => open('voice')}
+          modelPicker={
+            item.mode === 'live' ? (
+              <>
+                {picker(!!busy)}
+                <ModelLabel use={item.tutor?.plannedBy} what="Roadmap" />
+              </>
+            ) : null
+          }
+          item={item}
+          edit={replace}
+          go={route}
+          source={() => open('source')}
+        />
+      )}
+      {page === 'recap' && item && (
+        <Recap
+          item={item}
+          go={route}
+          edit={replace}
+          save={() => void save()}
+          saved={connectedSave}
+          source={() => open('source')}
+        />
+      )}
+      {page === 'syllabus' && (
+        <Syllabus
+          prefs={prefs}
+          apply={(p) => {
+            change(p);
+            route('home');
+            say('Syllabus updated.');
+          }}
+          learn={(q) => {
+            write(q);
+            setTopic(q);
+          }}
+        />
+      )}
+      {page === 'universe' && (
+        <Universe
+          connected={live && !!account?.tutor}
+          start={(question, view, sample) => start(question, view, sample)}
+        />
+      )}
+      {page === 'settings' && (
+        <main className="homeWidth settings">
+          <div className="line">
+            <h1 className="display">Settings.</h1>
+            <button onClick={() => route('home')}>
+              Done <Check />
+            </button>
+          </div>
+          <div className="settingsGrid">
+            <section className="stack">
+              <div className="kicker rule">AI & models</div>
+              <h2>{account ? account.name : 'Sample classroom'}</h2>
+              <p>
+                {account?.granted
+                  ? 'Your authorized ChatGPT plan powers new AI lessons.'
+                  : account
+                    ? account.issue || 'Your account can save lessons. AI access requires separate authorization.'
+                    : 'Use prepared lessons, local files and device voices. Live AI requires approved ChatGPT access.'}
+              </p>
+              {account && (
+                <>
+                  <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                    Manage usage <ArrowUpRight />
+                  </a>
+                  <button
+                    onClick={async () => {
+                      try {
+                        if (connectedSave) {
+                          flush(data);
+                          await serial.current;
+                        }
+                        if (personal) clearLocalSpeech();
+                        const result = await request<{ revoked?: boolean }>('logout', {});
+                        location.replace('/teach/' + (result.revoked === false ? '?error=revoke' : ''));
+                      } catch {
+                        say('Sign-out could not be confirmed. Reload and try again.');
+                      }
+                    }}
+                  >
+                    Sign out
+                  </button>
+                </>
+              )}
+              {account?.planAvailable && !account.granted && (
+                <>
+                  <p>
+                    Roadmaps, questions and handwriting recognition use your eligible ChatGPT allowance. You can
+                    keep using the samples without connecting.
+                  </p>
+                  <a data-oai-siwc-button="" href="/auth/openai?plan=1" className="outline">
+                    Authorize ChatGPT plan <ArrowUpRight />
+                  </a>
+                </>
+              )}
+              {canLogin && !account && (
+                <a data-oai-siwc-button="" href="/auth/openai" className="outline">
+                  Continue with ChatGPT <ArrowUpRight />
+                </a>
+              )}
+              {picker(!!busy)}
+              <label>
+                Class level
+                <select value={prefs.level} onChange={(e) => change({ ...prefs, level: e.target.value })}>
+                  {[
+                    'Class 6',
+                    'Class 7',
+                    'Class 8',
+                    'Class 9',
+                    'Class 10',
+                    'Class 11',
+                    'Class 12',
+                    'College',
+                    'General',
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              {account?.granted && (
+                <label>
+                  Teaching language
+                  <select value={prefs.language} onChange={(e) => change({ ...prefs, language: e.target.value })}>
+                    {['English', 'Hindi', 'Hinglish', 'Bengali', 'Tamil', 'Telugu', 'Marathi'].map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div className="kicker rule">Learning records</div>
+              <p>
+                {remote
+                  ? 'Synced to your account'
+                  : saved
+                    ? 'Stored in this browser'
+                    : 'Kept in this tab until you refresh or close it'}{' '}
+                · {data.lessons.length} lessons
+              </p>
+              {!connectedSave && (
+                <button className="outline" onClick={() => open('saveHere')}>
+                  Save on this device
+                </button>
+              )}
+              <button className="danger" onClick={() => open('clear')}>
+                <Trash2 />
+                Clear all progress
+              </button>
+            </section>
+            <section className="stack">
+              <div className="kicker rule">Teacher voice</div>
+              {voiceControls}
+            </section>
+          </div>
+        </main>
+      )}
+      {dialogs}
+      {alert}
+    </div>
+  );
+}
+createRoot(document.getElementById('classroom')!).render(<App />);
