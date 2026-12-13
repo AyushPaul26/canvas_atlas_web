@@ -295,8 +295,9 @@ export function LiveClassroom(props: PlayerProps) {
       return;
     }
     if (thinking) cancel();
-    if (asking || fr.success || u.interrupted || isQuestion(text)) {
-      // A question, or anything said over Atlas, is answered on the temporary board. The original task stays open.
+    if (asking || fr.success || isQuestion(text) || (u.interrupted && !fr.reply.question)) {
+      // Questions go to the temporary board and the original task stays open. A plain statement said over
+      // Atlas while a question is open is treated as the student jumping in with an answer.
       patch(asking ? { ask: text, method: 'voice' } : { ask: text, method: 'voice', resume: u.interrupted });
       ask(true);
       void send('ask', text, 'voice');

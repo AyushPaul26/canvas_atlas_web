@@ -180,3 +180,20 @@ describe('local intent', () => {
     expect(heardPrefix(text, 3, 3)).toBe(text);
   });
 });
+
+describe('downsampler', () => {
+  it('turns one second at 48 kHz or 44.1 kHz into 50 frames of 20 ms at 16 kHz, preserving level', async () => {
+    const { Downsampler } = await import('../../apps/web/src/classroom/voice/segmenter');
+    for (const rate of [48000, 44100]) {
+      const input = new Float32Array(rate).fill(0.25);
+      const frames: Float32Array[] = [];
+      const d = new Downsampler();
+      // Feed in uneven pieces, as browsers deliver 10 ms blocks.
+      for (let i = 0; i < input.length; i += 441) d.push(input.subarray(i, i + 441), rate, (f) => frames.push(new Float32Array(f)));
+      // A non-integer ratio (44.1 kHz) can land one sample short of the 50th frame.
+      expect(frames.length).toBeGreaterThanOrEqual(49);
+      expect(frames.length).toBeLessThanOrEqual(50);
+      expect(frames[10][5]).toBeCloseTo(0.25, 5);
+    }
+  });
+});

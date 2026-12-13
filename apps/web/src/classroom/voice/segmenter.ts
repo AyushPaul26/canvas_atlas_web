@@ -169,3 +169,36 @@ export class Segmenter {
     this.candidateMs = 0;
   }
 }
+
+/** Box-filter downsampler to 16 kHz frames of 20 ms. Mirrors the AudioWorklet fallback. */
+export class Downsampler {
+  private pos = 0;
+  private sum = 0;
+  private n = 0;
+  private out: Float32Array;
+  private i = 0;
+  constructor(
+    private target = RECOGNITION_RATE,
+    private size = 320,
+  ) {
+    this.out = new Float32Array(size);
+  }
+  push(input: Float32Array, rate: number, emit: (frame: Float32Array) => void) {
+    const ratio = Math.max(1, rate / this.target);
+    for (let k = 0; k < input.length; k++) {
+      this.sum += input[k];
+      this.n++;
+      this.pos += 1;
+      if (this.pos < ratio) continue;
+      this.pos -= ratio;
+      this.out[this.i++] = this.sum / this.n;
+      this.sum = 0;
+      this.n = 0;
+      if (this.i === this.size) {
+        emit(this.out);
+        this.out = new Float32Array(this.size);
+        this.i = 0;
+      }
+    }
+  }
+}

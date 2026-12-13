@@ -1,7 +1,7 @@
 // Continuous, interruptible listening for the personal classroom.
 // mic (echo-cancelled) -> AudioWorklet at 16 kHz -> Segmenter -> local recognizer -> utterances.
 // Audio stays on this computer: it goes only to the loopback speech helper, and nothing is stored.
-import { Segmenter } from './segmenter';
+import { Downsampler, Segmenter } from './segmenter';
 import { floatToPcm16, mergeTranscript, RECOGNITION_RATE } from '../../../../../packages/voice/src/transcript';
 import { echoOverlap } from '../../../../../packages/teacher/src/live/intent';
 import { transcribePcm } from '../speech';
@@ -43,6 +43,15 @@ class AtlasCapture extends AudioWorkletProcessor {
 }
 registerProcessor('atlas-capture', AtlasCapture);`;
 
+/** The subset of WebCodecs AudioData used here. */
+type AudioFrame = {
+  numberOfFrames: number;
+  sampleRate: number;
+  copyTo: (destination: Float32Array, options: { planeIndex: number; format: string }) => void;
+  close: () => void;
+};
+type TrackProcessor = new (init: { track: MediaStreamTrack }) => { readable: ReadableStream<AudioFrame> };
+
 type Pending = {
   id: number;
   parts: Promise<string>[];
@@ -56,6 +65,7 @@ export class VoiceSession {
   private stream?: MediaStream;
   private context?: AudioContext;
   private node?: AudioWorkletNode;
+  private reader?: ReadableStreamDefaultReader<AudioFrame>;
   private segmenter: Segmenter;
   private state: VoiceState = 'off';
   private muted = false;
@@ -118,20 +128,11 @@ export class VoiceSession {
         },
         { once: true },
       );
-      this.context = new AudioContext();
-      await this.context.resume();
-      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-      try {
-        await this.context.audioWorklet.addModule(url);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-      const source = this.context.createMediaStreamSource(this.stream);
-      this.node = new AudioWorkletNode(this.context, 'atlas-capture');
-      const silent = this.context.createGain();
-      silent.gain.value = 0;
-      source.connect(this.node).connect(silent).connect(this.context.destination);
-      this.node.port.onmessage = (event: MessageEvent<Float32Array>) => this.frame(event.data);
+      // Chrome and Edge can read microphone frames straight from the track, independent of the speakers.
+      // Other browsers use an AudioWorklet, which needs a working audio output to keep processing.
+      const Processor = (globalThis as unknown as { MediaStreamTrackProcessor?: TrackProcessor }).MediaStreamTrackProcessor;
+      if (Processor) this.read(new Processor({ track }).readable);
+      else await this.worklet(this.stream);
       this.idle();
     } catch (e) {
       this.stop();
@@ -145,6 +146,46 @@ export class VoiceSession {
         { cause: e },
       );
     }
+  }
+
+  private read(readable: ReadableStream<AudioFrame>) {
+    const reader = readable.getReader();
+    this.reader = reader;
+    const down = new Downsampler();
+    void (async () => {
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done || !value) break;
+          try {
+            const samples = new Float32Array(value.numberOfFrames);
+            value.copyTo(samples, { planeIndex: 0, format: 'f32-planar' });
+            down.push(samples, value.sampleRate, (frame) => this.frame(frame));
+          } finally {
+            value.close();
+          }
+        }
+      } catch {
+        // The track stopped or the session ended.
+      }
+    })();
+  }
+
+  private async worklet(stream: MediaStream) {
+    this.context = new AudioContext();
+    await this.context.resume();
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+    try {
+      await this.context.audioWorklet.addModule(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const source = this.context.createMediaStreamSource(stream);
+    this.node = new AudioWorkletNode(this.context, 'atlas-capture');
+    const silent = this.context.createGain();
+    silent.gain.value = 0;
+    source.connect(this.node).connect(silent).connect(this.context.destination);
+    this.node.port.onmessage = (event: MessageEvent<Float32Array>) => this.frame(event.data);
   }
 
   private frame(samples: Float32Array) {
@@ -281,6 +322,8 @@ export class VoiceSession {
     this.requests.abort();
     this.segmenter.reset();
     this.current = undefined;
+    void this.reader?.cancel().catch(() => {});
+    this.reader = undefined;
     if (this.node) this.node.port.onmessage = null;
     this.node?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());

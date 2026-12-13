@@ -84,35 +84,57 @@ export async function playClip(
   source.buffer = buffer;
   source.playbackRate.value = options.rate;
   source.connect(output);
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let finished = false;
     const clip = { source, started: context.currentTime, offset, rate: options.rate, duration: buffer.duration };
-    const timer = setInterval(() => {
-      if (current === clip) {
-        const position = narrationPosition();
-        if (position) options.onTime?.(position.seconds, position.duration);
+    const wallStart = performance.now(),
+      clockStart = context.currentTime;
+    // Never wait forever for an "ended" event: finish at the expected length plus a margin.
+    const deadline = wallStart + ((buffer.duration - offset) / options.rate) * 1000 + 2500;
+    const halt = () => {
+      try {
+        source.stop();
+      } catch {
+        // Already stopped.
       }
-    }, 50);
-    const done = (result: 'completed' | 'interrupted') => {
-      if (finished) return;
+    };
+    const settle = (report?: 'completed' | 'interrupted') => {
+      if (finished) return false;
       finished = true;
       clearInterval(timer);
       options.signal.removeEventListener('abort', abort);
       if (current === clip) {
         // Report the final position before clearing it, so a resume starts where the student stopped hearing.
         const position = narrationPosition();
-        if (position) options.onTime?.(result === 'completed' ? position.duration : position.seconds, position.duration);
+        if (position && report)
+          options.onTime?.(report === 'completed' ? position.duration : position.seconds, position.duration);
         current = undefined;
         listeners.forEach((l) => l(false));
       }
-      resolve(result);
+      return true;
     };
-    const abort = () => {
-      try {
-        source.stop();
-      } catch {
-        // Already stopped.
+    const done = (result: 'completed' | 'interrupted') => {
+      if (settle(result)) resolve(result);
+    };
+    const timer = setInterval(() => {
+      if (current !== clip) return;
+      const now = performance.now();
+      if (now - wallStart > 1500 && context.currentTime - clockStart < 0.05) {
+        // The output device is not running (asleep, removed, or none). Hand over to the <audio> fallback.
+        halt();
+        if (settle()) reject(new DOMException('Audio output is not running.', 'NotSupportedError'));
+        return;
       }
+      if (now > deadline) {
+        halt();
+        done('completed');
+        return;
+      }
+      const position = narrationPosition();
+      if (position) options.onTime?.(position.seconds, position.duration);
+    }, 50);
+    const abort = () => {
+      halt();
       done('interrupted');
     };
     options.signal.addEventListener('abort', abort, { once: true });

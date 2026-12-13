@@ -305,10 +305,18 @@ export async function speak(
   player.ontimeupdate = () => {
     if (!signal.aborted) onTime?.(player.currentTime, player.duration);
   };
+  let watchdog: ReturnType<typeof setInterval> | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
       player.onplaying = () => {
         if (!signal.aborted) onPlaying?.();
+        // A stalled output device never fires "ended". Finish at the clip length plus a margin instead.
+        const until = performance.now() + 2500;
+        clearInterval(watchdog);
+        watchdog = setInterval(() => {
+          const length = Number.isFinite(player.duration) ? ((player.duration - offset) / pace) * 1000 : 30000;
+          if (performance.now() > until + length) resolve();
+        }, 250);
       };
       player.onended = () => resolve();
       player.onerror = () => reject(Error('Audio unavailable. Continuing with captions.'));
@@ -331,6 +339,7 @@ export async function speak(
         );
     });
   } finally {
+    clearInterval(watchdog);
     player.pause();
     player.removeAttribute('src');
     if (url.startsWith('blob:')) URL.revokeObjectURL(url);
