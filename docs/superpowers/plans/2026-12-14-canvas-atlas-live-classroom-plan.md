@@ -20,6 +20,20 @@
 | T1 onset → volume lowered | Immediate in code | The gain ramp adds about 30–40 ms |
 | T2 onset → narration stopped | 0.76 s | Above the 300 ms target, because 400 ms of voiced speech is required while Atlas talks, to avoid false interruptions. The volume drops at once, so Atlas is quiet well before it stops. Tune with T3 on real speakers. |
 
+**Done later on 14 December:**
+- Voice bugs from the [audit](2026-12-14-codebase-bug-audit.md) are fixed (V1–V5, V7–V14, V16–V18), with 11 new regression tests.
+- Tooling fixed: `npm run lint` is clean, and Playwright finds the installed browser.
+- Quick visual upgrade (§9.7): hand-drawn strokes that write themselves, hatched fills, focus emphasis, a camera push and KaTeX captions, behind the `handDrawn` switch.
+- Measured: all browser suites pass, 12 classroom and 2 voice.
+
+**New measured bottleneck: Kokoro narration speed.**
+- In-process generation runs at **2.3× real time** on this PC (i5-13450HX, mains power): a 3 s sentence takes about 7 s, and 10–13 s while the browser is busy. Thread count makes no difference (4, 8 and 12 threads all take about 6.9 s).
+- Prefetching every sentence of a reply helps only slightly.
+- Options:
+  - A faster local voice model: Kokoro int8 or Piper. This needs your approval for a download.
+  - Check whether Windows power throttling of background processes is the cause, by launching from your own terminal.
+  - Device voices as an instant fallback.
+
 **Still open in M1:**
 - A real-hardware session on laptop speakers to measure T3 and T4 (false and missed interruptions).
 - A live-account run of acceptance steps A1–A4 with the ChatGPT model.
