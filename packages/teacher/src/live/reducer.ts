@@ -115,7 +115,8 @@ export function boardChange(g: Goal, reply?: Reply): Pick<Frame, 'rows'> | Pick<
     value !== undefined &&
     ((g.kind === 'parabola' && Math.abs(value) <= 9) ||
       (g.kind === 'equation' && value >= 0 && value <= g.value) ||
-      (g.kind === 'estimate' && value >= 0 && value <= 12))
+      (g.kind === 'estimate' && value >= 0 && value <= 12) ||
+      (g.kind === 'fraction' && value >= 1 && value <= 12))
   )
     return { variable: value };
   return undefined;

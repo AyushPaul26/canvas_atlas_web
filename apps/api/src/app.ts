@@ -1,6 +1,8 @@
 import { deliver } from './teaching/stream.ts';
 import { turnQueue, eventRoutes } from './teaching/session.ts';
 import { localRoutes } from './local-auth.ts';
+import { classRoutes } from './memory/routes.ts';
+import type { ClassMemory } from './memory/classroom.ts';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
@@ -14,6 +16,7 @@ import {
 } from '../../../packages/protocol/src/classroom.ts';
 import { providers, synthesize } from './providers.ts';
 import { type Repository, ClientError, random } from './repository.ts';
+import { randomBytes } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 
 function cookie(req: FastifyRequest, name: string) {
@@ -32,8 +35,10 @@ type Options = {
   local?: Parameters<typeof localRoutes>[2];
   serve?: boolean;
   site?: string;
+  /** Student memory for the personal server: the class (undefined when no Geniffy key) and the cookie secret. */
+  memory?: { class?: ClassMemory; secret: Buffer };
 };
-export async function makeApp({ env, repo, provider = providers(env), local, serve = true, site }: Options) {
+export async function makeApp({ env, repo, provider = providers(env), local, serve = true, site, memory }: Options) {
   const app = Fastify({ logger: false, bodyLimit: 6 * 1024 * 1024, requestTimeout: 70000 });
   const origin = env.ATLAS_ORIGIN ?? 'http://127.0.0.1:4190';
   const secure = origin.startsWith('https://');
@@ -91,7 +96,11 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
   app.get('/teach', async (_, reply) => reply.redirect('/teach/'));
   if (local) {
     if (repo || login) throw Error('Personal and hosted services cannot be combined.');
-    await localRoutes(app, origin, local);
+    // The class routes come after the personal routes so their loopback-only check covers them too. The model's
+    // prompts read the learning student's briefing through `recall`.
+    const recall: { from?: ReturnType<typeof classRoutes> } = {};
+    await localRoutes(app, origin, local, (req, cue) => recall.from?.(req, cue) ?? Promise.resolve(undefined));
+    recall.from = classRoutes(app, origin, memory?.class, memory?.secret ?? randomBytes(32));
   } else {
     app.get('/auth/openai', async (req, reply) => {
       if (!login) throw new ClientError('Hosted sign-in is not enabled.', 503);

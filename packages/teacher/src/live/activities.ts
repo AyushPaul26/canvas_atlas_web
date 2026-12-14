@@ -1,6 +1,10 @@
 import type { Goal, Outline, Frame, Input, Reply } from '../../../protocol/src/live-classroom.ts';
 import type { Lesson } from '../../../protocol/src/classroom.ts';
 import { nextAction } from './policy.ts';
+import { spokenNumbers } from './numbers.ts';
+import { checkFraction, lcm, problemFor, question as fractionQuestion, show, statesSum, sumOf } from './fractions.ts';
+
+export { spokenNumbers };
 
 export function pairs(area: number) {
   return Array.from({ length: Math.floor(Math.sqrt(area)) }, (_, i) => i + 1).filter((i) => area % i === 0);
@@ -11,7 +15,7 @@ export function initialFrame(goal: Goal): Frame {
     ask: '',
     focus: '',
     rows: goal.kind === 'square' ? Math.sqrt(goal.value) : 1,
-    variable: goal.kind === 'parabola' ? Math.min(9, goal.value) : 0,
+    variable: goal.kind === 'parabola' ? Math.min(9, goal.value) : goal.kind === 'fraction' ? 1 : 0,
     cue: 0,
     seconds: 0,
     helped: false,
@@ -25,6 +29,12 @@ export function initialFrame(goal: Goal): Frame {
 export function subjectFor(s: string) {
   // Whole words only, so "Geography", "balanced diet" or "Times Square" do not open a mathematics lesson.
   if (/\b(?:earth(?!quakes?\b)|day and night|days and years|orbit of earth)\b/i.test(s)) return 'earth';
+  if (
+    /^\s*(?:adding\s+)?fractions?\s*$|\b(?:add(?:ing)?|sum|plus)\b[^.?!]{0,30}\bfractions?\b|\bfractions?\b[^.?!]{0,30}\b(?:add(?:ing|ed)?|sum|plus)\b|\d+\s*\/\s*\d+\s*(?:\+|and|plus)\s*\d+\s*\/\s*\d+/i.test(
+      s,
+    )
+  )
+    return 'fraction';
   if (/\bparabolas?\b|\bquadratics?\b|\bx\s*[²^]/i.test(s)) return 'parabola';
   if (/\balgebra|(?<!chemical\s)\bequations?\b|\bx\s*\+/i.test(s)) return 'equation';
   if (
@@ -66,8 +76,112 @@ export function progress(lessons: Lesson[], concept: string) {
   );
   return records.sort((a, b) => b.when - a.when);
 }
-export function guidedOutline(topic: string, lessons: Lesson[]): Outline {
+/** What memory recalls about a student's open misconception, for a lesson that starts from it. */
+export type Recall = {
+  misconception: string;
+  /** Short words for it, such as "Adds the denominators". */
+  label: string;
+  /** The question and the student's answer, such as "1/2 + 1/3" and "2/5". */
+  problem?: string;
+  answer?: string;
+  /** The student's own words, quoted. */
+  said?: string;
+  /** When, such as "15 December". */
+  when?: string;
+};
+const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text);
+// The problem (a position in FRACTION_PROBLEMS) that exposes each fraction misconception most clearly.
+const TARGET: Record<string, number> = {
+  'fractions.add-denominators': 2,
+  'fractions.add-numerators-only': 4,
+  'fractions.unscaled-numerators': 3,
+  'fractions.multiply-instead': 6,
+};
+function fractionOutline(lessons: Lesson[], recall?: Recall): Outline {
+  const goal = (value: number, title: string, objective: string, evidence: string): Goal => ({
+    kind: 'fraction',
+    value,
+    title,
+    objective: clip(objective, 180),
+    evidence: clip(evidence, 180),
+    minutes: 3,
+  });
+  const target = recall && TARGET[recall.misconception];
+  if (recall && target) {
+    const before = recall.problem && recall.answer ? recall.problem + ' = ' + recall.answer : '';
+    const check = fractionQuestion(problemFor(target));
+    return {
+      title: 'Adding fractions',
+      subject: 'Mathematics',
+      reason: clip(
+        'Atlas remembers' +
+          (recall.when ? ' from ' + recall.when : '') +
+          ': ' +
+          (before ? 'you wrote ' + before : recall.label.toLowerCase()) +
+          (recall.said ? ' and said “' + clip(recall.said, 90) + '”' : '') +
+          '. Today starts with that idea.',
+        300,
+      ),
+      goals: [
+        goal(
+          target,
+          'Test last time’s idea',
+          (before ? 'Last time you wrote ' + before + '. ' : 'Last time this idea tripped you up. ') +
+            'Let’s test it: what is ' +
+            check +
+            '?',
+          'Explain why the pieces must be the same size before adding.',
+        ),
+        goal(
+          target === 3 ? 4 : 3,
+          'Make the pieces match',
+          'Add ' +
+            fractionQuestion(problemFor(target === 3 ? 4 : 3)).replace(' + ', ' and ') +
+            ' by cutting both strips into pieces of the same size.',
+          'Show both fractions with the same bottom number before adding.',
+        ),
+        goal(
+          1,
+          'Back to the first question',
+          'Add 1/2 and 1/3 again, now with matching pieces.',
+          'Explain why the answer is more than one half.',
+        ),
+      ],
+    };
+  }
+  const done = progress(lessons, 'fraction')[0];
+  return {
+    title: 'Adding fractions',
+    subject: 'Mathematics',
+    reason:
+      done && !done.independent
+        ? 'You needed more practice last time. Cut the strips until the pieces match, then add.'
+        : 'Fractions can only be added when the pieces are the same size. Cut the strips until they match.',
+    goals: [
+      goal(
+        1,
+        'Add a half and a third',
+        'Add 1/2 and 1/3 using fraction strips.',
+        'Explain why the pieces must be the same size.',
+      ),
+      goal(
+        4,
+        'A half and a quarter',
+        'Add 1/2 and 1/4 by cutting both strips into quarters.',
+        'Show 1/2 as quarters before adding.',
+      ),
+      goal(
+        7,
+        'Eighths and quarters',
+        'Add 3/8 and 1/4 without help.',
+        'Explain the matching pieces in your own words.',
+      ),
+    ],
+  };
+}
+export function guidedOutline(topic: string, lessons: Lesson[], recall?: Recall): Outline {
   const kind = subjectFor(topic);
+  if (kind === 'fraction') return fractionOutline(lessons, recall);
   const goal = (kind: Goal['kind'], value: number, title: string, objective: string, evidence: string): Goal => ({
     kind,
     value,
@@ -176,29 +290,18 @@ function say(
   verdict: Reply['verdict'] = 'unassessed',
   assisted = false,
 ): Reply {
-  return { action, cues: lines.map((say) => ({ say })), question, why, verdict, assisted, marks: [] };
+  return {
+    action,
+    cues: lines.map((say) => ({ say })),
+    question,
+    why,
+    verdict,
+    assisted,
+    marks: [],
+  };
 }
 export function isAside(event: Input) {
   return ['ask', 'hint', 'example', 'simplify', 'deeper'].includes(event.kind);
-}
-const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
-const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
-const longestFirst = (words: string[]) => [...words].sort((a, b) => b.length - a.length).join('|');
-const TENS_WORDS = `(?:${TENS.join('|')})(?:[\\s-]+(?:${longestFirst(ONES.slice(1, 10))}))?`;
-const SPOKEN = new RegExp(
-  `\\b(?:(?:a|one)[\\s-]+hundred(?:(?:[\\s-]+and)?[\\s-]+(?:${TENS_WORDS}|${longestFirst(ONES)}))?|${TENS_WORDS}|${longestFirst(ONES)})\\b`,
-  'gi',
-);
-/** Spoken numbers up to 199 become digits: "forty-nine" → 49, "a hundred and twenty one" → 121. */
-export function spokenNumbers(text: string) {
-  return text.replace(SPOKEN, (match) => {
-    let total = 0;
-    for (const w of match.toLowerCase().split(/[\s-]+/)) {
-      if (w === 'hundred') total = (total || 1) * 100;
-      else if (w !== 'a' && w !== 'and') total += ONES.includes(w) ? ONES.indexOf(w) : (TENS.indexOf(w) + 2) * 10;
-    }
-    return String(total);
-  });
 }
 /** Lower case, numbers as digits and operations as symbols. Spaces are kept so separate numbers stay separate. */
 function normalise(raw: string) {
@@ -235,6 +338,7 @@ export function statesAnswer(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
     return nums.includes(count) || (count === 0 && /\bno\b/i.test(raw));
   }
   if (g.kind === 'equation') return nums.includes(g.value + 2);
+  if (g.kind === 'fraction') return statesSum(problemFor(g.value), raw);
   if (g.kind === 'square' || g.kind === 'garden') return nums.includes(s);
   return false;
 }
@@ -246,6 +350,7 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
     .replace(/\.0+(?!\d)/g, '');
   if (!t || t.includes('?') || /don.?tknow|unsure|notsure|maybe|notcertain/.test(t)) return 'unclear';
   if (g.kind === 'open' || g.kind === 'earth') return 'model';
+  if (g.kind === 'fraction') return checkFraction(problemFor(g.value), raw).status;
   const nums = numbersIn(raw);
   const only = (...allowed: number[]) => nums.every((x) => allowed.includes(x));
   if (g.kind === 'parabola') {
@@ -354,7 +459,9 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
   if (/^\d+(?:\.\d+)?m?$/.test(t)) return 'retry';
   // Explained answers outside the forms above. The side the student states decides the verdict.
   // A claim about the side or root wins; otherwise a leading number counts unless it is the area itself ("36 = 6 × 6").
-  const claims = [...t.matchAll(/(?:(?:side|edge|root|answer)[a-z\d]{0,24}?(?:is|are|=|measures)|√\d+=)(\d+(?:\.\d+)?)/g)];
+  const claims = [
+    ...t.matchAll(/(?:(?:side|edge|root|answer)[a-z\d]{0,24}?(?:is|are|=|measures)|√\d+=)(\d+(?:\.\d+)?)/g),
+  ];
   const lead = /^(?:it(?:is|.s)|its|so|i(?:think|got|get|say)(?:it(?:is|.s)|its)?)?(\d+(?:\.\d+)?)/.exec(t)?.[1];
   const said = claims.length
     ? Number(claims.at(-1)![1])
@@ -363,12 +470,17 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
       : undefined;
   const half = n / 2;
   const halving =
-    half !== s &&
-    new RegExp('(?<![\\d.])(?:2(?:x|by|rowsof)' + half + '|' + half + '(?:x|by)2)(?![\\d.])').test(t);
+    half !== s && new RegExp('(?<![\\d.])(?:2(?:x|by|rowsof)' + half + '|' + half + '(?:x|by)2)(?![\\d.])').test(t);
   if (halving && (said === undefined || said === 2 || said === half)) return 'halved';
   if (said !== undefined && said !== s) return said === half ? 'halved' : 'retry';
   const shown = new RegExp(
-    '(?<![\\d.])' + value + 'm?(?:(?:x|by)' + value + 'm?(?![\\d.])|x?itself|squared|²|\\^2|rows?(?:of|and)' + value + '(?![\\d.]))',
+    '(?<![\\d.])' +
+      value +
+      'm?(?:(?:x|by)' +
+      value +
+      'm?(?![\\d.])|x?itself|squared|²|\\^2|rows?(?:of|and)' +
+      value +
+      '(?![\\d.]))',
   ).test(t);
   if (shown && only(s, n)) return g.kind === 'garden' && !unit ? 'unit' : 'correct';
   if (said === s && !shown) return 'reason';
@@ -441,6 +553,208 @@ function earthActivity(stage: number, f: TurnFrame, event: Input): Reply {
     'correct',
   );
 }
+function fractionActivity(g: Goal, f: TurnFrame, event: Input): Reply {
+  const p = problemFor(g.value),
+    [a, b, c, d] = p;
+  const k = lcm(b, d),
+    total = sumOf(p);
+  const q = 'What is ' + fractionQuestion(p) + '? Give one fraction and say how you got it.';
+  const as = (x: number, y: number, m: number) => x * (m / y) + '/' + m;
+  if (isAside(event))
+    return say(
+      'explain',
+      [
+        'Cut both strips into pieces of the same size first. Pieces of 1/' +
+          k +
+          ' work for both: ' +
+          a +
+          '/' +
+          b +
+          ' is ' +
+          as(a, b, k) +
+          ' and ' +
+          c +
+          '/' +
+          d +
+          ' is ' +
+          as(c, d, k) +
+          '.',
+      ],
+      q,
+      'This is a guided hint for the current problem.',
+      'unassessed',
+      true,
+    );
+  if (event.kind === 'experiment') {
+    const m = f.variable;
+    const fits = m > 1 && m % b === 0 && m % d === 0;
+    return say(
+      'experiment',
+      [
+        fits
+          ? 'Now both strips are cut into pieces of 1/' +
+            m +
+            '. ' +
+            a +
+            '/' +
+            b +
+            ' is ' +
+            as(a, b, m) +
+            ' and ' +
+            c +
+            '/' +
+            d +
+            ' is ' +
+            as(c, d, m) +
+            '. How many pieces of 1/' +
+            m +
+            ' are there altogether?'
+          : 'With ' + m + ' equal pieces, the cuts do not line up with both strips yet. Try another number.',
+      ],
+      q,
+      'Matching the size of the pieces is what lets fractions be added.',
+    );
+  }
+  if (event.kind !== 'answer') {
+    const r = say(
+      'demonstrate',
+      [
+        g.objective,
+        'Here are ' +
+          a +
+          '/' +
+          b +
+          ' and ' +
+          c +
+          '/' +
+          d +
+          ' as strips of the same length. To add them, the pieces must be the same size. Use the slider to cut both strips.',
+      ],
+      q,
+      'Adding fractions starts with pieces of the same size.',
+    );
+    r.cues[1].write = fractionQuestion(p) + ' = ?';
+    return r;
+  }
+  const check = checkFraction(p, event.text);
+  if (check.status === 'unclear')
+    return say(
+      'clarify',
+      ['Write your answer as one fraction, like 3/4, and tell me how you got it.'],
+      q,
+      'I need one fraction before I can check.',
+      'unclear',
+    );
+  if (check.status === 'correct') {
+    const r = say(
+      'advance',
+      [
+        b === d
+          ? 'Yes. Both strips already have pieces of 1/' +
+            b +
+            ', so ' +
+            a +
+            ' + ' +
+            c +
+            ' = ' +
+            (a + c) +
+            ' pieces: ' +
+            (a + c) +
+            '/' +
+            b +
+            (show(total) === a + c + '/' + b ? '.' : ', which is ' + show(total) + '.')
+          : 'Yes. In pieces of 1/' +
+            k +
+            ', ' +
+            a +
+            '/' +
+            b +
+            ' is ' +
+            as(a, b, k) +
+            ' and ' +
+            c +
+            '/' +
+            d +
+            ' is ' +
+            as(c, d, k) +
+            ', so together they make ' +
+            show(total) +
+            '.',
+      ],
+      'Ready for the next one?',
+      f.helped
+        ? 'You solved this with support. Try a fresh one on your own.'
+        : 'Your answer checks out. You matched the pieces before adding.',
+      'correct',
+    );
+    r.cues[0].write = fractionQuestion(p) + ' = ' + show(total);
+    r.board = { variable: k };
+    return r;
+  }
+  if (f.repairs >= 2)
+    return say(
+      'choice',
+      ['Let’s slow down. You can review the strips with me, try again, or leave this for later.'],
+      q,
+      'Two attempts suggest a different approach would help.',
+      'retry',
+    );
+  const said = check.answer ? show(check.answer) : 'That';
+  const bigger = b * c > a * d ? c + '/' + d : a + '/' + b;
+  const other = check.answer && check.answer[1] === b ? c + '/' + d : a + '/' + b;
+  const lines: [string, string] =
+    check.misconception === 'fractions.add-denominators'
+      ? [
+          'You added the bottom numbers too: ' +
+            b +
+            ' + ' +
+            d +
+            ' = ' +
+            (b + d) +
+            '. The bottom number only says how big each piece is.',
+          said +
+            ' is no bigger than ' +
+            bigger +
+            ', one of the parts. Adding a second part must give more. ' +
+            (b === d
+              ? 'Both strips already have pieces of 1/' + b + ': count them together.'
+              : 'Cut both strips into pieces of 1/' + k + ' and count again.'),
+        ]
+      : check.misconception === 'fractions.add-numerators-only'
+        ? [
+            'You kept pieces of 1/' + (check.answer?.[1] ?? k) + ', but ' + other + ' is cut into different pieces.',
+            'Cut both strips into pieces of 1/' + k + ' first, then add the top numbers.',
+          ]
+        : check.misconception === 'fractions.unscaled-numerators'
+          ? [
+              k +
+                ' is a good common bottom number. The top numbers have to change too: ' +
+                a +
+                '/' +
+                b +
+                ' becomes ' +
+                as(a, b, k) +
+                '.',
+              'Change ' + c + '/' + d + ' the same way, then add.',
+            ]
+          : check.misconception === 'fractions.multiply-instead'
+            ? [
+                'Multiplying gives ' +
+                  a * c +
+                  '/' +
+                  b * d +
+                  ', a part of a part. Adding puts the two amounts together.',
+                'Cut both strips into pieces of 1/' + k + ' and count all the pieces.',
+              ]
+            : [
+                'Check by cutting both strips into pieces of 1/' + k + '.',
+                'Count how many of those pieces there are altogether.',
+              ];
+  const r = say('demonstrate', lines, q, 'A visual check with matching pieces shows the mismatch.', 'retry', true);
+  r.cues[0].write = fractionQuestion(p) + ' ≠ ' + said;
+  r.board = { variable: k };
+  return r;
+}
 export type TurnFrame = Pick<
   Frame,
   'variable' | 'rows' | 'helped' | 'repairs' | 'reply' | 'focus' | 'success' | 'aside'
@@ -451,6 +765,7 @@ export function activity(g: Goal, f: TurnFrame, event: Input): Reply {
     rows = f.rows,
     cols = n / rows;
   if (kind === 'earth') return earthActivity(n, f, event);
+  if (kind === 'fraction') return fractionActivity(g, f, event);
   const question =
     kind === 'square'
       ? 'A square contains ' + n + ' tiles. How many fit along each side? Show how you know.'

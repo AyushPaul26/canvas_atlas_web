@@ -20,6 +20,7 @@
     "prepare:voice-server": "node scripts/prepare-whisper-server.ts",
     "start:classroom": "npm run start --workspace @atlas/classroom-api",
     "test:classroom-api": "npm test --workspace @atlas/classroom-api",
+    "test:geniffy": "node --env-file-if-exists=.env --test apps/api/test/geniffy.live.test.ts",
     "dev": "electron-vite dev --config apps/desktop/electron.vite.config.ts",
     "dev:web": "vite --config apps/desktop/vite.web.config.ts --host 127.0.0.1",
     "dev:site": "vite --config apps/web/vite.config.ts --host 127.0.0.1 --port 5174 --strictPort",

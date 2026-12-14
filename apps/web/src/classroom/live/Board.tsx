@@ -6,6 +6,7 @@ import { boardChange } from '../../../../../packages/teacher/src/live/reducer';
 import { Earth } from '../Earth';
 import { SketchDiagram, SketchDrawing } from './Sketch';
 import { MathText } from './MathText';
+import { FractionStrips } from './FractionStrips';
 import { flag } from '../flags';
 
 type Props = {
@@ -400,6 +401,8 @@ export function Board(p: Props) {
         <h2>{g.objective}</h2>
       </div>
     );
+  if (g.kind === 'fraction')
+    return <FractionStrips goal={g} frame={f} reply={r} cue={f.cue} choose={choose} patch={patch} />;
   if (g.kind === 'square' || g.kind === 'garden') return <Square {...p} />;
   if (g.kind === 'earth') return <Globe {...p} />;
   if (g.kind === 'parabola') return <Graph {...p} />;

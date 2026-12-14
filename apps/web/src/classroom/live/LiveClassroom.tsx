@@ -675,7 +675,7 @@ export function LiveClassroom(props: PlayerProps) {
                 )}
               </span>
             )}
-            {['square', 'equation', 'parabola', 'earth'].includes(goal.kind) && !f.success && r && !asking && (
+            {['square', 'equation', 'parabola', 'earth', 'fraction'].includes(goal.kind) && !f.success && r && !asking && (
               <button disabled={thinking} onClick={() => send('experiment', 'Check my change')}>
                 Check my change <ChevronRight />
               </button>

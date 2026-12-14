@@ -1,0 +1,403 @@
+// A class of test students, each with their own Geniffy space, and the record of their misconceptions.
+//
+//   save      every answer is saved to the student's space with their own words and the date;
+//             a misconception the rules recognise is also saved as its own note
+//   return    a later session (days later, another browser, or the AI model) asks for the student's briefing
+//   retrieve  briefing() brings back what matters for the topic, and the open misconception picks the first question
+//   continue  after two right answers in a row, correct() marks the misconception mastered, so it stops coming back
+//
+// Geniffy holds the notes and answers the briefings. The exact counts that decide mastery (right answers in a row)
+// are kept here, in a small file, because a counter must be exact and a memory is written text.
+import { randomBytes } from 'node:crypto';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { goalSchema, type Goal } from '../../../../packages/protocol/src/live-classroom.ts';
+import { checkMath } from '../../../../packages/teacher/src/live/activities.ts';
+import {
+  problemFor,
+  question as fractionQuestion,
+  show,
+  statedFraction,
+} from '../../../../packages/teacher/src/live/fractions.ts';
+import {
+  diagnose,
+  isMisconception,
+  MISCONCEPTIONS,
+  topicOf,
+  type MisconceptionId,
+} from '../../../../packages/teacher/src/live/misconceptions.ts';
+import { MemoryError, type MemoryBackend } from './backend.ts';
+
+/** Right answers in a row that retire a misconception. */
+export const MASTERY_STREAK = 2;
+const NOTHING_YET = 'Nothing is known about this student yet.';
+
+const record = z.object({
+  status: z.enum(['open', 'mastered']),
+  first: z.string(),
+  last: z.string(),
+  wrong: z.number().int().nonnegative(),
+  streak: z.number().int().nonnegative(),
+  problem: z.string().max(40).optional(),
+  answer: z.string().max(40).optional(),
+  said: z.string().max(300).optional(),
+  sourceId: z.string().max(200).optional(),
+  mastered: z.string().optional(),
+  /** Whether Geniffy holds the correction: pending while it learns, failed if it could not be made. */
+  correction: z.enum(['pending', 'done', 'failed']).optional(),
+});
+type Rec = z.infer<typeof record>;
+const student = z.object({
+  id: z.string().regex(/^[a-f0-9]{12}$/),
+  name: z.string().min(1).max(40),
+  created: z.number(),
+});
+type Student = z.infer<typeof student>;
+const stateSchema = z.object({
+  batch: z.object({
+    id: z.string().regex(/^[a-f0-9]{12}$/),
+    name: z.string().max(60),
+    syllabus: z.object({ name: z.string().max(200), added: z.string(), sourceId: z.string().max(200) }).optional(),
+  }),
+  students: z.array(student).max(200),
+  records: z.record(z.string(), z.record(z.string(), record)),
+});
+type State = z.infer<typeof stateSchema>;
+
+export const studentSpace = (id: string) => 'student_' + id;
+export const batchSpace = (id: string) => 'batch_' + id;
+const day = (at: Date) => at.toISOString().slice(0, 10);
+const spoken = (iso: string) =>
+  new Date(iso + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const quote = (text: string, max = 300) => text.replace(/\s+/g, ' ').trim().slice(0, max);
+
+export type Attempt = {
+  goal: Goal;
+  /** The question as the student saw it. */
+  question?: string;
+  answer: string;
+  /** The teacher's verdict, used only for topics the rules cannot grade (open questions). */
+  verdict?: 'correct' | 'retry' | 'unclear' | 'unassessed';
+  /** The board setting the question refers to (the parabola's c). */
+  variable?: number;
+  at?: Date;
+};
+
+export class ClassMemory {
+  private state!: State;
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly backend: MemoryBackend;
+  private readonly file: string;
+  /** Mastery corrections still being written, so tests and shutdown can wait for them. */
+  readonly pending = new Set<Promise<void>>();
+  private constructor(backend: MemoryBackend, file: string) {
+    this.backend = backend;
+    this.file = file;
+  }
+
+  static async open(backend: MemoryBackend, dir: string) {
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const memory = new ClassMemory(backend, join(dir, 'class.json'));
+    try {
+      memory.state = stateSchema.parse(JSON.parse(await readFile(memory.file, 'utf8')));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      memory.state = { batch: { id: randomBytes(6).toString('hex'), name: 'Demo batch' }, students: [], records: {} };
+      await memory.save();
+    }
+    return memory;
+  }
+  private async save() {
+    const temp = this.file + '.' + process.pid + '.tmp';
+    await writeFile(temp, JSON.stringify(this.state, null, 1), { mode: 0o600 });
+    await rename(temp, this.file);
+  }
+  /** One change at a time, so two quick answers never overwrite each other's counts. */
+  private serial<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => {});
+    return next;
+  }
+
+  student(id: string) {
+    return this.state.students.find((s) => s.id === id);
+  }
+  addStudent(name: string) {
+    return this.serial(async () => {
+      const s: Student = { id: randomBytes(6).toString('hex'), name: quote(name, 40), created: Date.now() };
+      this.state.students.push(s);
+      await this.save();
+      return s;
+    });
+  }
+  /** "Forget this student": their Geniffy space and every record here, for good. */
+  forget(id: string) {
+    return this.serial(async () => {
+      if (!this.student(id)) return false;
+      await this.backend.forget(studentSpace(id));
+      this.state.students = this.state.students.filter((s) => s.id !== id);
+      delete this.state.records[id];
+      await this.save();
+      return true;
+    });
+  }
+
+  /** Opening a session: the student's briefing for the topic, and the open misconception to start from. */
+  async session(id: string, topic: string) {
+    const memory = this.backend.space(studentSpace(id));
+    const briefing = (await memory.briefing(topic + ': mistakes, misconceptions and progress')) || NOTHING_YET;
+    const open = Object.entries(this.state.records[id] ?? {})
+      .filter(([m, r]) => r.status === 'open' && isMisconception(m) && MISCONCEPTIONS[m].topic === topic)
+      .sort(([, a], [, b]) => b.last.localeCompare(a.last));
+    const [m, r] = open[0] ?? [];
+    return {
+      briefing,
+      recall:
+        m && r && isMisconception(m)
+          ? {
+              misconception: m,
+              label: MISCONCEPTIONS[m].label,
+              problem: r.problem,
+              answer: r.answer,
+              said: r.said,
+              when: spoken(r.first),
+            }
+          : undefined,
+    };
+  }
+
+  /** The student's and the batch's briefings, for the AI model's prompt. */
+  async briefingForModel(id: string, cue: string) {
+    const student = await this.backend.space(studentSpace(id)).briefing(cue, 2400);
+    const syllabus = this.state.batch.syllabus
+      ? await this.backend
+          .space(batchSpace(this.state.batch.id))
+          .briefing(cue, 1200)
+          .catch(() => '')
+      : '';
+    return (student || NOTHING_YET) + (syllabus ? '\n\nFrom the batch syllabus:\n' + syllabus : '');
+  }
+
+  /** Saves an answer, records a misconception, and retires one after enough right answers in a row. */
+  attempt(id: string, input: Attempt) {
+    return this.serial(async () => {
+      if (!this.student(id)) throw new MemoryError('Choose a student first.');
+      const goal = goalSchema.parse(input.goal);
+      const at = input.at ?? new Date();
+      const date = day(at);
+      const topic = topicOf(goal);
+      const answer = quote(input.answer);
+      const frame = { variable: input.variable ?? 0 };
+      // The rules grade what they can. Only an open question takes the teacher's verdict.
+      const graded = checkMath(goal, frame, answer);
+      const result = ['correct', 'retry', 'unclear'].includes(graded)
+        ? (graded as 'correct' | 'retry' | 'unclear')
+        : graded === 'model'
+          ? input.verdict === 'correct' || input.verdict === 'retry'
+            ? input.verdict
+            : 'unclear'
+          : 'retry';
+      const misconception = diagnose(goal, frame, answer);
+      const problem = goal.kind === 'fraction' ? fractionQuestion(problemFor(goal.value)) : undefined;
+      const asked = quote(input.question ?? problem ?? goal.objective, 240);
+      const memory = this.backend.space(studentSpace(id));
+      await memory.add({
+        title: 'Attempt · ' + topic + ' · ' + date,
+        saidAt: at.toISOString(),
+        labels: { kind: 'attempt', topic, result, ...(misconception ? { misconception } : {}) },
+        text:
+          'On ' +
+          date +
+          ' the student practised ' +
+          topic +
+          '. Question: ' +
+          asked +
+          ' The student answered, in their own words: "' +
+          answer +
+          '". Result: ' +
+          (result === 'correct' ? 'correct' : result === 'retry' ? 'not correct' : 'not yet clear') +
+          '.' +
+          (misconception
+            ? ' This answer shows a known misconception: the student ' + MISCONCEPTIONS[misconception].note + '.'
+            : ''),
+      });
+      const records = (this.state.records[id] ??= {});
+      const mastered: MisconceptionId[] = [];
+      if (misconception) {
+        const prior = records[misconception];
+        if (prior?.status === 'open') {
+          prior.wrong++;
+          prior.streak = 0;
+          prior.last = date;
+        } else {
+          const stated = goal.kind === 'fraction' ? statedFraction(answer) : undefined;
+          const saved = await memory.add({
+            title: 'Misconception · ' + MISCONCEPTIONS[misconception].label,
+            saidAt: at.toISOString(),
+            labels: { kind: 'misconception', topic, misconception },
+            text:
+              'Open misconception in ' +
+              topic +
+              ', first seen on ' +
+              date +
+              ': the student ' +
+              MISCONCEPTIONS[misconception].note +
+              '.' +
+              (problem ? ' Example: they answered ' + problem + ' = ' + (stated ? show(stated) : answer) + '.' : '') +
+              ' In their own words: "' +
+              answer +
+              '".',
+          });
+          records[misconception] = {
+            status: 'open',
+            first: date,
+            last: date,
+            wrong: 1,
+            streak: 0,
+            problem,
+            answer: stated ? show(stated) : undefined,
+            said: answer,
+            sourceId: saved.id,
+          };
+        }
+      } else if (result === 'correct') {
+        for (const [m, r] of Object.entries(records)) {
+          if (r.status !== 'open' || !isMisconception(m) || MISCONCEPTIONS[m].topic !== topic) continue;
+          r.streak++;
+          r.last = date;
+          if (r.streak >= MASTERY_STREAK) {
+            r.status = 'mastered';
+            r.mastered = date;
+            r.correction = 'pending';
+            mastered.push(m);
+            const value = goal.kind === 'fraction' ? statedFraction(answer) : undefined;
+            this.track(this.retire(id, m, r, problem && value ? problem + ' = ' + show(value) : answer, date));
+          }
+        }
+      }
+      await this.save();
+      const open = Object.entries(records)
+        .filter(([, r]) => r.status === 'open')
+        .map(([m]) => m);
+      return {
+        result,
+        misconception: misconception ? { id: misconception, label: MISCONCEPTIONS[misconception].label } : undefined,
+        mastered: mastered.map((m) => ({ id: m, label: MISCONCEPTIONS[m].label })),
+        open,
+      };
+    });
+  }
+  private track(work: Promise<void>) {
+    this.pending.add(work);
+    void work.finally(() => this.pending.delete(work));
+  }
+  /**
+   * Corrects the misconception's memories to say it is mastered. Geniffy keeps the earlier note in the memory's
+   * history and never uses it again, so briefings stop bringing the mistake back. Runs after the answer is saved,
+   * because the note may still be being learned.
+   */
+  private async retire(id: string, m: MisconceptionId, r: Rec, example: string, date: string) {
+    const memory = this.backend.space(studentSpace(id));
+    const text =
+      'Mastered on ' +
+      date +
+      ': the student no longer ' +
+      MISCONCEPTIONS[m].note +
+      '. They answered ' +
+      MASTERY_STREAK +
+      ' questions correctly in a row, for example ' +
+      example +
+      '. Do not plan more practice on this misconception.';
+    let outcome: 'done' | 'failed' = 'failed';
+    try {
+      let current = (await memory.list({ kind: 'misconception', misconception: m })).filter(
+        (x) => x.status !== 'corrected',
+      );
+      if (!current.length && r.sourceId) {
+        await memory.wait(r.sourceId, 30000);
+        current = (await memory.list({ kind: 'misconception', misconception: m })).filter(
+          (x) => x.status !== 'corrected',
+        );
+      }
+      if (current.length) {
+        for (const x of current) await memory.correct(x.id, text);
+      } else {
+        // Nothing was learned from the note to correct, so the mastery is saved as a note of its own.
+        await memory.add({
+          title: 'Mastered · ' + MISCONCEPTIONS[m].label,
+          labels: { kind: 'mastery', misconception: m },
+          text,
+        });
+      }
+      outcome = 'done';
+    } catch (e) {
+      console.warn('Could not record a mastered misconception in memory: ' + (e as Error).message);
+    }
+    await this.serial(async () => {
+      const now = this.state.records[id]?.[m];
+      if (now && now.status === 'mastered') {
+        now.correction = outcome;
+        await this.save();
+      }
+    });
+  }
+
+  /** The teacher's view: every student, and the most common misconceptions across the batch. */
+  overview() {
+    const counts = new Map<MisconceptionId, { open: string[]; mastered: string[] }>();
+    const students = this.state.students.map((s) => {
+      const records = Object.entries(this.state.records[s.id] ?? {}).filter(([m]) => isMisconception(m)) as [
+        MisconceptionId,
+        Rec,
+      ][];
+      for (const [m, r] of records) {
+        const c = counts.get(m) ?? { open: [], mastered: [] };
+        c[r.status === 'open' ? 'open' : 'mastered'].push(s.name);
+        counts.set(m, c);
+      }
+      return {
+        id: s.id,
+        name: s.name,
+        open: records
+          .filter(([, r]) => r.status === 'open')
+          .map(([m, r]) => ({
+            id: m,
+            label: MISCONCEPTIONS[m].label,
+            since: r.first,
+            wrong: r.wrong,
+            streak: r.streak,
+          })),
+        mastered: records
+          .filter(([, r]) => r.status === 'mastered')
+          .map(([m, r]) => ({ id: m, label: MISCONCEPTIONS[m].label, on: r.mastered, correction: r.correction })),
+      };
+    });
+    const common = [...counts.entries()]
+      .map(([m, c]) => ({ id: m, label: MISCONCEPTIONS[m].label, topic: MISCONCEPTIONS[m].topic, ...c }))
+      .sort((a, b) => b.open.length - a.open.length || b.mastered.length - a.mastered.length);
+    return {
+      batch: { name: this.state.batch.name, syllabus: this.state.batch.syllabus?.name },
+      students,
+      common,
+      mastery: MASTERY_STREAK,
+    };
+  }
+  /** What Atlas remembers about one student, for the teacher. */
+  async remembers(id: string) {
+    return (
+      (await this.backend.space(studentSpace(id)).briefing('mistakes, misconceptions and progress')) || NOTHING_YET
+    );
+  }
+  /** The syllabus or notes, added once to the batch's shared space. */
+  addSyllabus(filename: string, data: Uint8Array) {
+    return this.serial(async () => {
+      const source = await this.backend
+        .space(batchSpace(this.state.batch.id))
+        .addFile(data, filename, { kind: 'syllabus' });
+      this.state.batch.syllabus = { name: filename, added: day(new Date()), sourceId: source.id };
+      await this.save();
+      return this.state.batch.syllabus;
+    });
+  }
+}

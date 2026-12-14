@@ -366,6 +366,60 @@
 .lesson-intro h2 button {
   color: var(--sky);
 }
+/* Fraction strips: every strip is the same length, so pieces of the same size line up. */
+.fraction-board svg {
+  width: min(860px, 100%);
+  height: auto;
+  overflow: visible;
+}
+.fraction-strip {
+  cursor: pointer;
+}
+.fraction-strip .piece {
+  fill: transparent;
+  stroke: var(--sky);
+  stroke-width: 2;
+}
+.fraction-strip.sky .piece.filled {
+  fill: color-mix(in srgb, var(--sky) 45%, transparent);
+}
+.fraction-strip.gold .piece {
+  stroke: var(--gold);
+}
+.fraction-strip.gold .piece.filled {
+  fill: color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.fraction-strip.mint .piece {
+  stroke: var(--mint);
+}
+.fraction-strip.mint .piece.filled {
+  fill: color-mix(in srgb, var(--mint) 45%, transparent);
+}
+.fraction-strip .cut {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  opacity: 0.75;
+}
+.fraction-label {
+  font:
+    600 30px Kalam,
+    sans-serif;
+  fill: var(--ink);
+}
+.fraction-status {
+  color: var(--muted);
+  margin: 0.4rem 0 0.8rem;
+}
+.fraction-status.fits {
+  color: var(--mint);
+}
+.fraction-note {
+  display: block;
+  margin: 0.6rem auto 0;
+  color: var(--sky);
+  font-size: 1.3rem;
+}
 .lab-slider {
   display: flex;
   align-items: center;

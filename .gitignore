@@ -19,3 +19,4 @@ resources/models/*.zip
 .test-tmp/
 .voice-test-tmp/
 graphify-out/
+.atlas-data/

@@ -182,7 +182,13 @@ async function revoke(s: Session) {
   return false;
 }
 
-export async function localRoutes(app: FastifyInstance, origin: string, install: Install) {
+export async function localRoutes(
+  app: FastifyInstance,
+  origin: string,
+  install: Install,
+  // The learning student's memory briefing for the model's prompt, when student memory is on.
+  recall: (req: FastifyRequest, cue: string) => Promise<string | undefined> = async () => undefined,
+) {
   const host = new URL(origin);
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
     throw Error('Personal sign-in is only for the local loopback server.');
@@ -435,9 +441,13 @@ export async function localRoutes(app: FastifyInstance, origin: string, install:
       try {
         const access = await token(s);
         const signal = AbortSignal.any([ctl.signal, s.stop.signal]);
-        return await runTurn(s.owner, input, signal, () =>
-          generateLesson(input, access, signal, s.models, report),
-        );
+        return await runTurn(s.owner, input, signal, async () => {
+          // Before the model answers, recall what matters about this student for this goal.
+          const notes = ['turn', 'outline'].includes(input.task)
+            ? await recall(req, [input.command?.goal.title, input.prompt].filter(Boolean).join(': '))
+            : undefined;
+          return generateLesson(input, access, signal, s.models, report, notes);
+        });
       } catch (e) {
         if (e instanceof ClientError && [401, 403].includes(e.status)) {
           s.allowed = false;

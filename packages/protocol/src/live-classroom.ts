@@ -11,7 +11,7 @@ export const goalSchema = z
     title,
     objective: phrase.max(180),
     evidence: phrase.max(180),
-    kind: z.enum(['square', 'garden', 'estimate', 'equation', 'parabola', 'earth', 'open']),
+    kind: z.enum(['square', 'garden', 'estimate', 'equation', 'parabola', 'earth', 'open', 'fraction']),
     value: z.number().int().min(1).max(144).default(1),
     minutes: z.number().int().min(1).max(15).default(3),
     page: z.number().int().min(1).max(40).nullable().optional(),
