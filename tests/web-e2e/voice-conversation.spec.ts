@@ -2,7 +2,7 @@
 // Chromium's fake microphone plays synthetic speech made with Windows SAPI, the helper transcribes it
 // with the resident Whisper recognizer, Kokoro narrates, and guided practice (rule-based, no AI account)
 // responds. Nothing here calls a model.
-// Waits are long because Kokoro takes several seconds per sentence on some PCs (measured about 2-3x real time).
+// Waits are generous: before the Windows power-throttling exemption (apps/api/src/power.ts) Kokoro took about 8 s per sentence.
 //   $env:ATLAS_VOICE_URL='http://127.0.0.1:4191'; $env:ATLAS_CHROMIUM='<ms-playwright chromium-*/chrome-win64/chrome.exe>'
 //   Use full Chromium: the bare headless shell has no audio device, so Web Audio cannot run there.
 //   node node_modules/@playwright/test/cli.js test --config playwright.site.config.ts voice-conversation.spec.ts

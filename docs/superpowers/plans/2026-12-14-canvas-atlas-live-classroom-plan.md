@@ -26,6 +26,16 @@
 - Quick visual upgrade (§9.7): hand-drawn strokes that write themselves, hatched fills, focus emphasis, a camera push and KaTeX captions, behind the `handDrawn` switch.
 - Measured: all browser suites pass, 12 classroom and 2 voice.
 
+**Resolved the same day: the cause was Windows power throttling, not Kokoro.**
+- Windows 11 "efficiency mode" ran the hidden Kokoro worker on power-saving cores.
+- Exempting the worker (`apps/api/src/power.ts`, applied to every worker as it starts) took one sentence from **about 8 s to about 1.2 s**.
+- The guided opening explanation went from **47–50 s to 15.7 s**, with first audio at 3.9 s instead of 14.7 s (Measured).
+- Raising process priority made no difference.
+- The resident Whisper server was not throttled.
+- The Electron desktop app probably has the same problem with its Kokoro worker. The new `onSpawn` hook is ready for it, but it is unverified.
+
+The earlier diagnosis, kept for the record:
+
 **New measured bottleneck: Kokoro narration speed.**
 - In-process generation runs at **2.3× real time** on this PC (i5-13450HX, mains power): a 3 s sentence takes about 7 s, and 10–13 s while the browser is busy. Thread count makes no difference (4, 8 and 12 threads all take about 6.9 s).
 - Prefetching every sentence of a reply helps only slightly.

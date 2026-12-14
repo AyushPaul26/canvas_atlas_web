@@ -1,7 +1,11 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { AudioSegment } from '../../../../../packages/voice/src/contracts.js';
 
-interface Options { workerPath: string; addonPath: string; modelDirectory: string; threads?: number }
+interface Options {
+  workerPath: string; addonPath: string; modelDirectory: string; threads?: number;
+  /** Called with the worker process ID each time a worker starts (for example to opt it out of OS power throttling). */
+  onSpawn?: (pid: number) => void;
+}
 interface Pending { id: number; resolve: (audio: AudioSegment) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort: () => void }
 /** Native ONNX inference and model loading live only in this resident, killable child. */
 export class NeuralTtsWorker {
@@ -19,6 +23,7 @@ export class NeuralTtsWorker {
     if (this.boot) return this.boot;
     const child = spawn(process.execPath, [this.options.workerPath, this.options.addonPath, this.options.modelDirectory, String(this.options.threads ?? 2)], { windowsHide: true, shell: false, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['pipe', 'pipe', 'pipe'] });
     this.child = child;
+    if (child.pid) this.options.onSpawn?.(child.pid);
     this.boot = new Promise<void>((resolve, reject) => {
       this.rejectBoot = reject;
       this.bootTimer = setTimeout(() => this.reset(Error('Neural voice model startup timed out')), 60000);

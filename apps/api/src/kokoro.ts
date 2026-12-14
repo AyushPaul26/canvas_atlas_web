@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { NeuralTtsWorker } from '../../desktop/src/main/voice/neural-tts.ts';
 import type { Voice } from '../../../packages/protocol/src/classroom.ts';
 import { ClientError } from './repository.ts';
+import { keepFullSpeed } from './power.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const folder = 'kokoro-multi-lang-v1_0';
@@ -38,6 +39,12 @@ export async function loadKokoro() {
     modelDirectory: directory,
     addonPath: createRequire(import.meta.url).resolve('sherpa-onnx-node'),
     threads: 4,
+    // Without this, Windows power throttling made each sentence take about 8 s instead of about 1.2 s.
+    onSpawn: (pid) => {
+      void keepFullSpeed(pid).then((ok) => {
+        if (!ok) console.warn('Could not exempt the narration worker from Windows power throttling.');
+      });
+    },
   });
   // Serialize synthesis on one resident model. Cancelling a queued phrase never kills another student's speech.
   let tail = Promise.resolve();
