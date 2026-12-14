@@ -2,6 +2,21 @@
 
 14 December 2026 · Branch `live-classroom-prototype` at `b1d2434` · **Read-only review. No code was changed.**
 
+> **Status, end of 14 December.** Fixed with regression tests:
+> - **Voice:** V1–V5, V7–V14, V16–V18, plus T1 and T2.
+> - **Grading:** G1–G6.
+> - **Lost work and lockout:** S1, S2, S5, S6 (the save timer half), S7, A1 and A7.
+> - **Teaching loop:** L1, L2 and L4.
+>
+> Still open:
+> - **Voice:** V6, V15, V19 and V20.
+> - **Teaching loop:** L3, L5 and L6.
+> - **App shell and storage:** S3, S4, S6 (re-rendering 25 times a second), and S8–S19.
+> - **API and security:** A2–A6 and A8–A13.
+> - **Tooling:** T3 and T5.
+>
+> The findings below are left as written, as the record of what was found.
+
 ## How this was done
 
 - **Scope.** The web product: `apps/web` (classroom), `apps/api` (personal and hosted server, speech helper), `packages/protocol`, `packages/teacher/src/live`, `packages/voice`. The Electron desktop app was only covered by its test suite.

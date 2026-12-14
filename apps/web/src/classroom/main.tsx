@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import {
-  librarySchema,
+  salvageLibrary,
   type Account,
   type Library,
   type Lesson,
@@ -208,7 +208,8 @@ function App() {
   useEffect(() => {
     async function init() {
       let lib = blank(),
-        signin = false;
+        signin = false,
+        warning = '';
       const error = new URLSearchParams(location.search).get('error');
       const message =
         error &&
@@ -225,7 +226,13 @@ function App() {
         user(caps.account);
         if (caps.account && !caps.account.local) {
           const result = await request<{ library: Library | null; version: number }>('library');
-          lib = librarySchema.parse(result.library ?? blank());
+          const opened = salvageLibrary(result.library ?? blank(), blank);
+          lib = opened.library;
+          // The server still holds lessons this version cannot open. Saving would replace them, so it waits for a reload.
+          if (opened.setAside.length || opened.newer) {
+            allowedSave.current = false;
+            warning = 'Some saved lessons need a newer version of Canvas Atlas. Reload the page before saving.';
+          }
           remoteVersion.current = result.version;
           offline(!caps.account.granted);
         } else {
@@ -236,8 +243,16 @@ function App() {
           }
           const local = await loadLocal();
           if (local) {
-            lib = local;
+            lib = local.library;
             persist(true);
+            if (local.newer) {
+              allowedSave.current = false;
+              warning = 'This library was saved by a newer version of Canvas Atlas. Changes here are not saved.';
+            } else if (local.setAside.length)
+              warning =
+                local.setAside.length +
+                (local.setAside.length === 1 ? ' saved lesson' : ' saved lessons') +
+                ' could not be opened and were kept aside. Your other lessons are here.';
           }
           if (caps.local && local) {
             const v = lib.prefs.voice;
@@ -267,6 +282,7 @@ function App() {
       restore(lib, signin);
       load(false);
       if (message && !signin) say(message);
+      else if (warning) say(warning);
     }
     void init();
     const pop = () => restore(memory.current);
@@ -283,6 +299,8 @@ function App() {
     };
   }, []);
   const revision = useRef(0);
+  // Whether the last save attempt failed, so leaving the page should warn even in saving mode.
+  const saveFailed = useRef(false);
   function flush(lib: Library) {
     const v = revision.current,
       hash = JSON.stringify(lib);
@@ -297,23 +315,63 @@ function App() {
           ).version;
         else await saveLocal(lib);
         lastSave.current = hash;
+        saveFailed.current = false;
       })
       .catch((e) => {
+        saveFailed.current = true;
         say('Could not save. ' + e.message);
         if (!remote) persist(false);
       });
   }
+  const latestFlush = useRef(flush);
+  latestFlush.current = flush;
+  const autosave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     memory.current = data;
     if (!connectedSave || loading) return;
-    const save = () => flush(memory.current);
-    const t = setTimeout(save, page === 'lesson' ? 850 : 150);
-    window.addEventListener('pagehide', save);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('pagehide', save);
-    };
+    // A throttle, not a debounce: continuous updates (the Earth animation changes the lesson every 40 ms) must not
+    // keep postponing the save.
+    autosave.current ??= setTimeout(
+      () => {
+        autosave.current = undefined;
+        latestFlush.current(memory.current);
+      },
+      page === 'lesson' ? 850 : 150,
+    );
   }, [data, connectedSave, page, loading]);
+  useEffect(() => {
+    if (!connectedSave || loading) return;
+    const save = () => latestFlush.current(memory.current);
+    // Hiding the tab is the last moment a browser reliably lets the page work, especially on phones.
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') save();
+    };
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      clearTimeout(autosave.current);
+      autosave.current = undefined;
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [connectedSave, loading]);
+  // Warn before leaving (closing the tab, signing in, following a link) when work would be lost: it lives only in
+  // this tab, or the last save failed. In saving mode a recent change is saved now instead of asking.
+  const keepsSaving = useRef(connectedSave);
+  keepsSaving.current = connectedSave && allowedSave.current;
+  useEffect(() => {
+    const leaving = (e: BeforeUnloadEvent) => {
+      if (JSON.stringify(memory.current) === lastSave.current) return;
+      if (keepsSaving.current && !saveFailed.current) {
+        latestFlush.current(memory.current);
+        return;
+      }
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', leaving);
+    return () => window.removeEventListener('beforeunload', leaving);
+  }, []);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => say(''), 5800);

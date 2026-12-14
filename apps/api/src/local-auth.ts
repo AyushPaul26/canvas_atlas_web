@@ -112,7 +112,10 @@ export async function installation(dir: string): Promise<Install> {
       try {
         return mapping.parse(JSON.parse(await readFile(path(key), 'utf8')));
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return;
+        // A missing record (folder moved, re-cloned or cleaned) or an unreadable one means "not registered here":
+        // the caller starts a fresh registration instead of failing every request for the cookie's lifetime.
+        const code = (e as NodeJS.ErrnoException).code;
+        if (code === undefined || code === 'ENOENT') return;
         throw e;
       }
     },

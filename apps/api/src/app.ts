@@ -60,7 +60,8 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
   };
   await app.register(rateLimit, { max: 160, timeWindow: '1 minute' });
   app.setErrorHandler((e, _, reply) => {
-    if (e instanceof ClientError) return reply.code(e.status).send({ message: e.message });
+    if (e instanceof ClientError)
+      return reply.code(e.status).send({ message: e.message, ...(e.code ? { code: e.code } : {}) });
     if (e instanceof z.ZodError) return reply.code(400).send({ message: 'This request could not be validated.' });
     const status = Number((e as { statusCode?: number }).statusCode);
     if (status === 429 || status === 413 || status === 400)

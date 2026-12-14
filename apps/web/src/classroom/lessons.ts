@@ -5,6 +5,7 @@ import {
   type Plan,
   type Step,
 } from '../../../../packages/protocol/src/classroom.ts';
+import { spokenNumbers } from '../../../../packages/teacher/src/live/activities.ts';
 
 type Example = [
   string,
@@ -445,42 +446,45 @@ export const catalogue = [
     id: 'roots',
     title: 'Squares and square roots',
     prompt: 'Why does √25 equal 5?',
-    match: /√|\b(?:square|root\s*of\s*\d|paving|roots?\b(?! of (?:a |the )?plant))/i,
+    match:
+      /√|\bsquare[\s-]*roots?\b|\broots?\s+of\s+\d|\b(?:perfect\s+)?squares?\s+(?:numbers?|and\s+(?:square\s+)?roots?)\b|\bperfect\s+squares?\b|\bpaving\b|^\s*squares?\s*$/i,
     plan: roots(),
   },
   {
     id: 'algebra',
     title: 'Balancing equations',
     prompt: 'How do I solve x + 3 = 8?',
-    match: /algebra|equation|unknown|balanc|\bx\s*[+=]/i,
+    match: /\balgebra|(?<!chemical\s)\bequations?\b|\bsolve\s+for\s+[a-z]\b|\bbalanc\w*\s+(?:an?\s+|the\s+)?equations?|\bx\s*[+=]/i,
     plan: algebra,
   },
   {
     id: 'earth',
     title: 'Days and years',
     prompt: 'Why do we have day and night?',
-    match: /\b(?:earth|orbit|planet|sunset|astronomy|solar|sunrise|rotation|night|sun\b)/i,
+    match:
+      /\b(?:earth(?!quakes?)|orbits?|orbiting|planets?|sunsets?|sunrises?|astronomy|solar\s+system|day\s+and\s+night|days?\s+and\s+years?|seasons)\b/i,
     plan: earth,
   },
   {
     id: 'fraction',
     title: 'Fractions of a whole',
     prompt: 'How do equivalent fractions work?',
-    match: /fraction|quarter|half|numerator|denominator|eighth/i,
+    match: /\bfractions?\b|\bnumerators?\b|\bdenominators?\b|\bhalves\b|\b(?:one|a|two|three)\s+(?:half|quarters?|thirds?|eighths?)\b|\b\d+\s*\/\s*\d+\b/i,
     plan: fractions,
   },
   {
     id: 'graph',
     title: 'Slope of a line',
     prompt: 'How does slope change a line?',
-    match: /graph|slope|gradient|straight line|plot/i,
+    match: /\bgraphs?\b|\bgraphing\b|\bslopes?\b|\bgradients?\b|\bstraight\s+lines?\b|\bplot(?:ting)?\s+(?:a\s+|the\s+)?(?:lines?|graphs?|points?)\b|\by\s*=\s*\d*\s*x\b/i,
     plan: graphs,
   },
   {
     id: 'water',
     title: 'The water cycle',
     prompt: 'How do clouds turn into rain?',
-    match: /\b(?:water|rain|cloud|evapor|condens)/i,
+    match:
+      /\bwater\s+cycle\b|\brain(?:fall|s|ing|drops?)?\b(?!\s*forests?)|\bclouds?\b(?!\s+(?:computing|storage|services?|servers?|platforms?))|\bevaporat|\bcondens|\bprecipitation\b|\bpuddles?\b/i,
     plan: cycle,
   },
 ];
@@ -570,17 +574,27 @@ export function newLesson(
     model: initialModel(plan.steps[0]),
   };
 }
+const COUNTED =
+  'tiles?|pieces?|parts?|squares?|rows?|columns?|halves|quarters?|eighths?|twelfths?|slices?|units?|groups?';
 export function correct(step: Step, input: string) {
-  const normal = (s: string) => s.trim().toLowerCase().replaceAll('−', '-').replace(/\s+/g, ' ');
-  const raw = normal(input);
-  const n =
-      step.visual === 'balance' && /what is x|solve|value of x/i.test(step.question)
-        ? raw.replace(/^x\s*=\s*/, '')
-        : raw,
+  const normal = (s: string) =>
+    spokenNumbers(s.trim().toLowerCase())
+      .replaceAll('−', '-')
+      .replace(/\s+/g, ' ')
+      .replace(/\s*[.!]+$/, '');
+  const n = normal(input),
     a = normal(step.answer);
   if (step.visual === 'garden')
     return /^(?:\d+)(?:\.0+)?\s*(m|metres?|meters?)?$/.test(n) && parseFloat(n) === step.n;
-  if (/^-?\d+$/.test(a) && /^-?\d+(?:\.0+)?$/.test(n)) return Number(n) === Number(a);
+  if (/^-?\d+$/.test(a)) {
+    // "5", "x = 5", "x = 5.", "25 tiles", "five" and "4/8" (when the pieces are eighths) all state the same number.
+    const said = new RegExp('^(?:[a-z]\\s*=\\s*)?(-?\\d+)(?:\\.0+)?(?:\\s*/\\s*(\\d+)|\\s+(?:' + COUNTED + '))?$').exec(
+      n,
+    );
+    // A fraction counts only where the step asks how many pieces of a given size, and only in those pieces.
+    const pieces = step.visual === 'fraction' && /how many/i.test(step.question);
+    return !!said && (!said[2] || (pieces && Number(said[2]) === step.n)) && Number(said[1]) === Number(a);
+  }
   return a === n;
 }
 export function explain(s: Step, q: string, focus: string, model: Lesson['model']): string {

@@ -181,10 +181,56 @@ export const prefsSchema = z.object({
   syllabusVersion: z.string().uuid().optional(),
 });
 export type Prefs = z.infer<typeof prefsSchema>;
+/** The library format this version writes. A library stamped with a later format must not be saved over. */
+export const LIBRARY_FORMAT = 1;
 export const librarySchema = z
-  .object({ lessons: z.array(lessonSchema).max(40), prefs: prefsSchema })
+  .object({
+    lessons: z.array(lessonSchema).max(40),
+    prefs: prefsSchema,
+    format: z.number().int().positive().optional(),
+  })
   .refine((d) => new Set(d.lessons.map((l) => l.id)).size === d.lessons.length, 'Duplicate lesson ID');
 export type Library = z.infer<typeof librarySchema>;
+/**
+ * Opens as much of a stored library as this version understands. One lesson that no longer fits the schema must not
+ * hide every other lesson: it is returned in `setAside`, unchanged, so it can be kept and repaired later.
+ * `newer` means the library was written by a later version, so saving here could lose its data.
+ */
+export function salvageLibrary(raw: unknown, fallback: () => Library) {
+  const data = (raw && typeof raw === 'object' ? raw : {}) as { lessons?: unknown; prefs?: unknown; format?: unknown };
+  const newer = typeof data.format === 'number' && data.format > LIBRARY_FORMAT;
+  const whole = librarySchema.safeParse(raw);
+  if (whole.success) return { library: whole.data, setAside: [] as unknown[], newer };
+  const base = fallback();
+  let prefs = prefsSchema.safeParse(data.prefs).data;
+  if (!prefs) {
+    // Keep each preference that is still valid on its own.
+    const stored = (data.prefs && typeof data.prefs === 'object' ? data.prefs : {}) as Record<string, unknown>;
+    const merged: Record<string, unknown> = { ...base.prefs };
+    for (const [name, field] of Object.entries(prefsSchema.shape)) {
+      const value = field.safeParse(stored[name]);
+      if (value.success) merged[name] = value.data;
+    }
+    prefs = prefsSchema.safeParse(merged).data ?? base.prefs;
+  }
+  const lessons: Lesson[] = [],
+    setAside: unknown[] = [],
+    ids = new Set<string>();
+  for (const item of Array.isArray(data.lessons) ? data.lessons : []) {
+    const lesson = lessonSchema.safeParse(item);
+    if (lesson.success && !ids.has(lesson.data.id)) {
+      ids.add(lesson.data.id);
+      lessons.push(lesson.data);
+    } else setAside.push(item);
+  }
+  // Over the limit: the least recently used lessons wait aside.
+  while (lessons.length > 40) {
+    const oldest = lessons.reduce((a, b) => (b.touched < a.touched ? b : a));
+    lessons.splice(lessons.indexOf(oldest), 1);
+    setAside.push(oldest);
+  }
+  return { library: librarySchema.parse({ lessons, prefs }), setAside, newer };
+}
 export type Account = {
   id: string;
   name: string;

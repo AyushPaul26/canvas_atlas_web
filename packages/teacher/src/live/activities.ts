@@ -23,10 +23,16 @@ export function initialFrame(goal: Goal): Frame {
   };
 }
 export function subjectFor(s: string) {
-  if (/\b(earth|day and night|days and years|orbit of earth)\b/i.test(s)) return 'earth';
-  if (/parabola|quadratic|x[²^]/i.test(s)) return 'parabola';
-  if (/algebra|equation|x\s*\+/i.test(s)) return 'equation';
-  if (/√|square[\s-]*root|square[s ]|square$|tiles|area of a square/i.test(s)) return 'square';
+  // Whole words only, so "Geography", "balanced diet" or "Times Square" do not open a mathematics lesson.
+  if (/\b(?:earth(?!quakes?\b)|day and night|days and years|orbit of earth)\b/i.test(s)) return 'earth';
+  if (/\bparabolas?\b|\bquadratics?\b|\bx\s*[²^]/i.test(s)) return 'parabola';
+  if (/\balgebra|(?<!chemical\s)\bequations?\b|\bx\s*\+/i.test(s)) return 'equation';
+  if (
+    /√|\bsquare[\s-]*roots?\b|\b(?:perfect\s+)?squares?\s+(?:numbers?|and\s+(?:square\s+)?roots?)\b|\bperfect\s+squares?\b|\btiles?\b|\barea of a square\b|^\s*squares?\s*$/i.test(
+      s,
+    )
+  )
+    return 'square';
   return '';
 }
 export function progress(lessons: Lesson[], concept: string) {
@@ -175,45 +181,86 @@ function say(
 export function isAside(event: Input) {
   return ['ask', 'hint', 'example', 'simplify', 'deeper'].includes(event.kind);
 }
-export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
-  const n = g.value,
-    s = Math.sqrt(n);
-  const t = raw
-    .toLowerCase()
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+const longestFirst = (words: string[]) => [...words].sort((a, b) => b.length - a.length).join('|');
+const TENS_WORDS = `(?:${TENS.join('|')})(?:[\\s-]+(?:${longestFirst(ONES.slice(1, 10))}))?`;
+const SPOKEN = new RegExp(
+  `\\b(?:(?:a|one)[\\s-]+hundred(?:(?:[\\s-]+and)?[\\s-]+(?:${TENS_WORDS}|${longestFirst(ONES)}))?|${TENS_WORDS}|${longestFirst(ONES)})\\b`,
+  'gi',
+);
+/** Spoken numbers up to 199 become digits: "forty-nine" → 49, "a hundred and twenty one" → 121. */
+export function spokenNumbers(text: string) {
+  return text.replace(SPOKEN, (match) => {
+    let total = 0;
+    for (const w of match.toLowerCase().split(/[\s-]+/)) {
+      if (w === 'hundred') total = (total || 1) * 100;
+      else if (w !== 'a' && w !== 'and') total += ONES.includes(w) ? ONES.indexOf(w) : (TENS.indexOf(w) + 2) * 10;
+    }
+    return String(total);
+  });
+}
+/** Lower case, numbers as digits and operations as symbols. Spaces are kept so separate numbers stay separate. */
+function normalise(raw: string) {
+  return spokenNumbers(
+    raw
+      .toLowerCase()
+      .replace(/\b(?:each|every) one\b/g, 'each')
+      .replace(/\bone (side|edge)\b/g, '$1'),
+  )
     .replace(/met(?:er|re)s?/g, 'm')
-    .replace(
-      /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|eighteen|thirty[ -]six|forty[ -]nine|sixty[ -]four|eighty[ -]one)\b/g,
-      (w) =>
-        String(
-          ({ eighteen: 18, thirtysix: 36, fortynine: 49, sixtyfour: 64, eightyone: 81 } as Record<string, number>)[
-            w.replace(/[- ]/g, '')
-          ] ?? 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ').indexOf(w),
-        ),
-    )
     .replace(/times|multiplied by|[×*]/g, 'x')
     .replace(/divided (?:it )?by|÷/g, '/')
     .replace(/equals|is equal to/g, '=')
     .replace(/−/g, '-')
-    .replace(/two/g, '2')
-    .replace(/\b(one|zero|none)\b/g, (w) => (w === 'one' ? '1' : '0'))
-    .replace(/,\s*(?:because|since)/g, 'because')
+    .replace(/\bnone\b/g, '0')
+    .replace(/,\s*(?:because|since)/g, ' because')
+    .replace(/[.!;]+(?=\s)/g, ';');
+}
+/** Every number the student wrote or said. Exponents and unit superscripts are not counted. */
+export function numbersIn(raw: string) {
+  return (
+    normalise(raw)
+      .replace(/m(?:²|\^?2)(?!\d)|²|\^\s*2(?!\d)/g, ' ')
+      .match(/\d+(?:\.\d+)?/g) ?? []
+  ).map(Number);
+}
+/** Whether an answer states the expected result anywhere. A model may never mark such an answer wrong. */
+export function statesAnswer(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
+  const nums = numbersIn(raw),
+    s = Math.sqrt(g.value);
+  if (g.kind === 'estimate') return nums.includes(Math.floor(s)) && nums.includes(Math.floor(s) + 1);
+  if (g.kind === 'parabola') {
+    const count = f.variable === 0 ? 1 : f.variable > 0 ? 2 : 0;
+    return nums.includes(count) || (count === 0 && /\bno\b/i.test(raw));
+  }
+  if (g.kind === 'equation') return nums.includes(g.value + 2);
+  if (g.kind === 'square' || g.kind === 'garden') return nums.includes(s);
+  return false;
+}
+export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
+  const n = g.value,
+    s = Math.sqrt(n);
+  const t = normalise(raw)
     .replace(/\s+|[.!]$/g, '')
     .replace(/\.0+(?!\d)/g, '');
-  if (!t || t.includes('?') || /don.?tknow|unsure|not sure|maybe|notcertain/.test(t)) return 'unclear';
+  if (!t || t.includes('?') || /don.?tknow|unsure|notsure|maybe|notcertain/.test(t)) return 'unclear';
   if (g.kind === 'open' || g.kind === 'earth') return 'model';
+  const nums = numbersIn(raw);
+  const only = (...allowed: number[]) => nums.every((x) => allowed.includes(x));
   if (g.kind === 'parabola') {
-    const count = String(f.variable === 0 ? 1 : f.variable > 0 ? 2 : 0);
-    return new RegExp(
-      '^(?:thereare|thereis|ithas)?' + count + '(?:real)?(?:roots?|points?|crossings?|intersections?)?$',
-    ).test(t)
-      ? 'correct'
-      : /^\d$/.test(t)
-        ? 'retry'
-        : 'unclear';
+    const count = f.variable === 0 ? 1 : f.variable > 0 ? 2 : 0;
+    const said =
+      /^(?:thereare|thereis|ithas|itcrosses|isee|icansee)?(\d+|no)(?:distinct)?(?:real)?(?:roots?|points?|crossings?|intersections?|solutions?|zeros?)?$/.exec(
+        t,
+      )?.[1];
+    if (said === undefined) return 'unclear';
+    return (said === 'no' ? 0 : Number(said)) === count ? 'correct' : 'retry';
   }
   if (g.kind === 'equation') {
     const total = 2 * n + 2,
       answer = n + 2;
+    const e = t.replace(/^(?:xis|theansweris|it(?:is|.s)|its)/, (p) => (p === 'xis' ? 'x=' : ''));
     if (
       [
         String(answer),
@@ -221,23 +268,31 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
         total + '-' + n + '=' + answer,
         'x=' + total + '-' + n + '=' + answer,
         answer + '+' + n + '=' + total,
-      ].includes(t)
+      ].includes(e)
     )
       return 'correct';
-    return /^(x=)?\d+$/.test(t) ? 'retry' : 'unclear';
-  }
-  if (g.kind === 'estimate') {
-    const low = Math.floor(s);
-    if (
-      t.startsWith(low + 'and' + (low + 1) + 'because') &&
-      t.includes(String(low * low)) &&
-      t.includes(String((low + 1) ** 2))
-    )
-      return 'correct';
-    return new RegExp('^(?:between)?' + low + '(?:and|,|-|<√' + n + '<)' + (low + 1) + '$').test(t)
+    // A stated value followed by a reason: "5 because 5 + 3 = 8". An expression such as "8 - 3 = 5" is not a stated value.
+    const stated = /^(?:x=)?(\d+(?:\.\d+)?)(?![\d.+\-x/=])(.*)$/.exec(e);
+    if (!stated) return 'unclear';
+    if (Number(stated[1]) !== answer) return 'retry';
+    return !stated[2] || (/^(?:because|since|as|so|,|;|:)/.test(stated[2]) && only(answer, n, total))
       ? 'correct'
       : 'unclear';
   }
+  if (g.kind === 'estimate') {
+    const low = Math.floor(s);
+    const e = t.replace(/^(?:it(?:is|.s)|its|theyare|√\d+(?:is)?|itlies)?(?:between)?/, '');
+    const pair = /^(\d+)(?:and|,|-|to|<√\d+<)(\d+)(?![\d.])(.*)$/.exec(e);
+    if (!pair) return 'unclear';
+    const [a, b] = [Number(pair[1]), Number(pair[2])].sort((x, y) => x - y);
+    if (a !== low || b !== low + 1) return 'retry';
+    return !pair[3] ||
+      (/^(?:because|since|as|so|,|;|:)/.test(pair[3]) && only(low, low + 1, low * low, (low + 1) ** 2, n))
+      ? 'correct'
+      : 'unclear';
+  }
+  // A unit is a metre after a number or the word metre, never the "m" inside a word such as "makes".
+  const unit = /\d\s*m(?![a-z])|\bmet(?:er|re)s?\b/i.test(raw);
   if (/^\d+m(?:²|\^?2)$/.test(t)) return 'unit';
   if (
     t.includes(n + '/2') ||
@@ -293,10 +348,30 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
       area +
       ')$',
   );
-  if (proof.test(t) || sameFactors.test(t)) return g.kind === 'garden' && !t.includes('m') ? 'unit' : 'correct';
+  if (proof.test(t) || sameFactors.test(t)) return g.kind === 'garden' && !unit ? 'unit' : 'correct';
   if (new RegExp('^(?:√' + n + '=|x=)?' + side + '$').test(t)) return 'reason';
   if (Number(t) === n / 2) return 'unclear';
   if (/^\d+(?:\.\d+)?m?$/.test(t)) return 'retry';
+  // Explained answers outside the forms above. The side the student states decides the verdict.
+  // A claim about the side or root wins; otherwise a leading number counts unless it is the area itself ("36 = 6 × 6").
+  const claims = [...t.matchAll(/(?:(?:side|edge|root|answer)[a-z\d]{0,24}?(?:is|are|=|measures)|√\d+=)(\d+(?:\.\d+)?)/g)];
+  const lead = /^(?:it(?:is|.s)|its|so|i(?:think|got|get|say)(?:it(?:is|.s)|its)?)?(\d+(?:\.\d+)?)/.exec(t)?.[1];
+  const said = claims.length
+    ? Number(claims.at(-1)![1])
+    : lead !== undefined && Number(lead) !== n
+      ? Number(lead)
+      : undefined;
+  const half = n / 2;
+  const halving =
+    half !== s &&
+    new RegExp('(?<![\\d.])(?:2(?:x|by|rowsof)' + half + '|' + half + '(?:x|by)2)(?![\\d.])').test(t);
+  if (halving && (said === undefined || said === 2 || said === half)) return 'halved';
+  if (said !== undefined && said !== s) return said === half ? 'halved' : 'retry';
+  const shown = new RegExp(
+    '(?<![\\d.])' + value + 'm?(?:(?:x|by)' + value + 'm?(?![\\d.])|x?itself|squared|²|\\^2|rows?(?:of|and)' + value + '(?![\\d.]))',
+  ).test(t);
+  if (shown && only(s, n)) return g.kind === 'garden' && !unit ? 'unit' : 'correct';
+  if (said === s && !shown) return 'reason';
   return 'unclear';
 }
 

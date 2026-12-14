@@ -27,7 +27,7 @@ export function deliver(
         error instanceof ClientError
           ? error
           : new ClientError('The teacher was interrupted. Your work is still here.', 502);
-      emit({ error: { message: fault.message, status: fault.status } });
+      emit({ error: { message: fault.message, status: fault.status, ...(fault.code ? { code: fault.code } : {}) } });
     })
     .finally(() => stream.end());
   return reply;

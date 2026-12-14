@@ -24,6 +24,10 @@ type Entry = {
   revision: number;
   step: string;
   event: Command['event'];
+  /** Set once the turn has advanced the track. */
+  committed?: boolean;
+  /** The browser discarded this turn, so it must not commit (or, if newest, is rolled back). */
+  abandoned?: boolean;
 };
 type Track = { next: number; cache: Map<string, Entry>; time: number; pending: boolean };
 // Short-lived retry window for an authenticated pilot. Saved lessons are authoritative on cold start.
@@ -47,24 +51,37 @@ export function turnQueue() {
       time: Date.now(),
       pending: false,
     };
-    const fingerprint = createHash('sha256').update(JSON.stringify(input)).digest('hex');
+    // The command identifies a turn. The context (playback position, recent text) may change between a request
+    // and its same-key retry, so it is not part of the fingerprint.
+    const fingerprint = createHash('sha256')
+      .update(JSON.stringify({ ...input, context: undefined }))
+      .digest('hex');
     const prior = track.cache.get(c.key);
     if (prior) {
       if (prior.fingerprint !== fingerprint)
         throw new ClientError('That command has changed. Reload this lesson.', 409);
       return prior.response;
     }
-    if (track.pending || c.revision !== track.next)
-      throw new ClientError('The lesson changed in another request. Reopen the latest saved lesson.', 409);
+    if (track.pending)
+      throw new ClientError('The previous turn is still finishing. Try again in a moment.', 409, 'busy');
+    if (c.revision !== track.next)
+      throw new ClientError(
+        'The lesson changed in another request. Reopen the latest saved lesson.',
+        409,
+        'revision',
+      );
     tracks.set(id, track);
     track.pending = true;
+    const entry: Entry = { fingerprint, response: Promise.resolve(), revision: c.revision, step: c.step, event: c.event };
     const response = Promise.resolve()
       .then(generate)
       .then((result) => {
         signal.throwIfAborted();
+        if (entry.abandoned) throw new ClientError('This turn was cancelled.', 409, 'cancelled');
         const reply = (result as { reply: Reply }).reply;
         if (!reply) throw new ClientError('A teaching turn is missing.', 502);
         track.next++;
+        entry.committed = true;
         const modelUse = (result as { modelUse?: unknown }).modelUse;
         return { reply, revision: track.next, key: c.key, ...(modelUse ? { modelUse } : {}) };
       })
@@ -76,7 +93,8 @@ export function turnQueue() {
         track.pending = false;
         track.time = Date.now();
       });
-    track.cache.set(c.key, { fingerprint, response, revision: c.revision, step: c.step, event: c.event });
+    entry.response = response;
+    track.cache.set(c.key, entry);
     if (track.cache.size > 20) track.cache.delete(track.cache.keys().next().value!);
     return response;
   };
@@ -88,7 +106,19 @@ export function turnQueue() {
     const accepted = (await entry.response) as { reply: Reply; revision: number; key: string };
     return { ...accepted, step: entry.step, event: entry.event };
   };
-  return Object.assign(run, { replay });
+  // The browser cancelled a turn. One still generating will not commit. One already committed is forgotten if it is
+  // the newest, so the browser (which discarded it) and the server agree on the revision again.
+  const abandon = (owner: string, lesson: string, key: string) => {
+    const track = tracks.get(JSON.stringify([owner, lesson]));
+    const entry = track?.cache.get(key);
+    if (!track || !entry) return;
+    entry.abandoned = true;
+    if (entry.committed && track.next === entry.revision + 1) {
+      track.next = entry.revision;
+      track.cache.delete(key);
+    }
+  };
+  return Object.assign(run, { replay, abandon });
 }
 
 // Finite catch-up stream. A reconnect can only replay a committed turn for that account.
@@ -113,6 +143,17 @@ export function eventRoutes(
         .type('text/event-stream')
         .header('Cache-Control', 'private, no-store')
         .send('id: ' + accepted.revision + '\nevent: turn\ndata: ' + JSON.stringify(accepted) + '\n\n');
+    },
+  );
+  app.post(
+    '/api/lessons/:id/abandon',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const account = await owner(req);
+      const { id } = z.object({ id: z.uuid() }).parse(req.params);
+      const { key } = z.object({ key: z.uuid() }).parse(req.body);
+      queue.abandon(account, id, key);
+      return reply.code(204).send();
     },
   );
 }

@@ -14,7 +14,7 @@ import { isAside } from '../../../../../packages/teacher/src/live/activities';
 import { heardPrefix } from '../../../../../packages/teacher/src/live/intent';
 import { mark } from '../timing';
 import { modelId } from './ModelPicker';
-import { clipText, request, speak, type TurnPhase } from '../store';
+import { clipText, request, RequestError, speak, type TurnPhase } from '../store';
 import { prefetchSpeech } from '../speech';
 import type { PlayerProps } from '../Player';
 
@@ -39,7 +39,24 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   const settings = useRef(prefs);
   settings.current = prefs;
   const hold = useRef(false);
+  // The live turn now on the wire, and a cancelled one the server may not have been told about yet.
+  const inflight = useRef<{ key: string; lesson: string } | undefined>(undefined);
+  const unsent = useRef<{ key: string; lesson: string } | undefined>(undefined);
   const live = item.mode === 'live';
+  // Tell the server to forget a turn the student cancelled. If it had already committed the turn, the browser
+  // (which discarded the reply) would otherwise stay one revision behind and every later turn would fail.
+  // The turn stays in `unsent` until the server confirms, so a send that races the request settles it again
+  // (forgetting twice is harmless).
+  async function forget(turn: { key: string; lesson: string }) {
+    unsent.current = turn;
+    try {
+      await request('lessons/' + turn.lesson + '/abandon', { key: turn.key });
+      if (unsent.current === turn) unsent.current = undefined;
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function write(l: Lesson) {
     current.current = l;
     update(l);
@@ -61,7 +78,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   function cancel() {
     hold.current = false;
     pause();
+    const cancelled = job.current && !job.current.signal.aborted ? inflight.current : undefined;
     job.current?.abort();
+    if (cancelled && account?.eventReplay) void forget(cancelled);
     wait(false);
     if (current.current.tutor?.pending) changeLesson({ tutor: { ...current.current.tutor, pending: undefined } });
   }
@@ -202,10 +221,14 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     )
       return false;
     const reply = responseSchema.parse(saved.reply);
+    const aside = isAside(pending.event);
+    // Like a reply that arrives normally: Resume starts the recovered reply from its beginning.
+    if (aside) setAsideCue(0);
+    else offset.current = 0;
     write(
       markSeen(
         commit(current.current, pending.event, reply, modelUseSchema.optional().parse(saved.modelUse)),
-        isAside(pending.event),
+        aside,
         0,
       ),
     );
@@ -214,7 +237,13 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     offerRetry(false);
     return true;
   }
-  async function send(kind: Input['kind'], text = '', method: Input['method'] = 'typed', repeat = false) {
+  async function send(
+    kind: Input['kind'],
+    text = '',
+    method: Input['method'] = 'typed',
+    repeat = false,
+    attempt = 0,
+  ) {
     if (job.current && !job.current.signal.aborted) return;
     pause();
     warn('');
@@ -241,6 +270,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     mark('command.sent');
     const interruption = heard.current;
     heard.current = undefined;
+    let again = false;
     try {
       let reply: Reply;
       let modelUse: ModelUse | undefined;
@@ -303,6 +333,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
         };
         if (account.eventReplay)
           changeLesson({ tutor: { ...t, pending: { step: s.id, key, event, revision: t.revision } } });
+        inflight.current = { key, lesson: l.id };
         const result = await request<{ reply: unknown; revision: number; key: string; modelUse?: unknown }>(
           'ai',
           {
@@ -343,6 +374,19 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       if (!ctl.signal.aborted && account?.eventReplay && e instanceof TypeError) {
         if (await recover(current.current, ctl.signal).catch(() => false)) return;
       }
+      // A cancelled turn can still be finishing on the server ("busy"), or have committed before the cancel reached
+      // it ("revision"). Settle it and send this turn again, a few times at most.
+      if (!ctl.signal.aborted && e instanceof RequestError && e.status === 409 && attempt < 3) {
+        const stale = unsent.current;
+        const settled = e.code === 'busy' || (e.code === 'revision' && !!stale && (await forget(stale)));
+        if (settled) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+          if (!ctl.signal.aborted) {
+            again = true;
+            return;
+          }
+        }
+      }
       if (!ctl.signal.aborted) {
         warn((e as Error).message);
         offerRetry(true);
@@ -350,8 +394,10 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     } finally {
       if (job.current === ctl) {
         job.current = undefined;
+        inflight.current = undefined;
         wait(false);
       }
+      if (again) void send(kind, text, method, true, attempt + 1);
     }
   }
   function stopRequest() {

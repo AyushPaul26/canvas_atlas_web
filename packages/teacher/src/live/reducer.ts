@@ -8,7 +8,7 @@ import {
   type Tutor,
 } from '../../../protocol/src/live-classroom.ts';
 import type { Lesson, Step, Plan } from '../../../protocol/src/classroom.ts';
-import { activity, checkMath, initialFrame, isAside, type TurnFrame } from './activities.ts';
+import { activity, checkMath, initialFrame, isAside, statesAnswer, type TurnFrame } from './activities.ts';
 import type { Outline } from '../../../protocol/src/live-classroom.ts';
 
 export function asPlan(outline: Outline): Plan {
@@ -78,14 +78,28 @@ export function decide(g: Goal, f: TurnFrame, event: Input, generated?: Reply): 
       (g.kind !== 'garden' || /\bm(?:et(?:er|re)s?)?\b/i.test(event.text))
     )
       return { ...tutor, action: 'advance' };
+    // The model may also find a mistake the local grammar cannot parse, but never in an answer that states the expected result.
+    if (
+      generated &&
+      status === 'unclear' &&
+      explanation &&
+      tutor.verdict === 'retry' &&
+      !statesAnswer(g, f, event.text)
+    )
+      return {
+        ...tutor,
+        question: baseline.question,
+        action: f.repairs >= 2 ? 'choice' : ['advance', 'check'].includes(tutor.action) ? 'demonstrate' : tutor.action,
+      };
     if (
       tutor.verdict !== baseline.verdict ||
       (status === 'halved' && tutor.action !== 'demonstrate') ||
       baseline.action === 'choice'
     )
       return baseline;
+    // Only the question comes from the local fallback. The student hears the model's cues, so the model's own
+    // `assisted` flag says whether they were help; a local repair hint that was never shown must not count.
     tutor.question = baseline.question;
-    tutor.assisted = baseline.assisted || tutor.assisted;
   }
   if (tutor.verdict === 'correct') return { ...tutor, action: 'advance' };
   if (f.repairs >= 2 && tutor.verdict === 'retry') return { ...tutor, action: 'choice' };

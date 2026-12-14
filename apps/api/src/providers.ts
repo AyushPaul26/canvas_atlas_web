@@ -264,7 +264,8 @@ export async function generateLesson(
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
       for (const l of lines) {
-        if (!l.startsWith('data:') || l.includes('[DONE]')) continue;
+        // Only the bare end marker is skipped. Model text may itself contain "[DONE]".
+        if (!l.startsWith('data:') || l.slice(5).trim() === '[DONE]') continue;
         const event = JSON.parse(l.slice(5));
         if (event.type === 'response.output_text.delta') {
           if (!text) report?.('composing');

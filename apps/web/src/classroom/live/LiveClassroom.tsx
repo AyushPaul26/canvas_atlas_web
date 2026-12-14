@@ -370,7 +370,9 @@ export function LiveClassroom(props: PlayerProps) {
   function submit(text: string, method: typeof f.method) {
     const message = text.trim();
     if (!message || message.includes('[?]') || thinking) return;
-    const question = asking || isQuestion(message);
+    // The answer box is for answers: "What I did was halve it" or "Wait, it is 6" are answers. Only a typed question
+    // mark (but not a hesitant "6?") or a plain statement of confusion turns it into a question.
+    const question = asking || isConfusion(message) || (message.endsWith('?') && !looksLikeAnswer(message));
     if (question && !asking) {
       const previous = current.current.tutor!.log.findLast((e) => e.step === id && e.event.kind === 'answer');
       patch({

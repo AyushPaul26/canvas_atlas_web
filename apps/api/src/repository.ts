@@ -9,9 +9,12 @@ export type Files = {
 };
 export class ClientError extends Error {
   status: number;
-  constructor(message: string, code = 400) {
+  /** A stable machine-readable reason, for errors the browser can recover from on its own. */
+  code?: string;
+  constructor(message: string, status = 400, code?: string) {
     super(message);
-    this.status = code;
+    this.status = status;
+    this.code = code;
   }
 }
 export const random = () => randomBytes(32).toString('base64url');

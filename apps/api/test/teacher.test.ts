@@ -48,13 +48,17 @@ test('Outlines never contain scripts. A grading turn uses confirmed work and cor
       [{ id: 'fixture', image: true }],
     );
   assert.deepEqual(await run('outline'), { outline, modelUse: { requested: 'fixture', reported: undefined } });
+  // Audit A7: model text that mentions "[DONE]" is content, not the end-of-stream marker.
+  output = { ...outline, reason: 'Each goal is marked [DONE] once you show it.' };
+  assert.equal((await run('outline')).outline?.reason, 'Each goal is marked [DONE] once you show it.');
+  output = outline;
   assert.equal(outlineSchema.safeParse({ ...outline, steps: [] }).success, false);
   output = { ...feedback, verdict: 'correct', action: 'advance' };
   assert.deepEqual(await run('turn'), {
     reply: feedback,
     modelUse: { requested: 'fixture', reported: undefined },
   });
-  assert.match(JSON.stringify(requests[1]), /36 ÷ 2 = 18/);
+  assert.match(JSON.stringify(requests.at(-1)), /36 ÷ 2 = 18/);
   output = { ...feedback, script: 'unsupported' };
   await assert.rejects(run('turn'), /invalid teaching action/);
   const mark = { id: 'source', row: 0, column: 0, shape: 'circle', cue: 0, label: 'Heat' };

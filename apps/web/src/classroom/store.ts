@@ -1,5 +1,7 @@
 import {
+  LIBRARY_FORMAT,
   librarySchema,
+  salvageLibrary,
   type Access,
   type Library,
   type Material,
@@ -62,6 +64,7 @@ function idb(kind: 'put' | 'get' | 'delete', value?: Library): Promise<Library |
           if (kind === 'delete') {
             s.delete('library');
             s.delete('version');
+            s.delete('set-aside');
           } else {
             s.put(value, 'library');
             s.put(actual + 1, 'version');
@@ -80,15 +83,48 @@ function idb(kind: 'put' | 'get' | 'delete', value?: Library): Promise<Library |
     };
   });
 }
+/**
+ * The saved library, with any lesson this version cannot open moved aside (kept in the database, never deleted), and
+ * whether a later version wrote it.
+ */
 export async function loadLocal() {
   if (localStorage.getItem(key) !== 'yes') {
     loadedVersion = 0;
     return;
   }
-  return librarySchema.parse((await idb('get')) ?? blank());
+  const opened = salvageLibrary((await idb('get')) ?? blank(), blank);
+  if (opened.setAside.length) await keepAside(opened.setAside).catch(() => {});
+  return opened;
+}
+// Lessons that could not be opened stay in their own record, so saving the rest never overwrites them.
+function keepAside(records: unknown[]) {
+  return new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open(key, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('classroom');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('classroom', 'readwrite');
+      const s = tx.objectStore('classroom');
+      const prior = s.get('set-aside');
+      prior.onsuccess = () => {
+        const kept: unknown[] = Array.isArray(prior.result) ? prior.result : [];
+        const seen = new Set(kept.map((r) => JSON.stringify(r)));
+        s.put([...kept, ...records.filter((r) => !seen.has(JSON.stringify(r)))].slice(-200), 'set-aside');
+      };
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error);
+      };
+    };
+  });
 }
 export async function saveLocal(library: Library) {
-  await idb('put', librarySchema.parse(library));
+  await idb('put', librarySchema.parse({ ...library, format: LIBRARY_FORMAT }));
   localStorage.setItem(key, 'yes');
 }
 export async function clearLocal() {
@@ -96,6 +132,16 @@ export async function clearLocal() {
   localStorage.removeItem(key);
 }
 let owner = '';
+/** A failed classroom request. status and code come from the server when it gave them. */
+export class RequestError extends Error {
+  status?: number;
+  code?: string;
+  constructor(message: string, status?: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
 export type TurnPhase = 'thinking' | 'composing' | 'checking';
 async function readTurn<T>(res: Response, progress: (p: TurnPhase) => void, signal?: AbortSignal): Promise<T> {
   if (!res.body) throw new TypeError('Missing turn stream.');
@@ -114,7 +160,11 @@ async function readTurn<T>(res: Response, progress: (p: TurnPhase) => void, sign
         const event = JSON.parse(line);
         if (event.error) {
           if ([401, 403].includes(event.error.status)) window.dispatchEvent(new Event('atlas-expired'));
-          throw Error(String(event.error.message || 'Could not finish this turn.'));
+          throw new RequestError(
+            String(event.error.message || 'Could not finish this turn.'),
+            Number(event.error.status) || undefined,
+            typeof event.error.code === 'string' ? event.error.code : undefined,
+          );
         }
         if (event.result) return event.result as T;
         if (['thinking', 'composing', 'checking'].includes(event.phase)) progress(event.phase);
@@ -145,10 +195,14 @@ export async function request<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if ([401, 403].includes(res.status) && url === 'ai') window.dispatchEvent(new Event('atlas-expired'));
-  if (!res.ok)
-    throw new Error(
-      (await res.json().catch(() => null))?.message || 'The classroom could not connect. Try again.',
+  if (!res.ok) {
+    const problem = await res.json().catch(() => null);
+    throw new RequestError(
+      problem?.message || 'The classroom could not connect. Try again.',
+      res.status,
+      typeof problem?.code === 'string' ? problem.code : undefined,
     );
+  }
   if (progress && res.headers.get('content-type')?.startsWith('application/x-ndjson'))
     return readTurn<T>(res, progress, signal);
   if (res.status === 204) return null as T;
