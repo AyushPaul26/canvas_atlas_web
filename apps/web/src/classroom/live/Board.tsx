@@ -402,7 +402,7 @@ export function Board(p: Props) {
       </div>
     );
   if (g.kind === 'fraction')
-    return <FractionStrips goal={g} frame={f} reply={r} cue={f.cue} choose={choose} patch={patch} />;
+    return <FractionStrips goal={g} frame={f} choose={choose} patch={patch} />;
   if (g.kind === 'square' || g.kind === 'garden') return <Square {...p} />;
   if (g.kind === 'earth') return <Globe {...p} />;
   if (g.kind === 'parabola') return <Graph {...p} />;

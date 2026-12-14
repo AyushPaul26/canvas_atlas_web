@@ -16,6 +16,7 @@ import { mark } from '../timing';
 import { modelId } from './ModelPicker';
 import { clipText, request, RequestError, speak, type TurnPhase } from '../store';
 import { prefetchSpeech } from '../speech';
+import { remember } from '../memory/classApi';
 import type { PlayerProps } from '../Player';
 
 export function useTeacher({ item, update, account, prefs }: PlayerProps) {
@@ -361,6 +362,15 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       if (ctl.signal.aborted || current.current.tutor!.revision !== t.revision) return;
       const aside = isAside(event);
       let next = commit(current.current, event, reply, modelUse);
+      // Student memory: every answer is saved with the student's own words; the server finds the misconception.
+      if (event.kind === 'answer')
+        void remember({
+          goal: s.goal!,
+          question: f.reply?.question,
+          answer: event.text,
+          verdict: reply.verdict,
+          variable: f.variable,
+        });
       if (!aside) offset.current = 0;
       else setAsideCue(0);
       next = markSeen(next, aside, 0);

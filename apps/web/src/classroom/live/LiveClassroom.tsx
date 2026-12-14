@@ -39,6 +39,7 @@ import { modelId, chosenModel, ModelLabel } from './ModelPicker';
 import { canConverse, canListen, voiceTitle } from '../speech';
 import { flag } from '../flags';
 import { VoiceBar } from '../voice/VoiceBar';
+import { MemoryCard } from '../memory/MemoryCard';
 import { useVoiceConversation } from '../voice/useVoiceConversation';
 import type { Utterance } from '../voice/session';
 import { TimingPanel } from '../TimingPanel';
@@ -739,6 +740,7 @@ export function LiveClassroom(props: PlayerProps) {
             {live && receipt && <ModelLabel use={receipt} />}
             {status}
             <VoiceBar voice={voice} />
+            <MemoryCard lesson={item.id} />
           </div>
           <div className="mentor-scroll" ref={transcript}>
             {asking && (

@@ -1,6 +1,5 @@
-import type { Frame, Goal, Reply } from '../../../../../packages/protocol/src/live-classroom';
+import type { Frame, Goal } from '../../../../../packages/protocol/src/live-classroom';
 import { lcm, problemFor, show, sumOf } from '../../../../../packages/teacher/src/live/fractions';
-import { MathText } from './MathText';
 
 const LEFT = 130,
   WIDTH = 620,
@@ -50,33 +49,26 @@ function Strip({
   );
 }
 
-/** a/b + c/d as two strips the student cuts into matching pieces with a slider; the total appears once they match. */
+/** a/b + c/d as two strips the student cuts into matching pieces with a slider; the total appears once it is found. */
 export function FractionStrips({
   goal: g,
   frame: f,
-  reply,
-  cue,
   choose,
   patch,
 }: {
   goal: Goal;
   frame: Frame;
-  reply?: Reply;
-  cue: number;
   choose: (label: string) => void;
   patch: (p: Partial<Frame>) => void;
 }) {
   const [a, b, c, d] = problemFor(g.value);
   const cuts = Math.max(1, Math.min(12, f.variable || 1));
   const fits = cuts > 1 && cuts % b === 0 && cuts % d === 0;
-  const shown = fits || f.success;
+  // The total is the answer, so it appears only once the student has found it.
+  const shown = f.success;
   const each = fits ? cuts : lcm(b, d);
   const together = a * (each / b) + c * (each / d);
   const total = sumOf([a, b, c, d]);
-  const notes = (reply?.cues ?? [])
-    .slice(0, cue + 1)
-    .map((x) => x.write)
-    .filter(Boolean) as string[];
   return (
     <div className="lesson-intro fraction-board">
       <span className="kicker">{g.title}</span>
@@ -151,11 +143,6 @@ export function FractionStrips({
           onChange={(e) => patch({ variable: +e.target.value })}
         />
       </label>
-      {notes.map((note, i) => (
-        <button key={i} className="fraction-note" onClick={() => choose(note)}>
-          <MathText text={note} />
-        </button>
-      ))}
     </div>
   );
 }

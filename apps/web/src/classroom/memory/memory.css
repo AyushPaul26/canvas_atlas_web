@@ -1,0 +1,130 @@
+/* Student memory: the class page, the learner chip and the lesson's memory card. */
+.class-note {
+  color: var(--muted);
+}
+.class-students {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.class-students li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.class-students li.current {
+  border-color: var(--sky);
+}
+.class-students li > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.class-students small,
+.class-common small,
+.class-student summary small {
+  display: block;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.class-add input {
+  flex: 1;
+  min-width: 0;
+}
+.class-upload {
+  align-self: start;
+  cursor: pointer;
+}
+.class-common {
+  width: 100%;
+  border-collapse: collapse;
+}
+.class-common th,
+.class-common td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.class-common th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+.class-common b {
+  color: var(--sky);
+  margin-right: 0.3rem;
+}
+.class-student {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+}
+.class-student summary {
+  cursor: pointer;
+}
+.class-student .line {
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+.class-mastered {
+  color: var(--mint);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+}
+.class-briefing,
+.memory-card pre {
+  white-space: pre-wrap;
+  font:
+    0.86rem/1.45 'DM Sans',
+    sans-serif;
+  color: var(--ink);
+  max-height: 18rem;
+  overflow: auto;
+  margin: 0.6rem 0 0;
+}
+.learner-chip {
+  gap: 0.4rem;
+}
+.memory-card {
+  border-top: 1px solid var(--line);
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+}
+.memory-card summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--sky);
+  font-size: 0.9rem;
+}
+.memory-card pre {
+  max-height: 11rem;
+}
+.memory-event {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin: 0.35rem 0 0;
+}
+.memory-event.noticed {
+  color: var(--gold);
+}
+.memory-event.mastered {
+  color: var(--mint);
+}
+.memory-event.error {
+  color: var(--muted);
+  font-style: italic;
+}

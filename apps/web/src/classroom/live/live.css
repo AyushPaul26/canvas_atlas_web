@@ -414,12 +414,6 @@
 .fraction-status.fits {
   color: var(--mint);
 }
-.fraction-note {
-  display: block;
-  margin: 0.6rem auto 0;
-  color: var(--sky);
-  font-size: 1.3rem;
-}
 .lab-slider {
   display: flex;
   align-items: center;

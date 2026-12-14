@@ -50,6 +50,9 @@ import { ModelPicker, ModelLabel, modelId } from './live/ModelPicker';
 import { outlineSchema, modelUseSchema } from '../../../../packages/protocol/src/live-classroom';
 import { PhotoCrop } from './PhotoCrop';
 import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
+import { ClassPage } from './memory/ClassPage';
+import { LearnerChip } from './memory/MemoryCard';
+import { loadClass, recallFor, showSession, useMemory } from './memory/classApi';
 import './style.css';
 import './live/conversation.css';
 
@@ -66,6 +69,7 @@ const names: Record<string, string> = {
   recap: 'Lesson review',
   settings: 'Settings',
   signin: 'Welcome',
+  class: 'My class',
 };
 const shortDate = (v: number) => new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(v);
 const signInMessages = new Map([
@@ -134,6 +138,7 @@ function App() {
   const remote = !!account && !account.local;
   const connectedSave = saved || remote;
   const shareRequired = remote || live;
+  const classInfo = useMemory().info;
   const [personal, setPersonal] = useState(false),
     [returning, setReturning] = useState(false);
   const [loginNotice, notice] = useState('');
@@ -219,6 +224,8 @@ function App() {
       try {
         const caps = connected ? await access() : { account: null, login: false, local: false, returning: false };
         setPersonal(!!caps.local);
+        // Student memory lives on the personal server: who is learning, and the class's misconceptions.
+        if (caps.local) void loadClass();
         setReturning(!!caps.returning);
         signin = caps.login && !caps.account && (!location.hash || !!error);
         offline(!caps.account?.granted);
@@ -437,8 +444,16 @@ function App() {
         throw Error('Private files are unavailable. Remove the attachment before starting a lesson.');
       if (doc && shareRequired && !permit) throw Error('Confirm sharing the selected material for this lesson.');
       const subject = earthView ? 'earth' : subjectFor(question || topic);
+      // When a student is learning, recall what memory holds for this topic before planning the lesson.
+      if (personal) wait('Remembering');
+      const remembered = personal ? await recallFor(subject) : undefined;
+      if (personal) wait('');
       if (guided || (personal && !live && !doc && subject && !forceSample)) {
-        const outline = guidedOutline(earthView ? 'Earth · ' + question : question || topic, data.lessons);
+        const outline = guidedOutline(
+          earthView ? 'Earth · ' + question : question || topic,
+          data.lessons,
+          remembered?.recall,
+        );
         lesson = newLesson(asPlan(outline), subject, question || topic);
         lesson.tutor = emptyTutor();
         if (earthView) {
@@ -552,6 +567,7 @@ function App() {
       if (data.lessons.length >= 40)
         throw Error('Your library has 40 lessons. Delete a lesson before adding another.');
       if (ctl.signal.aborted) return;
+      if (remembered) showSession(lesson.id, remembered.briefing, remembered.recall);
       replace(lesson);
       route('roadmap', lesson.id);
       attach(undefined);
@@ -893,6 +909,11 @@ function App() {
               {label}
             </button>
           ))}
+          {classInfo && (
+            <button className={'micro ' + (page === 'class' ? 'current' : '')} onClick={() => route('class')}>
+              My class
+            </button>
+          )}
         </nav>
         <button className="profile" aria-label="Settings" onClick={() => route('settings')}>
           <span>{account ? account.name.slice(0, 2).toUpperCase() : <Settings />}</span>
@@ -1040,6 +1061,7 @@ function App() {
             </div>
           </form>
           <div className="line subline">
+            <LearnerChip choose={() => route('class')} />
             <span>
               <CircleCheck />
               {live ? 'Using ChatGPT plan' : account ? 'Prepared examples' : 'On this device · No sign-in needed'}
@@ -1252,6 +1274,7 @@ function App() {
           }}
         />
       )}
+      {page === 'class' && <ClassPage done={() => route('home')} say={say} />}
       {page === 'universe' && (
         <Universe
           connected={live && !!account?.tutor}
