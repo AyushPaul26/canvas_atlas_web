@@ -522,3 +522,92 @@
     animation: none;
   }
 }
+
+/* Hand-drawn teaching style: strokes draw themselves as Atlas speaks (flag: handDrawn) */
+.ink-board .ink-line,
+.ink-board .ink-fill {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ink-write 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) forwards;
+}
+.ink-board .ink-fill {
+  opacity: 0.5;
+  animation-duration: 1.2s;
+}
+.ink-board .ink-label {
+  font-family: Kalam, sans-serif;
+  paint-order: stroke;
+  stroke: var(--base);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  clip-path: inset(-30% 100% -30% 0);
+  animation: ink-type 0.75s ease-out forwards;
+}
+.ink-board .diagram-label {
+  text-shadow:
+    0 0 5px var(--base),
+    0 0 2px var(--base),
+    0 0 1px var(--base);
+}
+.ink-board .ink-written {
+  opacity: 0;
+  animation: ink-appear 0.6s ease-out forwards;
+}
+.ink-board .ink-shape {
+  cursor: pointer;
+  transition: opacity 0.6s;
+}
+.ink-board .ink-shape.before {
+  opacity: 0.74;
+}
+.ink-board .ink-shape.now {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--gold) 38%, transparent));
+}
+.ink-board .ink-shape:hover,
+.ink-board .ink-shape:focus-visible {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px #88b8ffad);
+  outline: none;
+}
+.ink-board .sketch-camera {
+  transform-box: view-box;
+  transition:
+    transform 2.6s ease-in-out,
+    transform-origin 2.6s ease-in-out;
+}
+.math-text .katex {
+  font-size: 1.12em;
+}
+@keyframes ink-write {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ink-type {
+  to {
+    clip-path: inset(-30% -3% -30% 0);
+  }
+}
+@keyframes ink-appear {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-board .ink-line,
+  .ink-board .ink-fill,
+  .ink-board .ink-label,
+  .ink-board .ink-written {
+    animation: none;
+    stroke-dashoffset: 0;
+    clip-path: none;
+    opacity: 1;
+  }
+  .ink-board .ink-fill {
+    opacity: 0.5;
+  }
+  .ink-board .sketch-camera {
+    transition: none;
+    transform: none !important;
+  }
+}

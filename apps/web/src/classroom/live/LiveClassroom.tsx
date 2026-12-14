@@ -54,6 +54,7 @@ import { Board } from './Board';
 import { useTeacher } from './useTeacher';
 import { Ink, cropInk, type Tool } from './Ink';
 import { Mic } from './Mic';
+import { MathText } from './MathText';
 import './live.css';
 
 export function LiveClassroom(props: PlayerProps) {
@@ -663,10 +664,13 @@ export function LiveClassroom(props: PlayerProps) {
               </button>
             ) : (
               <span>
-                {cue?.write ??
-                  (goal.kind === 'square'
-                    ? 'Try an arrangement or select an edge.'
-                    : 'Select part of the board to ask about it.')}
+                {cue?.write ? (
+                  <MathText text={cue.write} />
+                ) : goal.kind === 'square' ? (
+                  'Try an arrangement or select an edge.'
+                ) : (
+                  'Select part of the board to ask about it.'
+                )}
               </span>
             )}
             {['square', 'equation', 'parabola', 'earth'].includes(goal.kind) && !f.success && r && !asking && (
@@ -747,7 +751,11 @@ export function LiveClassroom(props: PlayerProps) {
                 {active?.cues.slice(0, (side ? asideCue : f.cue) + 1).map((line, i) => (
                   <p key={i}>{line.say}</p>
                 ))}
-                {side && cue?.write && <strong>{cue.write}</strong>}
+                {side && cue?.write && (
+                  <strong>
+                    <MathText text={cue.write} />
+                  </strong>
+                )}
                 {side && cue && (f.pins?.length ?? 0) < 4 && !f.pins?.includes(cue.write || cue.say) && (
                   <button
                     className="pin-note"

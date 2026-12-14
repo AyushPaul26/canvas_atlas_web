@@ -4,6 +4,9 @@ import type { Lesson } from '../../../../../packages/protocol/src/classroom';
 import { pairs } from '../../../../../packages/teacher/src/live/activities';
 import { boardChange } from '../../../../../packages/teacher/src/live/reducer';
 import { Earth } from '../Earth';
+import { SketchDiagram, SketchDrawing } from './Sketch';
+import { MathText } from './MathText';
+import { flag } from '../flags';
 
 type Props = {
   goal: Goal;
@@ -364,9 +367,19 @@ export function Board(p: Props) {
   const other = aside && (aside.drawing?.length || aside.marks.length || demo);
   const current = other ? aside : r;
   const cue = other ? (p.asideCue ?? 0) : f.cue;
-  if (current?.drawing?.length) return <FreeDrawing r={current} cue={cue} select={choose} />;
+  const handDrawn = flag('handDrawn');
+  if (current?.drawing?.length)
+    return handDrawn ? (
+      <SketchDrawing r={current} cue={cue} select={choose} />
+    ) : (
+      <FreeDrawing r={current} cue={cue} select={choose} />
+    );
   if (current?.marks.length && (other || g.kind === 'open' || p.live))
-    return <Diagram r={current} cue={cue} select={choose} />;
+    return handDrawn ? (
+      <SketchDiagram r={current} cue={cue} select={choose} />
+    ) : (
+      <Diagram r={current} cue={cue} select={choose} />
+    );
   if (aside && demo) {
     // A temporary experiment belongs to this question. Keep the original controls and student work intact.
     return (
@@ -442,7 +455,7 @@ export function Board(p: Props) {
       {notes.length ? (
         notes.map((note, i) => (
           <button key={i} onClick={() => choose(note!)}>
-            {note}
+            <MathText text={note!} />
           </button>
         ))
       ) : (
