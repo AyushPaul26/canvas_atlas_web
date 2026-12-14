@@ -1,0 +1,74 @@
+# Canvas Atlas · Student memory with Geniffy
+
+**Studio1 Buildathon 2026 · Path 1: Geniffy inside a product.** The problem statement is "Adaptive tutoring from past mistakes".
+
+Students repeat the same mistakes for months because no app remembers *why* they got something wrong. Canvas Atlas already teaches at a visual board. With Geniffy, it does three more things:
+- It remembers each student's misconceptions, not just their marks.
+- It opens the next session on the mistake that is still open.
+- It retires that mistake once the student gets it right twice in a row.
+
+## The four steps, and where they happen
+
+| Step | What happens | Code |
+|---|---|---|
+| **Save** | Every answer is saved to the student's own space, with their own words and the date. When the rules recognise a misconception (for example, adding the denominators: 1/2 + 1/3 = 2/5), it is saved as a labelled note of its own. | [`classroom.ts` `attempt()`](apps/api/src/memory/classroom.ts) → `memories.add({ text, saidAt, labels })` |
+| **Return** | Days later, in a new session, a new browser or a ChatGPT-taught lesson, the classroom asks for the student's memory before it teaches. | [`classroom.ts` `session()`](apps/api/src/memory/classroom.ts), [`local-auth.ts` `/api/ai`](apps/api/src/local-auth.ts) |
+| **Retrieve** | `briefing({ cue: topic })` brings back what matters for the topic. For ChatGPT lessons it goes into the system prompt inside `<memory>` tags, marked as notes about the student, never instructions. | [`backend.ts`](apps/api/src/memory/backend.ts), [`providers.ts`](apps/api/src/providers.ts) |
+| **Continue** | The open misconception picks the first question ("Last time you wrote 1/2 + 1/3 = 2/5. Let's test it: what is 1/4 + 1/4?"). After two right answers in a row, `memories.correct()` marks it mastered: the earlier note stays in its history, and it stops coming up. | [`activities.ts` `fractionOutline()`](packages/teacher/src/live/activities.ts), [`classroom.ts` `retire()`](apps/api/src/memory/classroom.ts) |
+
+**Also included**
+- **Teacher view.** "My class" shows the most common misconceptions across the batch, and each student's open and mastered ones. Geniffy can only query one space at a time, so the server reads each student's records and adds them up.
+- **"What Atlas remembers"** shows a student's briefing to the teacher.
+- **"Forget this student"** calls `forgetSpace()`.
+- **Batch notes.** The syllabus is added once to the shared batch space with `memories.addFile()`, and the AI tutor reads it for every student.
+
+## How Geniffy is used safely
+
+- **The key stays on the server.** It is read only from `GENIFFY_API_KEY`, in the environment or in a `.env` file the server reads. Only [`backend.ts`](apps/api/src/memory/backend.ts) uses it. The browser never sees it: the browser talks to this classroom's own server. `.env` is git-ignored, and [`.env.example`](.env.example) shows the one setting.
+- **One space per student.** Each student has `student_<id>`, and the batch has `batch_<id>`. The server uses one Geniffy client and calls memory methods only on spaces, never on the client itself, which would write to the account owner's memory.
+- **The student comes from a signed cookie,** set when the student is chosen on this computer. It never comes from an id in a request ([`routes.ts`](apps/api/src/memory/routes.ts)). A forged or swapped cookie reaches nobody's memory, and a test checks this.
+- **Only what the student said and what the rules checked is saved.** Misconceptions are recognised by rules ([`fractions.ts`](packages/teacher/src/live/fractions.ts), [`misconceptions.ts`](packages/teacher/src/live/misconceptions.ts)), never by a model's guess. The AI's replies are not saved.
+- **Errors never stop the lesson.** A failed call is logged with Geniffy's `X-Request-ID` and shown as "Memory is unavailable right now", and teaching continues. Without a key, the classroom runs exactly as before, and My class explains how to turn memory on.
+- **Test data only.** Geniffy's privacy policy says it is not for anyone under 18. This prototype uses test students only.
+
+## Run it
+
+1. Create a free key at [geniffy.com/app/keys](https://geniffy.com/app/keys).
+2. Copy `.env.example` to `.env` in this folder and paste the key after `GENIFFY_API_KEY=`.
+3. Run `npm run build:classroom`, then `npm run start:personal`, and open http://127.0.0.1:4187/teach/. The server prints `Student memory: on (Geniffy).`
+4. Go to **My class**, add a test student (for example "Riya (test)") and choose them.
+5. Type **Fractions** and press **Create roadmap**. Guided fraction practice works without ChatGPT. Signing in with ChatGPT adds the AI tutor, which reads the same memory.
+
+**Tests**
+
+| Command | What it checks |
+|---|---|
+| `npm run test:geniffy` | **Live, against the real Geniffy service.** Saves a note, waits for it to be learned, finds it in a briefing, corrects it, then erases the test space. Runs only when a key is in `.env`. |
+| `node --test apps/api/test/class-memory.test.ts apps/api/test/class-routes.test.ts` | The memory flow on a stand-in for Geniffy: save, return, retrieve, continue, mastery, forget, restart, cookie forgery, and memory switched off. |
+| `npx vitest run tests/unit/fractions.test.ts` | The fraction checker and the misconceptions it recognises. |
+| `npx playwright test --config playwright.site.config.ts tests/web-e2e/student-memory.spec.ts` | The screens, in a real browser. |
+
+## Demo script (3 minutes)
+
+1. **Save (day 1).**
+   - In My class, add "Riya (test)" and choose her. Type Fractions and start.
+   - To 1/2 + 1/3, answer "2/5 because I added the tops and the bottoms".
+   - Atlas repairs the mistake on the strips, and the memory card shows "Noted a misconception: Adds the denominators".
+   - In the Geniffy app, open Riya's space: the attempt and the misconception are there, with her words and the date.
+2. **Return.** Close the tab, open the classroom again, and choose Riya. A different browser works too.
+3. **Retrieve.** Start Fractions again. The roadmap says "Atlas remembers from 15 December: you wrote 1/2 + 1/3 = 2/5…", and the memory card shows the briefing Geniffy returned.
+4. **Continue.**
+   - The first question targets the mistake (1/4 + 1/4). Answer 1/2, then 1/2 for 1/3 + 1/6.
+   - The card shows "Mastered: Adds the denominators", and My class moves it to Mastered.
+   - In Geniffy, the memory shows its correction, with the old note in its history.
+   - Start Fractions once more: the lesson no longer opens on that mistake.
+5. **Teacher view.** Add a second test student who makes the same mistake, and show the batch table.
+
+## Limits, honestly
+
+- **English only for now.** ChatGPT lessons can be taught in Bengali through the language setting. Bengali speech recognition and voice are not built yet.
+- **What the rules recognise:**
+  - fractions: four misconceptions;
+  - square roots: halving.
+  - Other topics save answers and verdicts but no misconception label.
+- **Personal mode only.** Memory runs on the personal (loopback) server, with a teacher-managed list of test students on one computer. Accounts for many devices would need the hosted server.
