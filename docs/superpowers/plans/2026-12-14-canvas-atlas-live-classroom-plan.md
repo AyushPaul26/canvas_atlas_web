@@ -609,6 +609,28 @@ Each widget has the same parts: a schema, a renderer, an operation handler, a sh
 
 ---
 
+### 9.7 Visual style system (adopted 14 December)
+
+These ideas are adapted from a video-production guide the user supplied (Claude with HyperFrames, Kokoro and Whisper word timings). We write our own style specifications. We do **not** copy the Lemo-Opuscar style prompts or docs, because the guide says they are CC BY-NC.
+
+| Rule | Implementation | Milestone |
+|---|---|---|
+| **Visuals follow the voice, word by word** | Run the resident Whisper over each Kokoro sentence while the previous one plays. Board actions anchor to a word (`at: { say, word }`). Estimated timing is labelled as such. | M2–M3 |
+| **Everything the narration names appears while it is named** | A teacher rule plus a validator check: every `say` has at least one visual action. Numbers become counters, named parts become callouts, steps get circles and underlines. | Quick upgrade (rule), M3 (actions) |
+| **Never a static slide** | Lines draw themselves (write-on). Reveals are layered. A gentle camera push toward the current focus. The current cue is emphasised and earlier ones dimmed. | Quick upgrade |
+| **One fixed look** | A board style kit drawn in code: roughjs hand-drawn strokes, the Kalam font, KaTeX equations, a fixed palette and stroke weights. No image generation. | Quick upgrade |
+| **Style recipes for teaching** | Marker on paper (maths), line-art cutaway with callouts (science), sketchnote (processes and notes), colour-coded parts, 3D explainer (exploded view, cutaway, camera pushes to the named part) | M3 (maths), M5 (science and 3D) |
+| **Readability** | Highlights stay at least 1.5 s, one main subject per frame, a pause before reveals, karaoke captions from word timings | M2–M3 |
+| **Writing for the ear** | Short sentences, one idea each, numbers as words in speech | Quick upgrade (teacher rules) |
+| **Shared visual kit per goal** | Objects are created once and reused or changed across turns | M3 |
+| **Sound design (optional)** | Short effects on visible actions, ducked under the voice, with an off switch and licences checked | Later |
+| **Narrated recap video** | HyperFrames renders the actual lesson board with Kokoro narration and word-timed captions, replacing the silent recap | Later |
+
+**Order of work agreed 14 December:**
+1. Fix the voice bugs from the audit (V1–V11).
+2. Do the quick visual upgrade.
+3. Continue with M2.
+
 ## 10. Long-term student intelligence (Priority 5)
 
 ### 10.1 Records
