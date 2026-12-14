@@ -1,12 +1,12 @@
 // Continuous, interruptible listening for the personal classroom.
-// mic (echo-cancelled) -> AudioWorklet at 16 kHz -> Segmenter -> local recognizer -> utterances.
+// mic (echo-cancelled) -> 16 kHz frames -> Segmenter -> local recognizer -> utterances.
 // Audio stays on this computer: it goes only to the loopback speech helper, and nothing is stored.
 import { Downsampler, Segmenter } from './segmenter';
 import { floatToPcm16, mergeTranscript, RECOGNITION_RATE } from '../../../../../packages/voice/src/transcript';
-import { echoOverlap } from '../../../../../packages/teacher/src/live/intent';
+import { isEcho } from '../../../../../packages/teacher/src/live/intent';
 import { transcribePcm } from '../speech';
-import { duck, unduck } from '../audio/narrator';
-import { mark } from '../timing';
+import { duck, isNarrating, unduck } from '../audio/narrator';
+import { mark, measure } from '../timing';
 
 export type VoiceState = 'off' | 'starting' | 'listening' | 'hearing' | 'transcribing' | 'muted';
 export type Utterance = { id: number; text: string; interrupted: boolean; duringTeacher: boolean };
@@ -56,10 +56,16 @@ type Pending = {
   id: number;
   parts: Promise<string>[];
   duringTeacher: boolean;
+  /** Atlas was actually audible (not captions only), so its voice could come back through the speakers. */
+  audible: boolean;
   interrupted: boolean;
   calibration: boolean;
   reference: string;
 };
+
+/** Is any teacher audio coming out of the speakers right now? */
+const audibleNow = () =>
+  isNarrating() || (typeof speechSynthesis !== 'undefined' && speechSynthesis.speaking && !speechSynthesis.paused);
 
 export class VoiceSession {
   private stream?: MediaStream;
@@ -75,12 +81,14 @@ export class VoiceSession {
   private sequence = 0;
   private requests = new AbortController();
   private transcribing = 0;
+  /** Increments on every start and stop. A start that finishes after a newer stop cleans up and gives up. */
+  private epoch = 0;
   /** False when the browser did not apply echo cancellation. */
   echoCancellation = true;
 
   constructor(private h: VoiceHandlers) {
     this.segmenter = new Segmenter({
-      onset: () => this.onset(),
+      onset: (startedAgoMs) => this.onset(startedAgoMs),
       confirm: () => this.confirm(),
       revert: () => this.revert(),
       chunk: (pcm, final, info) => this.chunk(pcm, final, info.endedAgoMs),
@@ -91,6 +99,10 @@ export class VoiceSession {
     return this.segmenter.strictEcho;
   }
 
+  get active() {
+    return this.state !== 'off';
+  }
+
   private set(state: VoiceState) {
     if (this.state === state) return;
     this.state = state;
@@ -98,31 +110,47 @@ export class VoiceSession {
   }
 
   private idle() {
+    if (this.state === 'off' || this.state === 'starting') return;
     this.set(this.muted ? 'muted' : this.segmenter.hearing ? 'hearing' : this.transcribing ? 'transcribing' : 'listening');
   }
 
+  /** Open the microphone and start listening. Returns false if Stop was pressed while it was opening. */
   async start() {
-    if (this.state !== 'off') return;
+    if (this.state !== 'off') return false;
+    const run = ++this.epoch;
     this.set('starting');
     this.requests = new AbortController();
+    this.segmenter.reset();
+    this.segmenter.strictEcho = false;
     const base = { channelCount: 1, noiseSuppression: true, autoGainControl: true };
+    let stream: MediaStream | undefined;
+    const abandon = () => {
+      // A newer stop() happened while the browser was opening the microphone: release what we got.
+      stream?.getTracks().forEach((t) => t.stop());
+      return false;
+    };
     try {
       try {
         // "all" asks Chrome to cancel everything the computer plays, including Atlas. Older browsers reject it.
-        this.stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           audio: { ...base, echoCancellation: { ideal: 'all' } as unknown as ConstrainBoolean },
         });
       } catch (e) {
         if (['NotAllowedError', 'NotFoundError', 'SecurityError'].includes((e as DOMException).name)) throw e;
-        this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...base, echoCancellation: true } });
+        if (run !== this.epoch) return abandon();
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { ...base, echoCancellation: true } });
       }
-      const track = this.stream.getAudioTracks()[0];
+      if (run !== this.epoch) return abandon();
+      this.stream = stream;
+      const track = stream.getAudioTracks()[0];
+      track.enabled = !this.muted;
       const applied = track.getSettings().echoCancellation as unknown;
       this.echoCancellation = applied !== false;
       if (!this.echoCancellation) this.segmenter.strictEcho = true;
       track.addEventListener(
         'ended',
         () => {
+          if (run !== this.epoch) return;
           this.stop();
           this.h.onError('The microphone disconnected. Reconnect it and start voice conversation again, or type.');
         },
@@ -132,9 +160,14 @@ export class VoiceSession {
       // Other browsers use an AudioWorklet, which needs a working audio output to keep processing.
       const Processor = (globalThis as unknown as { MediaStreamTrackProcessor?: TrackProcessor }).MediaStreamTrackProcessor;
       if (Processor) this.read(new Processor({ track }).readable);
-      else await this.worklet(this.stream);
+      else await this.worklet(stream);
+      if (run !== this.epoch) return false;
+      this.state = 'listening';
+      this.h.onState('listening');
       this.idle();
+      return true;
     } catch (e) {
+      if (run !== this.epoch) return abandon();
       this.stop();
       const name = (e as DOMException).name;
       throw Error(
@@ -189,23 +222,26 @@ export class VoiceSession {
   }
 
   private frame(samples: Float32Array) {
-    if (this.muted || this.state === 'off') return;
+    if (this.muted || this.state === 'off' || this.state === 'starting') return;
     this.segmenter.teacherSpeaking = this.h.teacherSpeaking();
     this.segmenter.push(samples);
   }
 
-  private onset() {
-    mark('speech.onset');
+  private onset(startedAgoMs: number) {
+    // Back-dated to the first voiced frame, so the latency metrics include detection time.
+    mark('speech.onset', performance.now() - startedAgoMs);
+    const audible = audibleNow();
     this.current = {
       id: ++this.sequence,
       parts: [],
       duringTeacher: this.h.teacherSpeaking(),
+      audible,
       interrupted: false,
       calibration: this.calibrating,
       reference: this.h.echoReference(),
     };
     // Lower Atlas straight away. It returns to full volume if this turns out to be a cough or an echo.
-    if (this.current.duringTeacher && !this.calibrating) duck();
+    if (audible && !this.calibrating && duck()) mark('audio.ducked');
     this.set('hearing');
   }
 
@@ -233,7 +269,7 @@ export class VoiceSession {
   }
 
   private transcribe(pcm: Float32Array) {
-    // Very short pieces carry no words and the helper rejects them.
+    // Very short or empty pieces carry no words and the helper rejects them.
     if (pcm.length < RECOGNITION_RATE * 0.15) return Promise.resolve('');
     return transcribePcm(floatToPcm16(pcm), this.requests.signal).then(
       (r) => r.text,
@@ -254,20 +290,22 @@ export class VoiceSession {
       });
       return;
     }
-    mark('speech.end', performance.now() - endedAgoMs);
+    const ended = performance.now() - endedAgoMs;
+    mark('speech.end', ended);
     this.current = undefined;
     this.transcribing++;
     this.idle();
+    const run = this.epoch;
     void Promise.all(u.parts)
       .then((texts) => {
-        if (this.state === 'off') return;
+        if (run !== this.epoch || this.state === 'off') return;
         const text = texts.reduce(mergeTranscript, '').trim();
         mark('transcript.final');
+        measure('T5 transcript', performance.now() - ended);
         if (u.calibration) return;
-        const reference = u.reference + ' ' + this.h.echoReference();
-        const echo = u.duringTeacher && echoOverlap(text, reference) > 0.6;
+        const echo = u.audible && isEcho(text, u.reference + ' ' + this.h.echoReference());
         if (!text || echo) {
-          // Atlas heard itself (or nothing intelligible). Be stricter from now on and let it carry on.
+          // Atlas heard itself, or nothing intelligible was said. Be stricter while Atlas talks, and let it carry on.
           if (echo) this.segmenter.strictEcho = true;
           if (u.interrupted) this.h.onFalseInterrupt();
           return;
@@ -275,8 +313,10 @@ export class VoiceSession {
         this.h.onUtterance({ id: u.id, text, interrupted: u.interrupted, duringTeacher: u.duringTeacher });
       })
       .finally(() => {
+        // stop() resets the count, so only the session that started this transcription may decrement it.
+        if (run !== this.epoch) return;
         this.transcribing--;
-        if (this.state !== 'off') this.idle();
+        this.idle();
       });
   }
 
@@ -285,6 +325,7 @@ export class VoiceSession {
    * Returns true when echo was detected; the detector then stays stricter while Atlas talks.
    */
   async calibrate(play: () => Promise<unknown>) {
+    const run = this.epoch;
     this.calibrating = true;
     this.echoHits = 0;
     try {
@@ -292,6 +333,7 @@ export class VoiceSession {
     } finally {
       this.calibrating = false;
     }
+    if (run !== this.epoch) return false;
     if (this.echoHits > 0) this.segmenter.strictEcho = true;
     return this.echoHits > 0;
   }
@@ -315,13 +357,16 @@ export class VoiceSession {
       unduck();
     }
     this.stream?.getAudioTracks().forEach((t) => (t.enabled = !muted));
-    this.idle();
+    if (this.state === 'starting') this.h.onState(muted ? 'muted' : 'starting');
+    else this.idle();
   }
 
   stop() {
+    this.epoch++;
     this.requests.abort();
     this.segmenter.reset();
     this.current = undefined;
+    this.calibrating = false;
     void this.reader?.cancel().catch(() => {});
     this.reader = undefined;
     if (this.node) this.node.port.onmessage = null;
@@ -332,6 +377,7 @@ export class VoiceSession {
     this.stream = undefined;
     this.context = undefined;
     this.muted = false;
+    this.transcribing = 0;
     unduck();
     this.set('off');
   }

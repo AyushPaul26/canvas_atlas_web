@@ -47,7 +47,6 @@ export function mark(name: MarkName, at = performance.now()) {
   const since = (from: MarkName) => (last[from] === undefined ? NaN : at - last[from]!);
   if (name === 'audio.ducked') record('T1 duck', since('speech.onset'));
   if (name === 'audio.stopped') record('T2 stop', since('speech.onset'));
-  if (name === 'transcript.final') record('T5 transcript', since('speech.end'));
   if (name === 'turn.composing') record('T6b model first text', since('command.sent'));
   if (name === 'audio.playing' && last['command.sent'] !== undefined && (last['audio.playing'] ?? 0) < last['command.sent']!) {
     // First teacher audio after a request, measured from the end of the student's speech when it caused the request.
@@ -56,6 +55,13 @@ export function mark(name: MarkName, at = performance.now()) {
     record('T6 first audio', at - origin);
   }
   last[name] = at;
+  listeners.forEach((l) => l());
+}
+
+/** Record a metric measured directly by its owner (for example T5, paired per utterance by the voice session). */
+export function measure(metric: Metric, ms: number) {
+  if (!flag('timing')) return;
+  record(metric, ms);
   listeners.forEach((l) => l());
 }
 

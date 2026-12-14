@@ -4,8 +4,8 @@
 import { MAX_WINDOW_SECONDS, RECOGNITION_RATE } from '../../../../../packages/voice/src/transcript';
 
 export type SegmenterEvents = {
-  /** Possible start of speech. The session lowers the teacher's volume. */
-  onset: () => void;
+  /** Possible start of speech, first heard `startedAgoMs` ago. The session lowers the teacher's volume. */
+  onset: (startedAgoMs: number) => void;
   /** Enough voiced audio to count as real speech. Interrupts the teacher. */
   confirm: () => void;
   /** The sound ended before it was confirmed (cough, click, short "mm"). The teacher continues. */
@@ -25,6 +25,20 @@ export type SegmenterOptions = {
   maxChunkSeconds?: number;
 };
 
+type Active = {
+  id: number;
+  chunk: Float32Array[];
+  chunkSamples: number;
+  chunkVoicedMs: number;
+  totalSamples: number;
+  voicedMs: number;
+  quietMs: number;
+  confirmed: boolean;
+};
+
+const HISTORY = 250; // 5 s of 20 ms frames
+const FLOOR_MAX = 0.03; // about -30 dBFS: louder steady noise than this is a very loud room
+
 export class Segmenter {
   /** True while Atlas is speaking: thresholds rise so residual echo does not count as the student. */
   teacherSpeaking = false;
@@ -37,10 +51,11 @@ export class Segmenter {
   private floor = 0.003;
   private candidateMs = 0;
   private preRoll: Float32Array[] = [];
-  private active:
-    | { id: number; chunk: Float32Array[]; chunkSamples: number; totalSamples: number; voicedMs: number; quietMs: number; confirmed: boolean }
-    | undefined;
+  private active: Active | undefined;
   private sequence = 0;
+  private levels = new Float32Array(HISTORY);
+  private filled = 0;
+  private cursor = 0;
 
   constructor(
     private events: SegmenterEvents,
@@ -62,15 +77,23 @@ export class Segmenter {
     return !!this.active;
   }
 
+  /** Background level used for thresholds (for tests and diagnostics). */
+  get noiseFloor() {
+    return this.floor;
+  }
+
   push(frame: Float32Array) {
     if (!frame.length) return;
     const ms = (frame.length * 1000) / this.rate;
     let sum = 0;
     for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
     const rms = Math.sqrt(sum / frame.length);
+    this.learn(rms);
     const gate = this.teacherSpeaking ? (this.strictEcho ? 3 : 1.8) : 1;
     const onset = Math.max(0.012, this.floor * 3.5) * gate;
-    const release = Math.max(0.006, this.floor * 2) * (this.teacherSpeaking ? 1.4 : 1);
+    const base = Math.max(0.006, this.floor * 2);
+    // While Atlas talks, leaked echo must not keep a cough "voiced" long enough to interrupt.
+    const release = this.teacherSpeaking ? Math.max(base * 1.4, onset * 0.6) : base;
     const a = this.active;
     if (!a) {
       const voiced = rms >= onset;
@@ -81,7 +104,7 @@ export class Segmenter {
         this.candidateMs = 0;
         // Learn the room's background noise only while Atlas is silent. Its echo is not background noise,
         // and absorbing it would stack on the raised threshold and make interrupting harder.
-        if (!this.teacherSpeaking) this.floor = this.floor * 0.96 + Math.min(rms, 0.02) * 0.04;
+        if (!this.teacherSpeaking) this.floor = this.floor * 0.96 + Math.min(rms, FLOOR_MAX) * 0.04;
         return;
       }
       this.candidateMs += ms;
@@ -93,13 +116,15 @@ export class Segmenter {
         id: ++this.sequence,
         chunk,
         chunkSamples: samples,
+        chunkVoicedMs: this.candidateMs,
         totalSamples: samples,
         voicedMs: this.candidateMs,
         quietMs: 0,
         confirmed: false,
       };
+      const startedAgoMs = this.candidateMs;
       this.candidateMs = 0;
-      this.events.onset();
+      this.events.onset(startedAgoMs);
       this.checkConfirm();
       return;
     }
@@ -108,6 +133,7 @@ export class Segmenter {
     a.totalSamples += frame.length;
     if (rms >= release) {
       a.voicedMs += ms;
+      a.chunkVoicedMs += ms;
       a.quietMs = 0;
     } else a.quietMs += ms;
     this.checkConfirm();
@@ -117,8 +143,8 @@ export class Segmenter {
     }
     // Keep each chunk inside the recognizer's window: split at a pause after a while, or force it.
     const seconds = a.chunkSamples / this.rate;
-    if (a.confirmed && seconds >= this.o.softChunkSeconds && a.quietMs >= 250) this.emitChunk(false, 0);
-    else if (a.confirmed && seconds >= this.o.maxChunkSeconds) this.emitChunk(false, 0.5);
+    if (a.confirmed && seconds >= this.o.softChunkSeconds && a.quietMs >= 250) this.emitChunk(a, false, 0);
+    else if (a.confirmed && seconds >= this.o.maxChunkSeconds) this.emitChunk(a, false, 0.5);
   }
 
   /** End the current utterance now (for example the student pressed Enter or said "done"). */
@@ -133,6 +159,21 @@ export class Segmenter {
     this.candidateMs = 0;
   }
 
+  /**
+   * Let the background level rise in a noisy room (fan, TV): every 0.5 s, if even the quietest tenth of the
+   * last 5 s is above the floor, raise it a little. Speech has gaps between words, so it does not count.
+   */
+  private learn(rms: number) {
+    if (this.teacherSpeaking) return;
+    this.levels[this.cursor] = rms;
+    this.cursor = (this.cursor + 1) % HISTORY;
+    this.filled = Math.min(HISTORY, this.filled + 1);
+    if (this.cursor % 25 || this.filled < 100) return;
+    const sorted = Array.from(this.levels.subarray(0, this.filled)).sort((x, y) => x - y);
+    const quiet = sorted[Math.floor(sorted.length * 0.1)];
+    if (quiet > this.floor * 1.15) this.floor = Math.min(FLOOR_MAX, this.floor * 1.25, quiet);
+  }
+
   private checkConfirm() {
     const a = this.active;
     if (!a || a.confirmed) return;
@@ -142,31 +183,38 @@ export class Segmenter {
     }
   }
 
-  private emitChunk(final: boolean, overlapSeconds: number) {
-    const a = this.active!;
+  private emitChunk(a: Active, final: boolean, overlapSeconds: number) {
     const pcm = new Float32Array(a.chunkSamples);
     let at = 0;
     for (const f of a.chunk) {
       pcm.set(f, at);
       at += f.length;
     }
-    // Trailing silence beyond 200 ms adds recognition time without words.
+    // Trailing silence beyond 200 ms adds recognition time without words. A final piece that holds only
+    // silence (after a split) is sent empty: Whisper tends to invent words like "you" for silence.
     const trim = final ? Math.max(0, Math.floor(((a.quietMs - 200) * this.rate) / 1000)) : 0;
-    const audio = trim > 0 && trim < pcm.length ? pcm.subarray(0, pcm.length - trim) : pcm;
-    this.events.chunk(audio, final, { utterance: a.id, voicedMs: Math.round(a.voicedMs), endedAgoMs: final ? Math.round(a.quietMs) : 0 });
+    const silent = final && a.chunkVoicedMs < 120;
+    const audio = silent ? new Float32Array(0) : trim > 0 && trim < pcm.length ? pcm.subarray(0, pcm.length - trim) : pcm;
     const keep = Math.floor(overlapSeconds * this.rate);
     a.chunk = keep ? [pcm.slice(pcm.length - keep)] : [];
     a.chunkSamples = keep;
+    a.chunkVoicedMs = 0;
+    this.events.chunk(audio, final, {
+      utterance: a.id,
+      voicedMs: Math.round(a.voicedMs),
+      endedAgoMs: final ? Math.round(a.quietMs) : 0,
+    });
   }
 
   private finish() {
     const a = this.active!;
-    // A confirmed utterance always ends with a final chunk, even an empty one, so the session can finish it.
-    if (a.confirmed) this.emitChunk(true, 0);
-    else this.events.revert();
+    // Clear the utterance first, so listeners see "not hearing" when they react to the events below.
     this.active = undefined;
     this.preRoll = [];
     this.candidateMs = 0;
+    // A confirmed utterance always ends with a final chunk, even an empty one, so the session can finish it.
+    if (a.confirmed) this.emitChunk(a, true, 0);
+    else this.events.revert();
   }
 }
 

@@ -2,6 +2,7 @@
 // Chromium's fake microphone plays synthetic speech made with Windows SAPI, the helper transcribes it
 // with the resident Whisper recognizer, Kokoro narrates, and guided practice (rule-based, no AI account)
 // responds. Nothing here calls a model.
+// Waits are long because Kokoro takes several seconds per sentence on some PCs (measured about 2-3x real time).
 //   $env:ATLAS_VOICE_URL='http://127.0.0.1:4191'; $env:ATLAS_CHROMIUM='<ms-playwright chromium-*/chrome-win64/chrome.exe>'
 //   Use full Chromium: the bare headless shell has no audio device, so Web Audio cannot run there.
 //   node node_modules/@playwright/test/cli.js test --config playwright.site.config.ts voice-conversation.spec.ts
@@ -44,7 +45,8 @@ function speech(name: string, ...parts: string[]) {
 /** A browser whose microphone plays the given file. Each scenario needs its own, so it is launched here. */
 async function withMicrophone(file: string, run: (page: Page) => Promise<void>) {
   const browser = await chromium.launch({
-    executablePath: process.env.ATLAS_CHROMIUM,
+    // Full Chromium: the bare headless shell has no audio device. The config fills ATLAS_CHROMIUM_FULL.
+    executablePath: process.env.ATLAS_VOICE_CHROMIUM || process.env.ATLAS_CHROMIUM_FULL || undefined,
     args: [
       '--enable-unsafe-swiftshader',
       '--no-proxy-server',
@@ -93,20 +95,20 @@ async function startVoice(page: Page) {
   await button(page, 'Start voice conversation').click();
   await expect(page.locator('.voice-bar.on')).toBeVisible();
   // The start-up echo check speaks one line, then the session listens.
-  await expect(page.locator('.voice-bar.on .voice-state')).toHaveText(/Listening/, { timeout: 30000 });
+  await expect(page.locator('.voice-bar.on .voice-state')).toHaveText(/Listening/, { timeout: 90000 });
 }
 
 test.describe('voice conversation', () => {
   test.skip(!enabled, 'Set ATLAS_VOICE_URL to a running personal server on Windows.');
 
   test('the student answers aloud without pressing a button and the answer is graded once', async () => {
-    test.setTimeout(120000);
+    test.setTimeout(300000);
     await withMicrophone(speech('answer-eighteen', pause(8000), 'Eighteen.', pause(30000)), async (page) => {
       await startGuided(page);
-      await expect(page.locator('.activity-strip')).toHaveAttribute('data-phase', 'Your turn', { timeout: 60000 });
+      await expect(page.locator('.activity-strip')).toHaveAttribute('data-phase', 'Your turn', { timeout: 150000 });
       await startVoice(page);
-      await expect(page.locator('.student-line')).toContainText(/18|eighteen/i, { timeout: 45000 });
-      await expect(page.getByText(/Walk me through/)).toBeVisible({ timeout: 30000 });
+      await expect(page.locator('.student-line')).toContainText(/18|eighteen/i, { timeout: 120000 });
+      await expect(page.getByText(/Walk me through/)).toBeVisible({ timeout: 90000 });
       expect((await marks(page)).map((m) => m.name)).toContain('transcript.final');
       // One utterance, one graded turn.
       await button(page, 'History').click();
@@ -119,19 +121,19 @@ test.describe('voice conversation', () => {
   });
 
   test('speaking over Atlas stops it and opens a question on the temporary board, keeping the task', async () => {
-    test.setTimeout(120000);
+    test.setTimeout(300000);
     // The question repeats so at least one repetition lands while Atlas is talking.
     const question = 'Wait, why do both sides need to match?';
     const file = speech('interrupt-why', pause(6000), ...Array(5).fill(question + pause(2500)), pause(20000));
     await withMicrophone(file, async (page) => {
       await startGuided(page);
-      await expect(page.locator('.activity-strip')).toHaveAttribute('data-phase', 'Your turn', { timeout: 60000 });
+      await expect(page.locator('.activity-strip')).toHaveAttribute('data-phase', 'Your turn', { timeout: 150000 });
       await startVoice(page);
       // Give Atlas something to say: a typed answer gets a spoken reply.
       await page.getByLabel('Your answer').fill('18');
       await button(page, 'Check answer').click();
-      await expect(page.locator('.student-line').filter({ hasText: /both sides/i })).toBeVisible({ timeout: 45000 });
-      await expect(button(page, /Back to my work|Restore my work/)).toBeVisible({ timeout: 30000 });
+      await expect(page.locator('.student-line').filter({ hasText: /both sides/i })).toBeVisible({ timeout: 120000 });
+      await expect(button(page, /Back to my work|Restore my work/)).toBeVisible({ timeout: 90000 });
       await expect(page.locator('.pending')).toContainText(/On hold/);
       const events = await marks(page);
       const names = events.map((m) => m.name);

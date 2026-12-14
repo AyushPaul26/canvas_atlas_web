@@ -15,6 +15,7 @@ import { heardPrefix } from '../../../../../packages/teacher/src/live/intent';
 import { mark } from '../timing';
 import { modelId } from './ModelPicker';
 import { clipText, request, speak, type TurnPhase } from '../store';
+import { prefetchSpeech } from '../speech';
 import type { PlayerProps } from '../Player';
 
 export function useTeacher({ item, update, account, prefs }: PlayerProps) {
@@ -34,6 +35,10 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   // Where narration is now, and what the student had actually heard when they last interrupted.
   const position = useRef<{ cue: number; seconds: number; duration: number; aside: boolean } | undefined>(undefined);
   const heard = useRef<{ heardText: string; unheard: string; aside: boolean } | undefined>(undefined);
+  // Latest settings, so a speed change applies to the very next sentence, and a request to hold the next reply.
+  const settings = useRef(prefs);
+  settings.current = prefs;
+  const hold = useRef(false);
   const live = item.mode === 'live';
   function write(l: Lesson) {
     current.current = l;
@@ -54,18 +59,30 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     prepare(false);
   }
   function cancel() {
+    hold.current = false;
     pause();
     job.current?.abort();
     wait(false);
     if (current.current.tutor?.pending) changeLesson({ tutor: { ...current.current.tutor, pending: undefined } });
   }
   async function narrate(reply: Reply, aside = false, begin = 0, seconds = 0) {
+    // The student is hearing the rest now, so an earlier interruption record no longer applies.
+    heard.current = undefined;
+    const prefs = settings.current;
     audio.current?.abort();
     const ctl = new AbortController();
     audio.current = ctl;
     const signal = ctl.signal;
     play(true);
     setPaused(false);
+    // Start preparing every remaining sentence (and the closing question) now, not one at a time.
+    const asksAloud =
+      !aside && reply.verdict !== 'correct' && !reply.cues.some((c) => c.say.includes(reply.question));
+    prefetchSpeech(
+      prefs.voice,
+      [...reply.cues.slice(begin).map((c) => c.say), ...(asksAloud ? [reply.question] : [])],
+      signal,
+    );
     for (let i = begin; i < reply.cues.length; i++) {
       if (signal.aborted) return;
       const cue = reply.cues[i];
@@ -317,7 +334,11 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       else setAsideCue(0);
       next = markSeen(next, aside, 0);
       write(next);
-      void narrate(reply, aside);
+      if (hold.current) {
+        // The student said "pause" while Atlas was thinking: keep the reply on screen and wait for Resume.
+        hold.current = false;
+        setPaused(true);
+      } else void narrate(reply, aside);
     } catch (e) {
       if (!ctl.signal.aborted && account?.eventReplay && e instanceof TypeError) {
         if (await recover(current.current, ctl.signal).catch(() => false)) return;
@@ -385,6 +406,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     pause,
     interrupt,
     isSpeaking,
+    holdNext: () => {
+      hold.current = true;
+    },
     send,
     replay,
     retry,

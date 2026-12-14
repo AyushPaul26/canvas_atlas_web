@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultFlags, parseFlags } from '../../apps/web/src/classroom/flags';
-import { mark, percentile, resetTiming, summary, syncError } from '../../apps/web/src/classroom/timing';
+import { mark, measure, percentile, resetTiming, summary, syncError } from '../../apps/web/src/classroom/timing';
 
 describe('feature switches', () => {
   it('uses the defaults when nothing is overridden', () => {
@@ -34,6 +34,7 @@ describe('timing marks', () => {
     mark('audio.stopped', 1260);
     mark('speech.end', 3000);
     mark('transcript.final', 3400);
+    measure('T5 transcript', 400); // paired per utterance by the voice session
     mark('command.sent', 3420);
     mark('turn.composing', 5420);
     mark('audio.playing', 6500);

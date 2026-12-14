@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { Segmenter } from '../../apps/web/src/classroom/voice/segmenter';
-import { controlIntent, echoOverlap, heardPrefix, isBackchannel, isQuestion } from '../../packages/teacher/src/live/intent';
+import {
+  controlIntent,
+  echoOverlap,
+  heardPrefix,
+  isBackchannel,
+  isConfusion,
+  isEcho,
+  isFiller,
+  isQuestion,
+  looksLikeAnswer,
+} from '../../packages/teacher/src/live/intent';
 
 const RATE = 16000,
   FRAME = 320; // 20 ms
@@ -195,5 +205,104 @@ describe('downsampler', () => {
       expect(frames.length).toBeLessThanOrEqual(50);
       expect(frames[10][5]).toBeCloseTo(0.25, 5);
     }
+  });
+});
+
+describe('voice segmenter fixes from the 14 December audit', () => {
+  it('reports "not hearing" by the time a false start or a final chunk is announced (V4)', () => {
+    const seen: boolean[] = [];
+    const s: Segmenter = new Segmenter({
+      onset: () => {},
+      confirm: () => {},
+      revert: () => seen.push(s.hearing),
+      chunk: (_pcm, final) => final && seen.push(s.hearing),
+    });
+    run(s, [
+      [quiet, 600],
+      [voice, 140],
+      [quiet, 900],
+      [voice, 800],
+      [quiet, 900],
+    ]);
+    expect(seen).toEqual([false, false]);
+  });
+
+  it('dates the onset back to the first voiced frame', () => {
+    let ago = -1;
+    const s = new Segmenter({ onset: (ms) => (ago = ms), confirm: () => {}, revert: () => {}, chunk: () => {} });
+    run(s, [
+      [quiet, 400],
+      [voice, 300],
+    ]);
+    expect(ago).toBeGreaterThanOrEqual(100);
+    expect(ago).toBeLessThan(140);
+  });
+
+  it('learns a steady noisy room instead of producing endless utterances (V8)', () => {
+    const r = recorder();
+    const s = new Segmenter(r.events);
+    run(s, [
+      [quiet, 600],
+      [() => tone(0.025), 15000], // a fan or TV at about -37 dBFS
+    ]);
+    const utterances = r.log.filter((e) => e === 'final').length;
+    expect(utterances).toBeLessThanOrEqual(1);
+    expect(s.noiseFloor).toBeGreaterThan(0.012);
+    // Speech well above the noise is still heard.
+    r.log.length = 0;
+    run(s, [
+      [voice, 900],
+      [() => tone(0.025), 1500],
+    ]);
+    expect(r.log).toEqual(['onset', 'confirm', 'final']);
+  });
+
+  it('does not let leaked echo keep a short cough going long enough to interrupt Atlas (V5)', () => {
+    const r = recorder();
+    const s = new Segmenter(r.events);
+    run(s, [[quiet, 600]]);
+    s.teacherSpeaking = true;
+    s.strictEcho = true;
+    run(s, [
+      [() => tone(0.02), 400], // residual echo of Atlas
+      [voice, 140], // a cough
+      [() => tone(0.02), 1500],
+    ]);
+    expect(r.log).not.toContain('confirm');
+  });
+
+  it('sends nothing for a final piece that is only silence after a split (V16)', () => {
+    const r = recorder();
+    const s = new Segmenter(r.events);
+    run(s, [
+      [quiet, 400],
+      [voice, 7400],
+      [quiet, 1000],
+    ]);
+    expect(r.log).toEqual(['onset', 'confirm', 'chunk', 'final']);
+    expect(r.chunks.at(-1)!.seconds).toBe(0);
+  });
+});
+
+describe('speech rules from the 14 December audit', () => {
+  const atlas = 'Two rows of eighteen make thirty six, but the top edge is eighteen long.';
+  it('treats only a near-exact repeat of Atlas as echo (V2)', () => {
+    expect(isEcho('two rows of eighteen make thirty six', atlas)).toBe(true);
+    expect(isEcho('There are eighteen tiles along the top edge', atlas)).toBe(false);
+    expect(isEcho('Why do two rows of eighteen make thirty six?', atlas)).toBe(false);
+    expect(isEcho('Wait, why is the top edge eighteen long?', atlas)).toBe(false);
+    expect(isEcho('eighteen tiles', atlas)).toBe(false);
+  });
+  it('recognizes fillers and recognizer inventions (V3)', () => {
+    for (const t of ['Hmm.', 'Um', 'Thank you.', 'you', 'Thanks for watching!']) expect(isFiller(t)).toBe(true);
+    for (const t of ['Six', 'Hmm, is it six?', 'Thank you, I get it now']) expect(isFiller(t)).toBe(false);
+  });
+  it('recognizes confusion and tentative answers (V11)', () => {
+    expect(isConfusion("I don't get it")).toBe(true);
+    expect(isConfusion("I'm confused about the edges")).toBe(true);
+    expect(isConfusion('I divided by two')).toBe(false);
+    expect(looksLikeAnswer('Eighteen?')).toBe(true);
+    expect(looksLikeAnswer('Is it 6?')).toBe(true);
+    expect(looksLikeAnswer('Why do both sides need to match?')).toBe(false);
   });
 });

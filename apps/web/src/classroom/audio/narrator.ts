@@ -1,13 +1,14 @@
 // Teacher narration through one long-lived Web Audio graph:
-//   AudioBufferSourceNode -> duck gain -> speakers
+//   <audio> element (keeps pitch at any speed) -> MediaElementSource -> duck gain -> speakers
 // The duck gain lets the voice session lower Atlas within a few milliseconds when the student starts
-// talking, and the AudioContext clock gives the exact playback offset for "what the student heard".
+// talking, and the element's clock gives the playback offset for "what the student heard".
 // Playing in the same page lets the browser's echo cancellation subtract Atlas from the microphone.
+// Only one teacher voice plays at a time: a new sentence stops any older one.
 import { mark } from '../timing.ts';
 
 let context: AudioContext | undefined;
 let gain: GainNode | undefined;
-let current: { source: AudioBufferSourceNode; started: number; offset: number; rate: number; duration: number } | undefined;
+let current: { element: HTMLAudioElement; duration: number; stop: () => void } | undefined;
 const listeners = new Set<(playing: boolean) => void>();
 let ducked = false;
 
@@ -31,16 +32,17 @@ export async function unlockAudio() {
 export const isNarrating = () => !!current;
 export const isDucked = () => ducked;
 
-/** Seconds into the current sentence and its length, measured on the audio clock. */
+/** Seconds into the current sentence and its length. */
 export function narrationPosition() {
-  if (!current || !context) return undefined;
-  const seconds = Math.min(current.duration, current.offset + (context.currentTime - current.started) * current.rate);
-  return { seconds, duration: current.duration };
+  if (!current) return undefined;
+  return { seconds: Math.min(current.duration, current.element.currentTime), duration: current.duration };
 }
 
 export function onNarration(listener: (playing: boolean) => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** Lower Atlas while the student may be speaking. Returns true if a sentence was playing. */
@@ -49,7 +51,6 @@ export function duck(level = 0.22) {
   ducked = true;
   gain.gain.cancelScheduledValues(context.currentTime);
   gain.gain.setTargetAtTime(level, context.currentTime, 0.012);
-  if (current) mark('audio.ducked');
   return !!current;
 }
 
@@ -60,9 +61,26 @@ export function unduck() {
   gain.gain.setTargetAtTime(1, context.currentTime, 0.05);
 }
 
+/** Stop whatever Atlas is saying (used before a new sentence starts). */
+export function stopNarration() {
+  current?.stop();
+}
+
+function loaded(element: HTMLAudioElement) {
+  return new Promise<void>((resolve, reject) => {
+    if (element.readyState >= 1 && Number.isFinite(element.duration)) return resolve();
+    const timer = setTimeout(() => reject(new DOMException('Audio did not load.', 'NotSupportedError')), 5000);
+    element.addEventListener('loadedmetadata', () => (clearTimeout(timer), resolve()), { once: true });
+    element.addEventListener('error', () => (clearTimeout(timer), reject(new DOMException('Audio could not load.', 'NotSupportedError'))), {
+      once: true,
+    });
+  });
+}
+
 /**
  * Play one sentence. Resolves when it ends or the signal aborts (playback stops at once).
- * Throws a DOMException named NotAllowedError when the browser blocks audio, so the caller can fall back.
+ * Throws a DOMException (NotAllowedError or NotSupportedError) when the browser blocks audio or the output
+ * device is not running, so the caller can fall back.
  */
 export async function playClip(
   audio: Blob,
@@ -77,27 +95,39 @@ export async function playClip(
   const { context, gain: output } = graph();
   if (context.state === 'suspended') await context.resume().catch(() => {});
   if (context.state !== 'running') throw new DOMException('Audio is blocked until you interact with the page.', 'NotAllowedError');
-  const buffer = await context.decodeAudioData(await audio.arrayBuffer());
-  if (options.signal.aborted) return 'interrupted';
-  const offset = Math.max(0, Math.min(options.offset ?? 0, Math.max(0, buffer.duration - 0.05)));
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.playbackRate.value = options.rate;
+  const url = URL.createObjectURL(audio);
+  const element = new Audio();
+  element.preload = 'auto';
+  element.preservesPitch = true;
+  element.src = url;
+  const source = context.createMediaElementSource(element);
   source.connect(output);
+  const release = () => {
+    element.pause();
+    source.disconnect();
+    element.removeAttribute('src');
+    element.load();
+    URL.revokeObjectURL(url);
+  };
+  try {
+    await loaded(element);
+  } catch (e) {
+    release();
+    throw e;
+  }
+  if (options.signal.aborted) {
+    release();
+    return 'interrupted';
+  }
+  const duration = element.duration;
+  element.playbackRate = options.rate;
+  const offset = Math.max(0, Math.min(options.offset ?? 0, Math.max(0, duration - 0.05)));
+  if (offset > 0) element.currentTime = offset;
+  current?.stop();
   return new Promise((resolve, reject) => {
-    let finished = false;
-    const clip = { source, started: context.currentTime, offset, rate: options.rate, duration: buffer.duration };
-    const wallStart = performance.now(),
-      clockStart = context.currentTime;
-    // Never wait forever for an "ended" event: finish at the expected length plus a margin.
-    const deadline = wallStart + ((buffer.duration - offset) / options.rate) * 1000 + 2500;
-    const halt = () => {
-      try {
-        source.stop();
-      } catch {
-        // Already stopped.
-      }
-    };
+    let finished = false,
+      started = 0;
+    const clip = { element, duration, stop: () => done('interrupted') };
     const settle = (report?: 'completed' | 'interrupted') => {
       if (finished) return false;
       finished = true;
@@ -105,44 +135,56 @@ export async function playClip(
       options.signal.removeEventListener('abort', abort);
       if (current === clip) {
         // Report the final position before clearing it, so a resume starts where the student stopped hearing.
-        const position = narrationPosition();
-        if (position && report)
-          options.onTime?.(report === 'completed' ? position.duration : position.seconds, position.duration);
+        if (report) options.onTime?.(report === 'completed' ? duration : Math.min(duration, element.currentTime), duration);
         current = undefined;
         listeners.forEach((l) => l(false));
       }
+      release();
       return true;
     };
-    const done = (result: 'completed' | 'interrupted') => {
+    function done(result: 'completed' | 'interrupted') {
       if (settle(result)) resolve(result);
+    }
+    const fail = (error: DOMException) => {
+      if (settle()) reject(error);
     };
+    const abort = () => done('interrupted');
+    // Never wait forever for "ended", and hand over if the output device never starts the clock.
+    const deadline = performance.now() + ((duration - offset) / options.rate) * 1000 + 2500;
     const timer = setInterval(() => {
       if (current !== clip) return;
       const now = performance.now();
-      if (now - wallStart > 1500 && context.currentTime - clockStart < 0.05) {
-        // The output device is not running (asleep, removed, or none). Hand over to the <audio> fallback.
-        halt();
-        if (settle()) reject(new DOMException('Audio output is not running.', 'NotSupportedError'));
-        return;
-      }
-      if (now > deadline) {
-        halt();
-        done('completed');
-        return;
-      }
-      const position = narrationPosition();
-      if (position) options.onTime?.(position.seconds, position.duration);
+      if (started && now - started > 1500 && element.currentTime - offset < 0.05)
+        return fail(new DOMException('Audio output is not running.', 'NotSupportedError'));
+      if (now > deadline) return done('completed');
+      options.onTime?.(Math.min(duration, element.currentTime), duration);
     }, 50);
-    const abort = () => {
-      halt();
-      done('interrupted');
-    };
     options.signal.addEventListener('abort', abort, { once: true });
-    source.onended = () => done('completed');
+    element.addEventListener('ended', () => done('completed'), { once: true });
+    element.addEventListener('error', () => fail(new DOMException('Audio could not play.', 'NotSupportedError')), {
+      once: true,
+    });
+    element.addEventListener(
+      'playing',
+      () => {
+        if (finished) return;
+        mark('audio.playing');
+        options.onStart?.();
+      },
+      { once: true },
+    );
     current = clip;
-    source.start(0, offset);
-    mark('audio.playing');
     listeners.forEach((l) => l(true));
-    options.onStart?.();
+    element.play().then(
+      () => {
+        started = performance.now();
+      },
+      (error: DOMException) =>
+        fail(
+          error.name === 'NotAllowedError'
+            ? error
+            : new DOMException('Audio could not start.', 'NotSupportedError'),
+        ),
+    );
   });
 }

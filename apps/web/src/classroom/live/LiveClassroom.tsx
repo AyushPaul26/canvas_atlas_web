@@ -42,7 +42,14 @@ import { VoiceBar } from '../voice/VoiceBar';
 import { useVoiceConversation } from '../voice/useVoiceConversation';
 import type { Utterance } from '../voice/session';
 import { TimingPanel } from '../TimingPanel';
-import { controlIntent, isBackchannel, isQuestion } from '../../../../../packages/teacher/src/live/intent';
+import {
+  controlIntent,
+  isBackchannel,
+  isConfusion,
+  isFiller,
+  isQuestion,
+  looksLikeAnswer,
+} from '../../../../../packages/teacher/src/live/intent';
 import { Board } from './Board';
 import { useTeacher } from './useTeacher';
 import { Ink, cropInk, type Tool } from './Ink';
@@ -63,6 +70,7 @@ export function LiveClassroom(props: PlayerProps) {
     pause,
     interrupt,
     isSpeaking,
+    holdNext,
     send,
     replay,
     retry,
@@ -155,16 +163,28 @@ export function LiveClassroom(props: PlayerProps) {
         interrupt();
         simulate(false);
       },
-      onFalseInterrupt: () => replay(),
+      // Resume only if nothing else happened meanwhile (the student paused, opened a question or a dialog, or started typing).
+      onFalseInterrupt: () => {
+        if (paused && !asking && !modal && document.activeElement !== input.current) replay();
+      },
       onError: warn,
       teacherSpeaking: isSpeaking,
       echoReference: () => echo.current,
+      busy: () => thinking,
     },
     checkEcho:
       prefs.voice.provider === 'off'
         ? undefined
         : (signal) => speak(prefs.voice, 'Voice conversation is on. You can talk to me any time.', prefs.pace, signal),
   });
+  useEffect(() => {
+    // Push-to-talk and voice conversation never run together.
+    if (voice.on) setMic('');
+  }, [voice.on]);
+  const typedAt = useRef(0);
+  const replayLater = useRef(replay);
+  replayLater.current = replay;
+  const lastSpoken = useRef<{ text: string; at: number; kind: 'ask' | 'answer' } | undefined>(undefined);
   function dialog(name: string) {
     pause();
     simulate(false);
@@ -261,7 +281,7 @@ export function LiveClassroom(props: PlayerProps) {
     const text = u.text.trim();
     if (!text) return;
     const fr = frameFor(current.current);
-    if (input.current && document.activeElement === input.current) {
+    if (input.current && document.activeElement === input.current && Date.now() - typedAt.current < 8000) {
       // While the student is typing, speech goes into the box instead of being sent.
       draft(((asking ? fr.ask : fr.draft) + ' ' + text).trim(), 'voice');
       return;
@@ -269,6 +289,7 @@ export function LiveClassroom(props: PlayerProps) {
     const intent = controlIntent(text);
     if (intent === 'pause') {
       pause();
+      if (thinking) holdNext();
       simulate(false);
       return;
     }
@@ -282,23 +303,48 @@ export function LiveClassroom(props: PlayerProps) {
     if (intent === 'slower' || intent === 'faster') {
       const pace = Math.round((prefs.pace + (intent === 'slower' ? -0.15 : 0.15)) * 100) / 100;
       change({ ...prefs, pace: Math.min(1.5, Math.max(0.75, pace)) });
-      if (u.interrupted) replay();
+      // Resume after the new speed has reached the narrator.
+      if (u.interrupted) setTimeout(() => replayLater.current(), 80);
       return;
     }
     if (intent === 'back') return asking ? restore() : undefined;
     if (intent === 'next') return fr.success ? finish() : undefined;
     if (intent === 'done') return;
-    // "Okay" or "mm-hmm" over Atlas is not a real interruption: carry on from where it stopped.
-    if (u.interrupted && isBackchannel(text)) return replay();
+    // "Okay", "mm-hmm", "hmm" or a recognizer invention like "Thank you" carries nothing to grade.
+    // Said over Atlas, it is not a real interruption: carry on from where it stopped.
+    if (isBackchannel(text) || isFiller(text)) {
+      if (u.interrupted) replay();
+      return;
+    }
     if (!fr.reply) {
       warn('Atlas is still preparing this goal. Try again in a moment.');
       return;
     }
-    if (thinking) cancel();
-    if (asking || fr.success || isQuestion(text) || (u.interrupted && !fr.reply.question)) {
-      // Questions go to the temporary board and the original task stays open. A plain statement said over
-      // Atlas while a question is open is treated as the student jumping in with an answer.
-      patch(asking ? { ask: text, method: 'voice' } : { ask: text, method: 'voice', resume: u.interrupted });
+    const previous = lastSpoken.current;
+    if (thinking) {
+      // A pause split one answer in two: send both parts together as one turn.
+      if (previous && Date.now() - previous.at < 4000) {
+        cancel();
+        const merged = (previous.text + ' ' + text).trim().slice(0, 500);
+        lastSpoken.current = { ...previous, text: merged, at: Date.now() };
+        route(merged, previous.kind, u.interrupted);
+        return;
+      }
+      // Never cancel Atlas mid-reply for an unrelated remark. Keep the words where the student can send them.
+      draft(((asking ? fr.ask : fr.draft) + ' ' + text).trim(), 'voice');
+      warn('Atlas is still answering. Your words are in the box. Send them when you are ready.');
+      return;
+    }
+    // Questions and "I don't get it" go to the temporary board; the original task stays open. A short
+    // tentative number ("Eighteen?") is still an answer.
+    const kind =
+      asking || fr.success || isConfusion(text) || (isQuestion(text) && !looksLikeAnswer(text)) ? 'ask' : 'answer';
+    lastSpoken.current = { text, at: Date.now(), kind };
+    route(text, kind, u.interrupted);
+  }
+  function route(text: string, kind: 'ask' | 'answer', interrupted: boolean) {
+    if (kind === 'ask') {
+      patch(asking ? { ask: text, method: 'voice' } : { ask: text, method: 'voice', resume: interrupted });
       ask(true);
       void send('ask', text, 'voice');
       return;
@@ -799,7 +845,10 @@ export function LiveClassroom(props: PlayerProps) {
                       placeholder={asking ? 'Ask in your own words…' : 'Explain your thinking…'}
                       value={asking ? f.ask : f.draft}
                       onFocus={pause}
-                      onChange={(e) => draft(e.target.value, f.method)}
+                      onChange={(e) => {
+                        typedAt.current = Date.now();
+                        draft(e.target.value, f.method);
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                           e.preventDefault();

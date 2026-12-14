@@ -43,6 +43,50 @@ export function isQuestion(message: string) {
   );
 }
 
+/** Sounds and recognizer inventions that carry no content: never sent to the teacher as an answer. */
+export function isFiller(text: string) {
+  return /^(?:um+|uh+|hmm+|mm+|ah+|er+|oh|you|bye|thank you|thanks|thank you for watching|thanks for watching)$/.test(
+    words(text),
+  );
+}
+
+/** The student says they are lost. Treated as a question, never graded as an answer. */
+export function isConfusion(text: string) {
+  return /\b(?:i (?:do not|don't|didn't|dont) (?:get|understand|follow)|i'?m (?:confused|lost)|confus|what do you mean|not sure what|huh)\b/.test(
+    words(text),
+  );
+}
+
+const numberWord =
+  'zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred';
+/** A short tentative answer such as "Eighteen?" or "Is it 6?": an answer, even with a question mark. */
+export function looksLikeAnswer(text: string) {
+  const t = words(text);
+  if (t.split(' ').length > 4) return false;
+  return new RegExp('^(?:(?:is it|maybe|about|its|it\'s|i think) )?(?:\\d[\\d.,]*|(?:' + numberWord + ')\\b)').test(t);
+}
+
+/**
+ * True when a transcript is Atlas's own voice coming back through the speakers: at least 3 words, nearly
+ * all of them a continuous run of what Atlas was saying, and at most one new word. A student who reuses
+ * Atlas's words in their own sentence ("there are eighteen tiles along the top edge") is not echo.
+ */
+export function isEcho(utterance: string, reference: string) {
+  const said = words(utterance).split(' ').filter(Boolean);
+  if (said.length < 3) return false;
+  const ref = words(reference).split(' ').filter(Boolean);
+  const known = new Set(ref);
+  if (said.filter((w) => !known.has(w)).length > 1) return false;
+  let best = 0;
+  for (let i = 0; i < ref.length; i++)
+    for (let j = 0; j < said.length; j++) {
+      let n = 0;
+      while (i + n < ref.length && j + n < said.length && ref[i + n] === said[j + n]) n++;
+      best = Math.max(best, n);
+    }
+  return best / said.length >= 0.8;
+}
+
 /** Share of the student's words (3+ letters) that also appear in what Atlas was saying. High means echo. */
 export function echoOverlap(utterance: string, reference: string) {
   const said = words(utterance)

@@ -51,7 +51,7 @@ test('both Kokoro speakers work without credentials and only the classroom origi
   assert.deepEqual(called, ['Hello-af_heart', 'Hello-am_michael']);
 });
 
-test('continuous voice sends raw PCM to the resident recognizer, from the classroom origin only', async (t) => {
+test('continuous voice sends raw PCM to the resident recognizer, from the classroom origin only', async () => {
   const received: number[] = [];
   let closed = false;
   const recognize = Object.assign(async () => ({ text: 'legacy' }), {

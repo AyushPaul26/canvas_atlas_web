@@ -92,6 +92,9 @@ export async function transcribePcm(samples: Int16Array, signal: AbortSignal) {
     signal,
     headers: { 'Content-Type': 'application/octet-stream', 'X-Atlas-Voice': token },
     body: samples.buffer.slice(samples.byteOffset, samples.byteOffset + samples.byteLength) as ArrayBuffer,
+  }).catch((error) => {
+    if (signal.aborted) throw error;
+    throw Error('Local speech stopped responding. Restart the personal server and reload, or type instead.');
   });
   if (response.status === 400) return { text: '', ms: 0, resident: false };
   if (!response.ok)
@@ -132,12 +135,31 @@ export async function localAudio(voice: Voice, text: string, signal?: AbortSigna
   if (hit) return hit;
   const audio = call('voice', { voice, text: english(text) }, AbortSignal.timeout(39000)).then((r) => r.blob());
   phrases.set(key, audio);
-  if (phrases.size > 8) phrases.delete(phrases.keys().next().value!);
+  if (phrases.size > 12) phrases.delete(phrases.keys().next().value!);
   try {
     return await audio;
   } catch (error) {
     if (phrases.get(key) === audio) phrases.delete(key);
     throw error;
+  }
+}
+
+/**
+ * Queue Kokoro synthesis for the upcoming sentences now, so each one is ready when the previous one ends.
+ * Aborting the signal (an interruption or pause) cancels queued work in the helper, so an answer to the
+ * student is never stuck behind sentences they will not hear.
+ */
+export function prefetchSpeech(voice: Voice, texts: string[], signal: AbortSignal) {
+  if (!kokoro || voice.provider !== 'kokoro' || signal.aborted) return;
+  for (const text of texts) {
+    const key = JSON.stringify([voice.speaker, text]);
+    if (!text.trim() || phrases.has(key)) continue;
+    const audio = call('voice', { voice, text: english(text) }, signal).then((r) => r.blob());
+    phrases.set(key, audio);
+    if (phrases.size > 12) phrases.delete(phrases.keys().next().value!);
+    audio.catch(() => {
+      if (phrases.get(key) === audio) phrases.delete(key);
+    });
   }
 }
 
