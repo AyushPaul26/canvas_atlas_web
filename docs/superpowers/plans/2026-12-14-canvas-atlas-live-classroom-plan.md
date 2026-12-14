@@ -26,6 +26,33 @@
 - Quick visual upgrade (§9.7): hand-drawn strokes that write themselves, hatched fills, focus emphasis, a camera push and KaTeX captions, behind the `handDrawn` switch.
 - Measured: all browser suites pass, 12 classroom and 2 voice.
 
+**Correctness and lost-work fixes (commit `915b9c5`), from the [audit](2026-12-14-codebase-bug-audit.md):**
+- **Grading (G1–G6):**
+  - A correct answer after two misses is no longer stored as wrong.
+  - Explained answers are judged by the value they state.
+  - Spoken numbers are read.
+  - The garden needs a real metre.
+  - The model may mark wrong only answers the local check cannot parse.
+  - Live mode no longer counts every wrong attempt as help.
+- **Lost work (S1, S2, S6, S7):**
+  - One bad lesson is set aside instead of hiding the library.
+  - The library carries a format stamp.
+  - Leaving warns when work would be lost.
+  - Autosave can no longer be postponed forever, and also runs when the tab is hidden.
+- **Sign-in and server (A1, A7):** a missing registration file no longer locks personal sign-in, and "[DONE]" in model text no longer breaks a turn.
+- **Teaching loop (L1, L2, L4):**
+  - A cancelled turn is forgotten by the server, so the revision can no longer fall behind.
+  - Recovery resumes from the start.
+  - Typed answers stay answers.
+- **Topic matching (S5):** whole words only.
+- **Tests:**
+  - 33 new unit tests (grading, salvage, topics) and 3 new API tests.
+  - Unit tests: 1030/1034 pass. The 4 failures are the known environmental desktop tests.
+  - API tests: 17/17.
+  - The classroom, live-teacher and connected-teacher browser suites pass.
+  - Four 3D landing-page tests failed, with a different set in each of two runs. Those pages contain none of the changed code.
+- **Your speaker test on 14 December** (informal, not measured): Atlas no longer felt slow, with no false or missed interruptions.
+
 **Resolved the same day: the cause was Windows power throttling, not Kokoro.**
 - Windows 11 "efficiency mode" ran the hidden Kokoro worker on power-saving cores.
 - Exempting the worker (`apps/api/src/power.ts`, applied to every worker as it starts) took one sentence from **about 8 s to about 1.2 s**.
