@@ -1,0 +1,308 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { makeDemoApp } from '../src/demo/app.ts';
+import { demoClasses } from '../src/demo/classes.ts';
+import { DEMO_MODEL, GROQ_MODELS, groqTutor, type Tutor } from '../src/demo/tutor.ts';
+import { ClientError } from '../src/repository.ts';
+import { tidyTurn } from '../src/demo/tidy.ts';
+import { responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
+import { fileStores } from '../src/memory/store.ts';
+import { fakeMemory } from './fake-memory.ts';
+
+const origin = 'https://atlas-demo.example';
+const outline = {
+  title: 'Photosynthesis',
+  subject: 'Biology',
+  reason: 'Start with what a leaf needs.',
+  goals: ['Inputs', 'Light', 'Sugar'].map((title) => ({
+    title,
+    objective: 'Explain ' + title.toLowerCase() + '.',
+    evidence: 'Says it in their own words.',
+    kind: 'open',
+    value: 1,
+    minutes: 3,
+  })),
+};
+const ask = (task: 'outline' | 'ask' | 'read', extra: object = {}) => ({
+  task,
+  model: DEMO_MODEL.id,
+  prompt: 'Photosynthesis',
+  context: '{}',
+  ...extra,
+});
+
+// A stand-in for Groq: answers are scripted per model, and every request is kept for inspection.
+function fakeGroq(script: Record<string, (() => Response)[]>) {
+  const calls: { model: string; body: Record<string, unknown> }[] = [];
+  const request = (async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    calls.push({ model: body.model, body });
+    const next = script[body.model]?.shift();
+    if (!next) throw Error('No scripted answer for ' + body.model);
+    return next();
+  }) as typeof fetch;
+  return { calls, request };
+}
+const reply = (content: string, model: string) => () =>
+  Response.json({ model, choices: [{ message: { content }, finish_reason: 'stop' }] });
+const busy = (retryAfter: string) => () =>
+  Response.json({ error: { code: 'rate_limit_exceeded' } }, { status: 429, headers: { 'retry-after': retryAfter } });
+
+test('a busy model rests and the next one answers', async () => {
+  let clock = 1000;
+  const [first, second] = GROQ_MODELS;
+  const groq = fakeGroq({
+    [first]: [busy('30'), reply(JSON.stringify(outline), first)],
+    [second]: [reply(JSON.stringify(outline), second), reply(JSON.stringify(outline), second)],
+  });
+  const tutor = groqTutor('test-key', { request: groq.request, now: () => clock, log: () => {} });
+  const phases: string[] = [];
+  const result = (await tutor.generate(
+    ask('outline') as never,
+    new AbortController().signal,
+    (p) => phases.push(p),
+    'Open misconception: adds the denominators.',
+  )) as {
+    outline: typeof outline;
+    modelUse: { requested: string; reported: string };
+  };
+  assert.equal(result.outline.title, 'Photosynthesis');
+  assert.deepEqual(result.modelUse, { requested: 'groq', reported: second });
+  assert.deepEqual(phases, ['thinking', 'composing', 'checking']);
+  // The request: JSON mode, brief reasoning kept out of the reply, and the memory notes inside the instructions.
+  const sent = groq.calls[0].body;
+  assert.deepEqual(sent.response_format, { type: 'json_object' });
+  assert.equal(sent.reasoning_effort, 'low');
+  assert.equal(sent.include_reasoning, false);
+  const messages = sent.messages as { role: string; content: string }[];
+  assert.match(messages[0].content, /<memory>\nOpen misconception: adds the denominators\.\n<\/memory>/);
+  assert.equal(JSON.parse(messages[1].content).request, 'Photosynthesis');
+
+  // While the first model rests it is not asked; afterwards it is first again.
+  await tutor.generate(ask('outline') as never, new AbortController().signal);
+  assert.deepEqual(
+    groq.calls.map((c) => c.model),
+    [first, second, second],
+  );
+  clock += 31000;
+  await tutor.generate(ask('outline') as never, new AbortController().signal);
+  assert.equal(groq.calls.at(-1)!.model, first);
+});
+
+test('unusable replies, busy models and handwriting end with a clear message', async () => {
+  const [first, second, third] = GROQ_MODELS;
+  const signal = new AbortController().signal;
+  // Every model gives an unusable reply (Groq's own JSON check refuses one): each is asked once, then the visitor
+  // is told to try again.
+  const broken = fakeGroq({
+    [first]: [reply('not json', first)],
+    [second]: [() => Response.json({ error: { code: 'json_validate_failed' } }, { status: 400 })],
+    [third]: [reply('{"title":1}', third)],
+  });
+  await assert.rejects(
+    groqTutor('k', { request: broken.request, log: () => {} }).generate(ask('outline') as never, signal),
+    (e: unknown) => e instanceof ClientError && e.status === 502,
+  );
+  assert.deepEqual(
+    broken.calls.map((c) => c.model),
+    [first, second, third],
+  );
+
+  const full = fakeGroq({ [first]: [busy('60')], [second]: [busy('60')], [third]: [busy('60')] });
+  await assert.rejects(
+    groqTutor('k', { request: full.request, log: () => {} }).generate(ask('outline') as never, signal),
+    (e: unknown) => e instanceof ClientError && e.status === 429 && e.code === 'busy-ai',
+  );
+
+  const none = fakeGroq({});
+  await assert.rejects(
+    groqTutor('k', { request: none.request }).generate(ask('read') as never, signal),
+    (e: unknown) => e instanceof ClientError && e.status === 422,
+  );
+  assert.equal(none.calls.length, 0);
+
+  // A question gets a plain-text answer, not JSON mode.
+  const plain = fakeGroq({ [first]: [reply('Leaves use light to make sugar.', first)] });
+  const answer = await groqTutor('k', { request: plain.request }).generate(ask('ask') as never, signal);
+  assert.deepEqual(answer, { text: 'Leaves use light to make sugar.' });
+  assert.equal(plain.calls[0].body.response_format, undefined);
+});
+
+test('the live demo offers AI lessons to every visitor, within the daily allowance', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'atlas-demo-ai-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const fake = fakeMemory();
+  const secret = randomBytes(32);
+  const classes = demoClasses(fake.backend, await fileStores(dir), secret, {
+    cookiePrefix: '__Host-atlas-',
+    secure: true,
+    limits: { students: 2, attemptsPerDay: 3 },
+    maxClasses: 50,
+    perAddressHourly: 5,
+    idleDays: 14,
+  });
+  const seen: (string | undefined)[] = [];
+  const tutor: Tutor = {
+    async generate(input, _signal, report, memory) {
+      seen.push(memory);
+      report?.('thinking');
+      return input.task === 'outline' ? { outline, modelUse: { requested: 'groq', reported: 'm' } } : { text: 'ok' };
+    },
+  };
+  const app = await makeDemoApp({ origin, classes, secret, dailyWrites: 600, tutor, dailyAi: 5, visitorAi: 3 });
+  t.after(() => app.close());
+
+  const caps = (await app.inject('/api/capabilities')).json();
+  assert.equal(caps.demo, true);
+  assert.equal(caps.login, false);
+  assert.equal(caps.account.provider, 'Groq');
+  assert.equal(caps.account.granted, true);
+  assert.equal(caps.account.local, true);
+  assert.deepEqual(caps.account.models, [DEMO_MODEL]);
+
+  const jar = new Map<string, string>();
+  const send = async (method: 'GET' | 'POST', url: string, payload?: object, headers: object = {}) => {
+    const r = await app.inject({
+      method,
+      url,
+      payload,
+      headers: {
+        origin,
+        'x-atlas': 'classroom',
+        cookie: [...jar].map(([k, v]) => k + '=' + v).join('; '),
+        ...headers,
+      },
+    });
+    for (const c of [r.headers['set-cookie'] ?? []].flat()) {
+      const [pair] = String(c).split(';');
+      const [k, v] = pair.split('=');
+      if (v) jar.set(k, v);
+    }
+    return r;
+  };
+  // Changes still come only from the site's own pages.
+  assert.equal(
+    (await send('POST', '/api/ai', ask('outline'), { origin: 'https://elsewhere.example' })).statusCode,
+    403,
+  );
+
+  await send('GET', '/api/class');
+  const riya = (await send('POST', '/api/class/students', { name: 'Riya (test)' })).json();
+  await send('POST', '/api/class/select', { id: riya.id });
+  const first = await send('POST', '/api/ai', ask('outline'));
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.json().outline.title, 'Photosynthesis');
+  // The learning student's memory is recalled for the lesson plan.
+  assert.equal(typeof seen[0], 'string');
+  assert.equal((await send('POST', '/api/ai', ask('ask'))).statusCode, 200);
+  assert.equal((await send('POST', '/api/ai', ask('ask'))).statusCode, 200);
+  const over = await send('POST', '/api/ai', ask('ask'));
+  assert.equal(over.statusCode, 429);
+  assert.equal(over.json().code, 'limit');
+  // Turns can be replayed and abandoned like on the personal server.
+  assert.notEqual(
+    (await send('POST', '/api/lessons/' + crypto.randomUUID() + '/abandon', { key: crypto.randomUUID() })).statusCode,
+    404,
+  );
+});
+
+// A real turn request from the classroom (an open goal), and two replies the free models really gave for it.
+const turn = {
+  task: 'turn',
+  prompt: 'start',
+  model: 'groq',
+  command: {
+    lesson: 'ee3c1462-e582-4167-907a-d855829d7cf1',
+    key: '65319ce0-ad33-4bbe-8356-fcd8ac7e4c7c',
+    revision: 0,
+    step: 'goal-1',
+    goal: {
+      title: 'Identify Raw Materials',
+      objective: 'List carbon dioxide, water, and sunlight as essential inputs for photosynthesis.',
+      evidence: 'Student writes or states the three raw materials required for the process.',
+      kind: 'open',
+      value: 1,
+      minutes: 10,
+      page: null,
+    },
+    event: { kind: 'start', text: '', method: 'typed' },
+    frame: { focus: '', rows: 1, variable: 0, helped: false, repairs: 0, success: false },
+  },
+  context: '{"topic":"Photosynthesis"}',
+};
+const nearlyRight = [
+  // gpt-oss-120b: an empty caption, a focus of "right", and link marks with no label.
+  {
+    action: 'demonstrate',
+    cues: [
+      { say: 'Let’s see what a plant needs to make food.', write: '', focus: 'none' },
+      { say: 'First, the plant takes in carbon dioxide from the air.', write: 'CO₂', focus: 'left' },
+      { say: 'And it captures sunlight with its leaves.', write: 'Sunlight', focus: 'right' },
+    ],
+    question: 'Can you name the three raw materials we just saw?',
+    why: 'Introducing each input separately links the symbols to the words.',
+    verdict: 'unassessed',
+    assisted: false,
+    marks: [
+      { id: 'sun', label: 'Sunlight', column: 2, row: 0, shape: 'circle', cue: 2, from: null },
+      { id: 'co2', label: 'CO₂', column: 0, row: 1, shape: 'box', cue: 1, from: null },
+      { id: 'arrow1', label: '', column: 1, row: 0, shape: 'text', cue: 1, from: 'co2' },
+    ],
+  },
+  // qwen3.8-27b: marks inside each cue, two of them in one cell.
+  {
+    action: 'demonstrate',
+    cues: [
+      {
+        say: 'Imagine a plant cell as a tiny kitchen.',
+        write: 'Kitchen',
+        focus: 'top',
+        marks: [{ id: 'door', label: 'Door', column: 1, row: 1, shape: 'box', cue: 0, from: null }],
+      },
+      {
+        say: 'A gas enters through openings called stomata.',
+        write: 'CO2 in',
+        focus: 'top',
+        marks: [
+          { id: 'co2', label: 'CO2', column: 0, row: 0, shape: 'circle', cue: 1, from: null },
+          { id: 'c2d', label: 'In', column: 0, row: 0, shape: 'text', cue: 1, from: 'co2' },
+        ],
+      },
+    ],
+    question: 'Where do these inputs meet?',
+    why: 'A familiar picture first.',
+    verdict: 'unassessed',
+    assisted: false,
+  },
+];
+
+test('nearly right turns from the free models are repaired, and only their form changes', async () => {
+  const [first] = GROQ_MODELS;
+  for (const raw of nearlyRight) {
+    assert.equal(responseSchema.safeParse(raw).success, false);
+    const fixed = responseSchema.parse(tidyTurn(raw));
+    assert.equal(fixed.question, raw.question);
+    assert.ok(fixed.marks.length >= 2);
+    assert.ok(fixed.cues.every((c) => c.say && c.write !== ''));
+    const groq = fakeGroq({ [first]: [reply(JSON.stringify(raw), first)] });
+    const sent = groqTutor('k', { request: groq.request }).generate(turn as never, new AbortController().signal);
+    const result = (await sent) as { reply: { cues: unknown[]; marks: unknown[] } };
+    assert.equal(result.reply.cues.length, fixed.cues.length);
+    // The free models are told the exact format too.
+    const messages = groq.calls[0].body.messages as { content: string }[];
+    assert.match(messages[0].content, /Strict format: focus is exactly one of/);
+  }
+  // The qwen reply keeps its kitchen picture: marks moved out of the cues, one per cell.
+  const qwen = responseSchema.parse(tidyTurn(nearlyRight[1]));
+  assert.deepEqual(
+    qwen.marks.map((m) => [m.id, m.cue]),
+    [
+      ['door', 0],
+      ['co2', 1],
+    ],
+  );
+});

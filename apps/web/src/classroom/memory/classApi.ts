@@ -114,7 +114,13 @@ export async function remember(attempt: {
       mastered: { id: string; label: string }[];
     }>('memory/attempt', { ...attempt, answer: attempt.answer.slice(0, 500) });
     if (r.misconception) note('noticed', 'Noted a misconception: ' + r.misconception.label + '.');
-    else note('saved', 'Saved this answer (' + (r.result === 'correct' ? 'right' : 'not yet right') + ').');
+    else
+      note(
+        'saved',
+        'Saved this answer (' +
+          (r.result === 'correct' ? 'right' : r.result === 'retry' ? 'not yet right' : 'not yet clear') +
+          ').',
+      );
     for (const m of r.mastered) note('mastered', 'Mastered: ' + m.label + '. It will stop coming up.');
     if (r.misconception || r.mastered.length) void loadClass();
   } catch (e) {

@@ -1,12 +1,17 @@
-// The public live demo: the classroom's guided lessons with student memory, and nothing that needs a personal
-// account. No ChatGPT sign-in, no local voice, no saved library on the server: every visitor gets a demo class of
-// their own, and the Geniffy key stays on this server.
+// The public live demo: the classroom's guided lessons with student memory, and AI lessons on any topic from a free
+// open model on Groq (see tutor.ts). No ChatGPT sign-in, no local voice, no saved library on the server: every
+// visitor gets a demo class of their own, and the Geniffy and Groq keys stay on this server.
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';
+import type { FastifyRequest } from 'fastify';
+import { aiRequest, type Account } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { classRoutes, type ClassSource } from '../memory/routes.ts';
+import { deliver } from '../teaching/stream.ts';
+import { eventRoutes, turnQueue } from '../teaching/session.ts';
+import { DEMO_MODEL, type Tutor } from './tutor.ts';
 
 export async function makeDemoApp(options: {
   origin: string;
@@ -15,6 +20,11 @@ export async function makeDemoApp(options: {
   site?: string;
   /** Answers and students that may be saved to memory per day across the whole demo. */
   dailyWrites: number;
+  /** AI lessons on any topic. Without it the demo offers the guided lessons only. */
+  tutor?: Tutor;
+  /** AI requests per day across the whole demo, and for one visitor. */
+  dailyAi?: number;
+  visitorAi?: number;
 }) {
   const { origin } = options;
   const secure = origin.startsWith('https://');
@@ -57,13 +67,78 @@ export async function makeDemoApp(options: {
   };
   app.get('/health', async () => ({ ok: true }));
   app.get('/teach', async (_, reply) => reply.redirect('/teach/'));
-  app.get('/api/capabilities', async () => ({ login: false, local: false, demo: true, account: null }));
-  classRoutes(app, options.classes, options.secret, {
+  const { tutor } = options;
+  // With AI lessons on, every visitor is the same open "account": its lessons stay in their own browser.
+  const account: Account | null = tutor
+    ? {
+        id: 'demo',
+        name: 'Live demo',
+        provider: 'Groq',
+        granted: true,
+        planAvailable: false,
+        tutor: true,
+        eventReplay: true,
+        liveEvents: true,
+        models: [DEMO_MODEL],
+        local: true,
+        hostedVoice: false,
+        keys: [],
+        storage: false,
+      }
+    : null;
+  app.get('/api/capabilities', async () => ({ login: false, local: false, demo: true, account }));
+  const recall = classRoutes(app, options.classes, options.secret, {
     cookiePrefix: secure ? '__Host-atlas-' : 'atlas-demo-',
     secure,
     syllabusBytes: 1024 * 1024,
     allowWrite,
   });
+  if (tutor) {
+    const dailyAi = options.dailyAi ?? 250,
+      visitorAi = options.visitorAi ?? 60;
+    let aiDay = '',
+      aiTotal = 0;
+    const perVisitor = new Map<string, number>();
+    const spend = (visitor: string) => {
+      const today = new Date().toISOString().slice(0, 10);
+      if (today !== aiDay) {
+        [aiDay, aiTotal] = [today, 0];
+        perVisitor.clear();
+      }
+      const used = perVisitor.get(visitor) ?? 0;
+      if (aiTotal >= dailyAi || used >= visitorAi)
+        throw new ClientError(
+          'Today’s free AI allowance for the live demo is used up. Fractions and the prepared lessons still work.',
+          429,
+          'limit',
+        );
+      aiTotal++;
+      perVisitor.set(visitor, used + 1);
+    };
+    // A visitor is their demo class (from its signed cookie), or their address before they have one.
+    const visitor = async (req: FastifyRequest) => {
+      const memory = await options.classes.find(req, undefined, false);
+      return memory ? 'class:' + memory.id : 'ip:' + req.ip;
+    };
+    const runTurn = turnQueue();
+    eventRoutes(app, runTurn, visitor);
+    app.post('/api/ai', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
+      const input = aiRequest.parse(req.body);
+      const who = await visitor(req);
+      const ctl = new AbortController();
+      reply.raw.once('close', () => ctl.abort());
+      return deliver(req, reply, input.task === 'turn', (report) =>
+        runTurn(who, input, ctl.signal, async () => {
+          // Counted only when a model is really asked: a retried turn is answered from the queue's cache.
+          spend(who);
+          const notes = ['turn', 'outline'].includes(input.task)
+            ? await recall(req, [input.command?.goal.title, input.prompt].filter(Boolean).join(': '))
+            : undefined;
+          return tutor.generate(input, ctl.signal, report, notes);
+        }),
+      );
+    });
+  }
   app.all('/api/*', async () => {
     throw new ClientError('This part of the classroom is not in the live demo.', 404);
   });

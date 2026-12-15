@@ -38,12 +38,16 @@ The public demo runs the same lessons and memory on a server anyone can open, wi
 - **Limits protect the free Geniffy allowance:** 6 students per class, 250 saved answers per class a day, 600 saves a day across the demo, and 20 new classes an hour from one address.
 - **Cleanup:** a class left alone for 14 days is erased, its Geniffy spaces included ([`demo/classes.ts`](apps/api/src/demo/classes.ts)).
 - **Code:** server [`demo/app.ts`](apps/api/src/demo/app.ts), launcher [`demo-server.ts`](apps/api/src/demo-server.ts), image [`Dockerfile`](Dockerfile), host setup [`render.yaml`](render.yaml).
-- **Not in the demo:** ChatGPT lessons and the local voice.
+- **AI lessons on any topic (optional):** with a free [Groq](https://console.groq.com/keys) key in `GROQ_API_KEY`, any topic the guided lessons do not cover (photosynthesis, say) is planned and taught by a free open model. The topics the guided lessons cover, fractions included, keep their memory-first lesson. The learning student's memory goes into the model's instructions, as for ChatGPT lessons.
+  - The free tier allows about 100 requests a day and 8,000 tokens a minute for each model, so requests go to `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b`, moving on when one is busy. A lesson turn uses about 1,500–2,000 tokens.
+  - The demo allows 250 AI requests a day in all and 60 for one visitor (`ATLAS_DEMO_DAILY_AI`, `ATLAS_DEMO_VISITOR_AI`). After that, Fractions and the prepared lessons still work.
+  - The free models sometimes break the turn format slightly (an empty caption, an unknown focus). [`demo/tidy.ts`](apps/api/src/demo/tidy.ts) repairs only the form; the classroom's checks still decide. Code: [`demo/tutor.ts`](apps/api/src/demo/tutor.ts).
+- **Not in the demo:** ChatGPT lessons, reading handwriting, and the local voice.
 
 **Deploy on Render (free)**
 1. Put this folder in a GitHub repository.
 2. On [render.com](https://render.com), choose **New → Blueprint** and pick the repository. Render reads `render.yaml` and creates the web service and a free Postgres database.
-3. When asked for `GENIFFY_API_KEY`, paste the key. Render stores it; it never enters the repository.
+3. When asked for `GENIFFY_API_KEY`, paste the key. Render stores it; it never enters the repository. For AI lessons, also paste a Groq key as `GROQ_API_KEY` (on an existing service: **Environment → Add environment variable**, then **Save, rebuild and deploy**).
 4. After the build (about 5–10 minutes) the demo is at `https://<service>.onrender.com/teach/`.
 
 **Two things to know about Render's free tier**
@@ -96,5 +100,5 @@ The public demo runs the same lessons and memory on a server anyone can open, wi
   - fractions: four misconceptions;
   - square roots: halving.
   - Other topics save answers and verdicts but no misconception label.
-- **No ChatGPT in the live demo.** Lessons taught by ChatGPT run only on the personal classroom (on your own computer), because a hosted app using ChatGPT sign-in needs OpenAI's approval. The live demo uses the guided lessons, which show the whole memory loop.
+- **No ChatGPT in the live demo.** Lessons taught by ChatGPT run only on the personal classroom (on your own computer), because a hosted app using ChatGPT sign-in needs OpenAI's approval. The live demo uses the guided lessons, which show the whole memory loop, and a free Groq model for other topics. Its lessons are simpler than ChatGPT's, and its daily allowance is shared by every visitor.
 - **Demo classes, not accounts.** A live-demo class belongs to one browser, through its cookie. Real student accounts across devices would need sign-in on the hosted server.

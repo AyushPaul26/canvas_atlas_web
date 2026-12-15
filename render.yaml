@@ -1,6 +1,6 @@
 # Render Blueprint for the public live demo (see GENIFFY.md, "Live demo").
 # Render builds the Dockerfile, creates a free Postgres database for the demo classes' records, and asks for the
-# Geniffy key when the Blueprint is created. The key is stored by Render, never in this repository.
+# Geniffy and Groq keys when the Blueprint is created. The keys are stored by Render, never in this repository.
 services:
   - type: web
     name: canvas-atlas-demo
@@ -10,6 +10,9 @@ services:
     healthCheckPath: /health
     envVars:
       - key: GENIFFY_API_KEY
+        sync: false
+      # Optional: a free Groq key turns on AI lessons for any topic. Add it under the service's Environment tab.
+      - key: GROQ_API_KEY
         sync: false
       - key: ATLAS_COOKIE_SECRET
         generateValue: true

@@ -6,6 +6,9 @@
 //   DATABASE_URL         Postgres for the demo classes' records; without it they are kept in ATLAS_DATA_DIR
 //   PORT                 set by the host (default 8080)
 //   ATLAS_DEMO_DAILY_WRITES  answers and students saved to memory per day across the demo (default 600)
+//   GROQ_API_KEY         optional, a Groq key for AI lessons on any topic; without it only the guided lessons run
+//   ATLAS_GROQ_MODELS    optional, the Groq models to use in order, separated by commas
+//   ATLAS_DEMO_DAILY_AI  AI requests per day across the demo (default 250); ATLAS_DEMO_VISITOR_AI per visitor (60)
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { setInterval } from 'node:timers';
@@ -14,6 +17,7 @@ import { geniffyBackend } from './memory/backend.ts';
 import { fileStores, pgStores } from './memory/store.ts';
 import { demoClasses } from './demo/classes.ts';
 import { makeDemoApp } from './demo/app.ts';
+import { groqTutor } from './demo/tutor.ts';
 
 const need = (name: string) => {
   const value = process.env[name]?.trim();
@@ -55,6 +59,15 @@ const classes = demoClasses(backend, stores, secret, {
   perAddressHourly: 20,
   idleDays: 14,
 });
+const groqKey = process.env.GROQ_API_KEY?.trim();
+const tutor = groqKey
+  ? groqTutor(groqKey, {
+      models: process.env.ATLAS_GROQ_MODELS?.split(',')
+        .map((m) => m.trim())
+        .filter(Boolean),
+      usage: (line) => console.log(line),
+    })
+  : undefined;
 const site = resolve(process.env.ATLAS_SITE_DIR ?? fileURLToPath(new URL('../site-demo/', import.meta.url)));
 const app = await makeDemoApp({
   origin,
@@ -62,6 +75,9 @@ const app = await makeDemoApp({
   secret,
   site,
   dailyWrites: Number(process.env.ATLAS_DEMO_DAILY_WRITES) || 600,
+  tutor,
+  dailyAi: Number(process.env.ATLAS_DEMO_DAILY_AI) || 250,
+  visitorAi: Number(process.env.ATLAS_DEMO_VISITOR_AI) || 60,
 });
 const sweep = () => classes.sweep().catch((e) => console.warn('Sweep failed: ' + (e as Error).message));
 void sweep();
@@ -73,5 +89,7 @@ console.log(
     origin +
     '/teach/ (student memory: Geniffy, records: ' +
     (pool ? 'Postgres' : 'files') +
+    ', AI lessons: ' +
+    (tutor ? 'Groq' : 'off') +
     ')',
 );

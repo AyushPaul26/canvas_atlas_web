@@ -468,7 +468,7 @@ export function LiveClassroom(props: PlayerProps) {
         <main className="stage">
           <div className="stageTitle">
             <div>
-              <span className="kicker glow">{live ? 'Live teacher · ChatGPT' : 'Guided practice'}</span>
+              <span className="kicker glow">{live ? 'Live teacher · ' + (account?.provider ?? 'ChatGPT') : 'Guided practice'}</span>
               <h1>{step.title}</h1>
             </div>
             <div className="viewtools">

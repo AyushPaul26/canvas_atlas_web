@@ -55,6 +55,7 @@ export function ModelPicker({
       wait(false);
     }
   }
+  const allowance = account.provider ? 'Free shared allowance' : 'Uses your ChatGPT allowance';
   return (
     <div className={'atlas-picker' + (compact ? ' compact' : '')}>
       <div className="atlas-model-row">
@@ -104,10 +105,10 @@ export function ModelPicker({
               : count === 1
                 ? compact
                   ? 'One model available for this connection'
-                  : 'One model available · Uses your ChatGPT allowance'
+                  : 'One model available · ' + allowance
                 : compact
                   ? 'For your next turn'
-                  : count + ' models · Uses your ChatGPT allowance')}
+                  : count + ' models · ' + allowance)}
       </small>
     </div>
   );

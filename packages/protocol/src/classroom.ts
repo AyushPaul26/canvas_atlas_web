@@ -234,6 +234,8 @@ export function salvageLibrary(raw: unknown, fallback: () => Library) {
 export type Account = {
   id: string;
   name: string;
+  /** The AI service that writes lessons when it is not the learner's own ChatGPT plan, such as Groq in the live demo. */
+  provider?: string;
   granted: boolean;
   planAvailable: boolean;
   tutor?: boolean;

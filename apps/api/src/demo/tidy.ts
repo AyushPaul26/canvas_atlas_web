@@ -1,0 +1,117 @@
+// The free open models write teaching turns that are nearly right: an empty caption, a focus of "right", a diagram
+// mark with no label, marks tucked inside a cue. ChatGPT models follow the format exactly. These repairs only fix the
+// form of a turn, never its teaching: what cannot be repaired is dropped, and the classroom's own checks still decide.
+type Json = Record<string, unknown>;
+
+const FOCUS = ['top', 'left', 'both', 'total', 'none'];
+const ACTIONS = ['explain', 'clarify', 'demonstrate', 'experiment', 'check', 'advance', 'choice'];
+const VERDICTS = ['unassessed', 'unclear', 'retry', 'correct'];
+const SHAPES = ['box', 'circle', 'text'];
+const KINDS = ['line', 'arrow', 'box', 'ellipse', 'path', 'label'];
+const TONES = ['sky', 'gold', 'mint', 'ink'];
+
+/** Extra format rules for open models, added to the turn instructions. */
+export const TURN_FORMAT_RULES =
+  ' Strict format: focus is exactly one of top, left, both, total or none. Never write an empty string: leave out write when there is nothing to write. Every mark and drawing shape has a short non-empty label. marks and drawing are top-level fields, never inside a cue. ids are lowercase letters, digits and hyphens, starting with a letter. Each mark has its own column and row. When the event is an answer, grade it: verdict correct when it meets the goal’s evidence, retry when it is wrong, unclear only when you cannot tell.';
+
+const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
+const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+const whole = (v: unknown, low: number, high: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(high, Math.max(low, Math.round(v))) : undefined;
+const slug = (v: unknown) => {
+  if (typeof v !== 'string') return undefined;
+  const s = v
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^[^a-z]+/, '')
+    .slice(0, 36);
+  return s && s !== 'constructor' ? s : undefined;
+};
+
+export function tidyTurn(raw: unknown): unknown {
+  if (!isObject(raw)) return raw;
+  const marks: Json[] = Array.isArray(raw.marks) ? raw.marks.filter(isObject) : [];
+  const drawing: Json[] = Array.isArray(raw.drawing) ? raw.drawing.filter(isObject) : [];
+  const cues: Json[] = [];
+  for (const c of Array.isArray(raw.cues) ? raw.cues.filter(isObject) : []) {
+    if (cues.length === 4) break;
+    // Marks or shapes given inside a cue belong to the board, shown with that cue.
+    for (const [list, into] of [
+      [c.marks, marks],
+      [c.drawing, drawing],
+    ] as const)
+      if (Array.isArray(list)) for (const m of list.filter(isObject)) into.push({ ...m, cue: cues.length });
+    const write = text(c.write, 120);
+    const say = text(c.say, 300) ?? write;
+    if (!say) continue;
+    cues.push({
+      say,
+      ...(write ? { write } : {}),
+      focus: FOCUS.includes(c.focus as string) ? c.focus : 'none',
+    });
+  }
+  const last = Math.max(0, cues.length - 1);
+  const ids = new Set<string>(),
+    cells = new Set<number>();
+  const board: Json[] = [];
+  for (const m of marks) {
+    const id = slug(m.id),
+      label = text(m.label, 66);
+    const column = whole(m.column, 0, 2) ?? 0,
+      row = whole(m.row, 0, 2) ?? 0;
+    if (!id || !label || ids.has(id) || cells.has(row * 3 + column) || board.length === 9) continue;
+    const from = slug(m.from);
+    board.push({
+      id,
+      label,
+      column,
+      row,
+      shape: SHAPES.includes(m.shape as string) ? m.shape : 'box',
+      from: from && ids.has(from) ? from : null,
+      cue: whole(m.cue, 0, last) ?? 0,
+    });
+    ids.add(id);
+    cells.add(row * 3 + column);
+  }
+  const shapes: Json[] = [];
+  for (const s of drawing) {
+    const id = slug(s.id),
+      kind = s.kind as string;
+    if (!id || ids.has(id) || !KINDS.includes(kind) || shapes.length === 24) continue;
+    const points = (Array.isArray(s.points) ? s.points : [])
+      .filter((p): p is number[] => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number')
+      .map(([x, y]) => [Math.min(900, Math.max(0, x)), Math.min(450, Math.max(0, y))])
+      .slice(0, 48);
+    const need = kind === 'label' ? 1 : 2;
+    if (points.length < need) continue;
+    const label = text(s.label, 64) ?? (kind === 'label' ? undefined : id.replace(/-/g, ' '));
+    if (!label) continue;
+    shapes.push({
+      id,
+      kind,
+      points: kind === 'path' ? points : points.slice(0, need),
+      label,
+      tone: TONES.includes(s.tone as string) ? s.tone : 'sky',
+      cue: whole(s.cue, 0, last) ?? 0,
+    });
+    ids.add(id);
+  }
+  const board_ = isObject(raw.board)
+    ? Object.fromEntries(
+        (['rows', 'variable'] as const)
+          .filter((k) => typeof (raw.board as Json)[k] === 'number')
+          .map((k) => [k, Math.round((raw.board as Json)[k] as number)]),
+      )
+    : undefined;
+  return {
+    action: ACTIONS.includes(raw.action as string) ? raw.action : 'explain',
+    cues,
+    marks: board,
+    ...(shapes.length ? { drawing: shapes } : {}),
+    ...(board_ && Object.keys(board_).length ? { board: board_ } : {}),
+    question: text(raw.question, 240) ?? raw.question,
+    verdict: VERDICTS.includes(raw.verdict as string) ? raw.verdict : 'unassessed',
+    why: text(raw.why, 300) ?? raw.why,
+    assisted: raw.assisted === true,
+  };
+}

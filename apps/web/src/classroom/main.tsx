@@ -452,7 +452,8 @@ function App() {
       if (memoryHere) wait('Remembering');
       const remembered = memoryHere ? await recallFor(subject) : undefined;
       if (memoryHere) wait('');
-      if (guided || (memoryHere && !live && !doc && subject && !forceSample)) {
+      // The live demo keeps its tested guided lessons for the topics they cover; the AI writes the others.
+      if (guided || (memoryHere && (!live || demo) && !doc && subject && !forceSample)) {
         const outline = guidedOutline(
           earthView ? 'Earth · ' + question : question || topic,
           data.lessons,
@@ -946,6 +947,7 @@ function App() {
               Live demo of student memory with Geniffy. In <button onClick={() => route('class')}>My class</button>,
               add a test student, then type <b>Fractions</b> below. Answer wrong once, come back later, and Atlas
               starts from that mistake.
+              {account?.provider && ' Any other topic gets a lesson written by a free AI model.'}
             </p>
           )}
           <form
@@ -1005,7 +1007,7 @@ function App() {
                 <input type="checkbox" checked={permit} onChange={(e) => allow(e.target.checked)} />{' '}
                 {remote
                   ? 'Save this material privately with my lesson' + (live ? ' and share it with my tutor' : '')
-                  : 'Share this material with ChatGPT for this lesson'}
+                  : 'Share this material with ' + (account?.provider ?? 'ChatGPT') + ' for this lesson'}
               </label>
             )}
             {material?.image && live && (
@@ -1075,11 +1077,18 @@ function App() {
             <LearnerChip choose={() => route('class')} />
             <span>
               <CircleCheck />
-              {live ? 'Using ChatGPT plan' : account ? 'Prepared examples' : 'On this device · No sign-in needed'}
+              {live
+                ? account?.provider
+                  ? 'AI lessons · Free ' + account.provider + ' model'
+                  : 'Using ChatGPT plan'
+                : account
+                  ? 'Prepared examples'
+                  : 'On this device · No sign-in needed'}
             </span>
             {account?.granted ? (
               <button onClick={() => offline(!sample)}>
-                {sample ? 'Use ChatGPT plan' : 'Use sample mode'} <ArrowUpRight />
+                {sample ? (account.provider ? 'Use AI lessons' : 'Use ChatGPT plan') : 'Use sample mode'}{' '}
+                <ArrowUpRight />
               </button>
             ) : (
               <button onClick={() => open('catalogue')}>
@@ -1090,9 +1099,11 @@ function App() {
           {(live || (!account?.granted && account?.issue)) && (
             <div className="line subline model-home">
               {picker(!!busy)}
-              <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
-                Manage usage <ArrowUpRight />
-              </a>
+              {!account?.provider && (
+                <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                  Manage usage <ArrowUpRight />
+                </a>
+              )}
             </div>
           )}
           {live && !account?.tutor && (
@@ -1305,13 +1316,17 @@ function App() {
               <div className="kicker rule">AI & models</div>
               <h2>{account ? account.name : 'Sample classroom'}</h2>
               <p>
-                {account?.granted
-                  ? 'Your authorized ChatGPT plan powers new AI lessons.'
-                  : account
-                    ? account.issue || 'Your account can save lessons. AI access requires separate authorization.'
-                    : 'Use prepared lessons, local files and device voices. Live AI requires approved ChatGPT access.'}
+                {account?.provider
+                  ? 'In this live demo a free open model on ' +
+                    account.provider +
+                    ' writes new AI lessons. Its daily allowance is shared by every visitor.'
+                  : account?.granted
+                    ? 'Your authorized ChatGPT plan powers new AI lessons.'
+                    : account
+                      ? account.issue || 'Your account can save lessons. AI access requires separate authorization.'
+                      : 'Use prepared lessons, local files and device voices. Live AI requires approved ChatGPT access.'}
               </p>
-              {account && (
+              {account && !account.provider && (
                 <>
                   <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
                     Manage usage <ArrowUpRight />

@@ -103,7 +103,7 @@ export function Roadmap({
         <div className="subline">
           {item.tutor
             ? item.mode === 'live'
-              ? 'Live teacher · ChatGPT plans one turn at a time'
+              ? 'Live teacher · The AI plans one turn at a time'
               : 'Adaptive practice · Guided on this device'
             : item.mode === 'live'
               ? 'Using ChatGPT plan'
