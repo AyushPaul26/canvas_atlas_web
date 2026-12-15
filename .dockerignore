@@ -1,0 +1,13 @@
+# Allow-list: only what the live demo needs enters the image. Never .env, private/, models, builds or the desktop app.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.base.json
+!apps/api/package.json
+!apps/api/src/**
+!apps/desktop/package.json
+!apps/web/**
+!packages/**
+**/node_modules
+apps/web/out

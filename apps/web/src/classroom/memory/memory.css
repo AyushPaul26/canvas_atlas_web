@@ -128,3 +128,13 @@
   color: var(--muted);
   font-style: italic;
 }
+.demo-guide {
+  color: var(--muted);
+  max-width: 62ch;
+  margin: 0 0 1rem;
+}
+.demo-guide button {
+  color: var(--sky);
+  padding: 0;
+  text-decoration: underline;
+}

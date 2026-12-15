@@ -31,7 +31,32 @@ Students repeat the same mistakes for months because no app remembers *why* they
 - **Errors never stop the lesson.** A failed call is logged with Geniffy's `X-Request-ID` and shown as "Memory is unavailable right now", and teaching continues. Without a key, the classroom runs exactly as before, and My class explains how to turn memory on.
 - **Test data only.** Geniffy's privacy policy says it is not for anyone under 18. This prototype uses test students only.
 
-## Run it
+## Live demo (for judges)
+
+The public demo runs the same lessons and memory on a server anyone can open, with no ChatGPT or account needed:
+- **Each visitor gets a demo class of their own** (a signed cookie), so judges never see each other's test students. Each student still has their own Geniffy space.
+- **Limits protect the free Geniffy allowance:** 6 students per class, 250 saved answers per class a day, 600 saves a day across the demo, and 20 new classes an hour from one address.
+- **Cleanup:** a class left alone for 14 days is erased, its Geniffy spaces included ([`demo/classes.ts`](apps/api/src/demo/classes.ts)).
+- **Code:** server [`demo/app.ts`](apps/api/src/demo/app.ts), launcher [`demo-server.ts`](apps/api/src/demo-server.ts), image [`Dockerfile`](Dockerfile), host setup [`render.yaml`](render.yaml).
+- **Not in the demo:** ChatGPT lessons and the local voice.
+
+**Deploy on Render (free)**
+1. Put this folder in a GitHub repository.
+2. On [render.com](https://render.com), choose **New → Blueprint** and pick the repository. Render reads `render.yaml` and creates the web service and a free Postgres database.
+3. When asked for `GENIFFY_API_KEY`, paste the key. Render stores it; it never enters the repository.
+4. After the build (about 5–10 minutes) the demo is at `https://<service>.onrender.com/teach/`.
+
+**Two things to know about Render's free tier**
+- A free service sleeps after 15 minutes without visitors, and the first visit after that takes about a minute.
+- A free database expires 30 days after it is created.
+
+**Measured on 15 December 2026, against the real Geniffy service, in a browser:**
+- **Save:** the wrong answer "2/5 because I added the tops and the bottoms" was saved and noted as "Adds the denominators".
+- **Return and retrieve:** in a new tab about 15 seconds later, the roadmap read "Atlas remembers from 15 December: you wrote 1/2 + 1/3 = 2/5 …", and the briefing listed the open misconception.
+- **Continue:** two right answers marked it mastered. About 20 seconds later, Geniffy's briefing said "The student mastered adding fractions … no longer adds the bottom numbers". The next lesson no longer started from the mistake.
+- **Forget:** "Forget this student" erased the space.
+
+## Run it on your own computer
 
 1. Create a free key at [geniffy.com/app/keys](https://geniffy.com/app/keys).
 2. Copy `.env.example` to `.env` in this folder and paste the key after `GENIFFY_API_KEY=`.
@@ -71,4 +96,5 @@ Students repeat the same mistakes for months because no app remembers *why* they
   - fractions: four misconceptions;
   - square roots: halving.
   - Other topics save answers and verdicts but no misconception label.
-- **Personal mode only.** Memory runs on the personal (loopback) server, with a teacher-managed list of test students on one computer. Accounts for many devices would need the hosted server.
+- **No ChatGPT in the live demo.** Lessons taught by ChatGPT run only on the personal classroom (on your own computer), because a hosted app using ChatGPT sign-in needs OpenAI's approval. The live demo uses the guided lessons, which show the whole memory loop.
+- **Demo classes, not accounts.** A live-demo class belongs to one browser, through its cookie. Real student accounts across devices would need sign-in on the hosted server.

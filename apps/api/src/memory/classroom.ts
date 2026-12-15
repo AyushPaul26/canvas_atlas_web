@@ -9,7 +9,7 @@
 // Geniffy holds the notes and answers the briefings. The exact counts that decide mastery (right answers in a row)
 // are kept here, in a small file, because a counter must be exact and a memory is written text.
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { goalSchema, type Goal } from '../../../../packages/protocol/src/live-classroom.ts';
@@ -28,6 +28,11 @@ import {
   type MisconceptionId,
 } from '../../../../packages/teacher/src/live/misconceptions.ts';
 import { MemoryError, type MemoryBackend } from './backend.ts';
+import { fileStore, type ClassStore } from './store.ts';
+
+/** A class limit was reached. The public demo uses limits so visitors cannot use up the free memory allowance. */
+export class LimitError extends Error {}
+export type Limits = { students: number; attemptsPerDay: number };
 
 /** Right answers in a row that retire a misconception. */
 export const MASTERY_STREAK = 2;
@@ -62,6 +67,8 @@ const stateSchema = z.object({
   }),
   students: z.array(student).max(200),
   records: z.record(z.string(), z.record(z.string(), record)),
+  /** Answers saved today, for the daily limit. */
+  usage: z.object({ day: z.string(), attempts: z.number().int().nonnegative() }).optional(),
 });
 type State = z.infer<typeof stateSchema>;
 
@@ -88,30 +95,58 @@ export class ClassMemory {
   private state!: State;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly backend: MemoryBackend;
-  private readonly file: string;
+  private readonly store: ClassStore;
+  private readonly limits: Limits;
   /** Mastery corrections still being written, so tests and shutdown can wait for them. */
   readonly pending = new Set<Promise<void>>();
-  private constructor(backend: MemoryBackend, file: string) {
+  private constructor(backend: MemoryBackend, store: ClassStore, limits: Limits) {
     this.backend = backend;
-    this.file = file;
+    this.store = store;
+    this.limits = limits;
   }
 
-  static async open(backend: MemoryBackend, dir: string) {
-    await mkdir(dir, { recursive: true, mode: 0o700 });
-    const memory = new ClassMemory(backend, join(dir, 'class.json'));
-    try {
-      memory.state = stateSchema.parse(JSON.parse(await readFile(memory.file, 'utf8')));
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-      memory.state = { batch: { id: randomBytes(6).toString('hex'), name: 'Demo batch' }, students: [], records: {} };
+  /**
+   * Opens a class: from a folder (the personal classroom's class.json) or a store (one demo class). A new class gets
+   * `id` when given, so a demo class's id and its stored record match.
+   */
+  static async open(
+    backend: MemoryBackend,
+    where: string | ClassStore,
+    options: { id?: string; name?: string; limits?: Partial<Limits> } = {},
+  ) {
+    let store: ClassStore;
+    if (typeof where === 'string') {
+      await mkdir(where, { recursive: true, mode: 0o700 });
+      store = fileStore(join(where, 'class.json'));
+    } else store = where;
+    const memory = new ClassMemory(backend, store, { students: 200, attemptsPerDay: Infinity, ...options.limits });
+    const saved = await store.load();
+    if (saved !== undefined) memory.state = stateSchema.parse(saved);
+    else {
+      memory.state = {
+        batch: { id: options.id ?? randomBytes(6).toString('hex'), name: options.name ?? 'Demo batch' },
+        students: [],
+        records: {},
+      };
       await memory.save();
     }
     return memory;
   }
-  private async save() {
-    const temp = this.file + '.' + process.pid + '.tmp';
-    await writeFile(temp, JSON.stringify(this.state, null, 1), { mode: 0o600 });
-    await rename(temp, this.file);
+  /** The class id: also the id of the batch's shared space. */
+  get id() {
+    return this.state.batch.id;
+  }
+  private save() {
+    return this.store.save(this.state);
+  }
+  /** Erases every space this class holds in Geniffy: each student's and the batch's. */
+  erase() {
+    return this.serial(async () => {
+      for (const s of this.state.students) await this.backend.forget(studentSpace(s.id));
+      if (this.state.batch.syllabus) await this.backend.forget(batchSpace(this.state.batch.id));
+      this.state.students = [];
+      this.state.records = {};
+    });
   }
   /** One change at a time, so two quick answers never overwrite each other's counts. */
   private serial<T>(run: () => Promise<T>): Promise<T> {
@@ -125,6 +160,8 @@ export class ClassMemory {
   }
   addStudent(name: string) {
     return this.serial(async () => {
+      if (this.state.students.length >= this.limits.students)
+        throw new LimitError('This class has ' + this.limits.students + ' students, the most it can have.');
       const s: Student = { id: randomBytes(6).toString('hex'), name: quote(name, 40), created: Date.now() };
       this.state.students.push(s);
       await this.save();
@@ -186,6 +223,10 @@ export class ClassMemory {
       const goal = goalSchema.parse(input.goal);
       const at = input.at ?? new Date();
       const date = day(at);
+      const usage = this.state.usage?.day === date ? this.state.usage : { day: date, attempts: 0 };
+      if (usage.attempts >= this.limits.attemptsPerDay)
+        throw new LimitError('This class has saved its answers for today. Memory starts again tomorrow.');
+      this.state.usage = { day: date, attempts: usage.attempts + 1 };
       const topic = topicOf(goal);
       const answer = quote(input.answer);
       const frame = { variable: input.variable ?? 0 };

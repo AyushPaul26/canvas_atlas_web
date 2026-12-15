@@ -1,7 +1,7 @@
 import { deliver } from './teaching/stream.ts';
 import { turnQueue, eventRoutes } from './teaching/session.ts';
 import { localRoutes } from './local-auth.ts';
-import { classRoutes } from './memory/routes.ts';
+import { classRoutes, singleClass } from './memory/routes.ts';
 import type { ClassMemory } from './memory/classroom.ts';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
@@ -100,7 +100,9 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
     // prompts read the learning student's briefing through `recall`.
     const recall: { from?: ReturnType<typeof classRoutes> } = {};
     await localRoutes(app, origin, local, (req, cue) => recall.from?.(req, cue) ?? Promise.resolve(undefined));
-    recall.from = classRoutes(app, origin, memory?.class, memory?.secret ?? randomBytes(32));
+    recall.from = classRoutes(app, singleClass(memory?.class), memory?.secret ?? randomBytes(32), {
+      cookiePrefix: 'atlas-' + new URL(origin).port + '-',
+    });
   } else {
     app.get('/auth/openai', async (req, reply) => {
       if (!login) throw new ClientError('Hosted sign-in is not enabled.', 503);

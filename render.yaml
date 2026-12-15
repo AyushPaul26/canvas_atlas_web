@@ -1,0 +1,22 @@
+# Render Blueprint for the public live demo (see GENIFFY.md, "Live demo").
+# Render builds the Dockerfile, creates a free Postgres database for the demo classes' records, and asks for the
+# Geniffy key when the Blueprint is created. The key is stored by Render, never in this repository.
+services:
+  - type: web
+    name: canvas-atlas-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: GENIFFY_API_KEY
+        sync: false
+      - key: ATLAS_COOKIE_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: canvas-atlas-demo-db
+          property: connectionString
+databases:
+  - name: canvas-atlas-demo-db
+    plan: free

@@ -247,7 +247,14 @@ export type Account = {
   keys: ('gnani' | 'elevenlabs')[];
   storage: boolean;
 };
-export type Access = { local?: boolean; returning?: boolean; login: boolean; account: Account | null };
+export type Access = {
+  local?: boolean;
+  /** The public live demo: guided lessons with student memory, no accounts. */
+  demo?: boolean;
+  returning?: boolean;
+  login: boolean;
+  account: Account | null;
+};
 export const aiRequest = z
   .object({
     task: z.enum(['plan', 'ask', 'read', 'outline', 'turn']),

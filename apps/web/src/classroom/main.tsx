@@ -139,6 +139,8 @@ function App() {
   const connectedSave = saved || remote;
   const shareRequired = remote || live;
   const classInfo = useMemory().info;
+  // The public live demo: guided lessons with student memory, nothing that needs an account.
+  const [demo, setDemo] = useState(false);
   const [personal, setPersonal] = useState(false),
     [returning, setReturning] = useState(false);
   const [loginNotice, notice] = useState('');
@@ -224,8 +226,9 @@ function App() {
       try {
         const caps = connected ? await access() : { account: null, login: false, local: false, returning: false };
         setPersonal(!!caps.local);
-        // Student memory lives on the personal server: who is learning, and the class's misconceptions.
-        if (caps.local) void loadClass();
+        setDemo(!!caps.demo);
+        // Student memory lives on the personal server and the live demo: who is learning, and the class's mistakes.
+        if (caps.local || caps.demo) void loadClass();
         setReturning(!!caps.returning);
         signin = caps.login && !caps.account && (!location.hash || !!error);
         offline(!caps.account?.granted);
@@ -445,10 +448,11 @@ function App() {
       if (doc && shareRequired && !permit) throw Error('Confirm sharing the selected material for this lesson.');
       const subject = earthView ? 'earth' : subjectFor(question || topic);
       // When a student is learning, recall what memory holds for this topic before planning the lesson.
-      if (personal) wait('Remembering');
-      const remembered = personal ? await recallFor(subject) : undefined;
-      if (personal) wait('');
-      if (guided || (personal && !live && !doc && subject && !forceSample)) {
+      const memoryHere = personal || demo;
+      if (memoryHere) wait('Remembering');
+      const remembered = memoryHere ? await recallFor(subject) : undefined;
+      if (memoryHere) wait('');
+      if (guided || (memoryHere && !live && !doc && subject && !forceSample)) {
         const outline = guidedOutline(
           earthView ? 'Earth · ' + question : question || topic,
           data.lessons,
@@ -937,6 +941,13 @@ function App() {
         <main className="home">
           <div className="kicker rule">Start teaching · {live ? 'New lesson' : 'Sample lesson'}</div>
           <h1 className="display">What did you learn today?</h1>
+          {demo && (
+            <p className="demo-guide">
+              Live demo of student memory with Geniffy. In <button onClick={() => route('class')}>My class</button>,
+              add a test student, then type <b>Fractions</b> below. Answer wrong once, come back later, and Atlas
+              starts from that mistake.
+            </p>
+          )}
           <form
             className="composer"
             onSubmit={(e) => {

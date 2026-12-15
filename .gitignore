@@ -3,6 +3,7 @@ apps/desktop/out/
 apps/web/out/
 apps/api/site/
 apps/api/site-dev/
+apps/api/site-demo/
 release/
 test-results/
 test-results-*/
