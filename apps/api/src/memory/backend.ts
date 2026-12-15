@@ -15,8 +15,9 @@ export interface MemorySpace {
   wait(sourceId: string, timeoutMs: number): Promise<string>;
   /** The memories learned from sources carrying these labels, newest first. */
   list(labels: Labels): Promise<StoredMemory[]>;
-  /** Replaces a wrong or outdated memory. The old one stays in its history and is never used again. */
-  correct(id: number, text: string): Promise<void>;
+  /** Replaces a wrong or outdated memory. The old one stays in its history and is never used again. Returns the
+   *  correction's source, which Geniffy learns like any note. */
+  correct(id: number, text: string): Promise<{ sourceId: string }>;
 }
 export interface MemoryBackend {
   space(name: string): MemorySpace;
@@ -80,9 +81,7 @@ export function geniffyBackend(apiKey = process.env.GENIFFY_API_KEY): MemoryBack
             })),
           ),
         correct: (id, text) =>
-          logged('correct', async () => {
-            await s.memories.correct(id, text);
-          }),
+          logged('correct', async () => ({ sourceId: (await s.memories.correct(id, text)).source.id })),
       };
     },
     forget: (name) => logged('forget space', () => client.forgetSpace(name)),

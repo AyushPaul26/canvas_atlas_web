@@ -41,7 +41,10 @@ test('save, return, retrieve and continue: a misconception is remembered, target
     ['attempt', 'misconception'],
   );
   assert.match(held[0].text, /On 2026-12-15 .*"2\/5 because I added the tops and the bottoms"/);
-  assert.match(held[1].text, /Open misconception in fractions, first seen on 2026-12-15/);
+  assert.match(
+    held[1].text,
+    /^Open misconception, first seen on 2026-12-15: the student adds the bottom numbers .* \(they answered 1\/2 \+ 1\/3 = 2\/5\)\.$/,
+  );
   assert.equal(fake.spaces.size, 1, 'nothing is written outside the student space');
 
   // Days later: return and retrieve. The briefing brings the misconception back, and it picks the first question.

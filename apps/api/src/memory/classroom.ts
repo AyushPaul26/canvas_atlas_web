@@ -215,12 +215,11 @@ export class ClassMemory {
           asked +
           ' The student answered, in their own words: "' +
           answer +
-          '". Result: ' +
+          '". The answer was ' +
           (result === 'correct' ? 'correct' : result === 'retry' ? 'not correct' : 'not yet clear') +
-          '.' +
-          (misconception
-            ? ' This answer shows a known misconception: the student ' + MISCONCEPTIONS[misconception].note + '.'
-            : ''),
+          '.',
+        // The note is history only. The misconception, a claim that can stop being true, lives in its own note,
+        // so correcting that one note is enough to stop it coming back.
       });
       const records = (this.state.records[id] ??= {});
       const mastered: MisconceptionId[] = [];
@@ -237,17 +236,12 @@ export class ClassMemory {
             saidAt: at.toISOString(),
             labels: { kind: 'misconception', topic, misconception },
             text:
-              'Open misconception in ' +
-              topic +
-              ', first seen on ' +
+              'Open misconception, first seen on ' +
               date +
               ': the student ' +
               MISCONCEPTIONS[misconception].note +
-              '.' +
-              (problem ? ' Example: they answered ' + problem + ' = ' + (stated ? show(stated) : answer) + '.' : '') +
-              ' In their own words: "' +
-              answer +
-              '".',
+              (problem ? ' (they answered ' + problem + ' = ' + (stated ? show(stated) : answer) + ')' : '') +
+              '.',
           });
           records[misconception] = {
             status: 'open',
@@ -308,7 +302,7 @@ export class ClassMemory {
       MASTERY_STREAK +
       ' questions correctly in a row, for example ' +
       example +
-      '. Do not plan more practice on this misconception.';
+      '.';
     let outcome: 'done' | 'failed' = 'failed';
     try {
       let current = (await memory.list({ kind: 'misconception', misconception: m })).filter(
@@ -321,7 +315,11 @@ export class ClassMemory {
         );
       }
       if (current.length) {
-        for (const x of current) await memory.correct(x.id, text);
+        // Every memory learned from the misconception note is corrected, and the corrections are learned before
+        // the teacher sees "done", so the next briefing already says mastered.
+        const corrections = [];
+        for (const x of current) corrections.push(await memory.correct(x.id, text));
+        await Promise.all(corrections.map((c) => memory.wait(c.sourceId, 30000).catch(() => undefined)));
       } else {
         // Nothing was learned from the note to correct, so the mastery is saved as a note of its own.
         await memory.add({

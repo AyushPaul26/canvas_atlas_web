@@ -8,7 +8,7 @@ export const MISCONCEPTIONS = {
   'fractions.add-denominators': {
     topic: 'fractions',
     label: 'Adds the denominators',
-    note: 'adds the bottom numbers as well as the top numbers when adding fractions, so 1/2 + 1/3 becomes 2/5',
+    note: 'adds the bottom numbers as well as the top numbers when adding fractions',
   },
   'fractions.add-numerators-only': {
     topic: 'fractions',
@@ -18,7 +18,7 @@ export const MISCONCEPTIONS = {
   'fractions.unscaled-numerators': {
     topic: 'fractions',
     label: 'Finds a common denominator but leaves the tops unchanged',
-    note: 'finds a common denominator but does not change the top numbers to match, so 1/2 + 1/3 becomes 2/6',
+    note: 'finds a common denominator but does not change the top numbers to match',
   },
   'fractions.multiply-instead': {
     topic: 'fractions',

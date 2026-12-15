@@ -45,7 +45,7 @@ export function fakeMemory() {
           if (!old) throw Error('No memory ' + id);
           old.status = 'corrected';
           corrections.push({ space: name, id, text });
-          learn(text, 'Correction', {});
+          return { sourceId: learn(text, 'Correction', {}).id };
         },
       };
     },
