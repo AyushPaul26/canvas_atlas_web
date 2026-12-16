@@ -8,8 +8,8 @@ import { makeDemoApp } from '../src/demo/app.ts';
 import { demoClasses } from '../src/demo/classes.ts';
 import { DEMO_MODEL, GROQ_MODELS, groqTutor, type Tutor } from '../src/demo/tutor.ts';
 import { ClientError } from '../src/repository.ts';
-import { tidyTurn } from '../src/demo/tidy.ts';
-import { responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
+import { tidyOutline, tidyTurn } from '../src/demo/tidy.ts';
+import { outlineSchema, responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
 import { fileStores } from '../src/memory/store.ts';
 import { fakeMemory } from './fake-memory.ts';
 
@@ -305,4 +305,58 @@ test('nearly right turns from the free models are repaired, and only their form 
       ['co2', 1],
     ],
   );
+});
+
+test('a roadmap from the small model is repaired, so it can stand in when the others fail', async () => {
+  const [first, second, third] = GROQ_MODELS;
+  const step = (title: string, extra: object) => ({
+    title,
+    objective: 'Students will ' + title.toLowerCase() + '.',
+    evidence: 'A clear explanation.',
+    kind: 'open',
+    value: null,
+    page: null,
+    ...extra,
+  });
+  // As gpt-oss-20b wrote it on 17 December 2026: "value": null in every step. The rest come from the other models.
+  const raw = {
+    title: 'Understanding Photosynthesis',
+    subject: 'Middle School Biology',
+    reason: 'Students need a clear grasp of the basic steps of photosynthesis.',
+    goals: [
+      step('Identify the inputs and outputs', { minutes: 5 }),
+      step('Explain the role of chlorophyll', { minutes: 30, page: 0 }),
+      step('Count leaf cells', { kind: 'square', value: 7 }),
+      step('Draw a leaf', { kind: 'diagram', minutes: '4' }),
+      step('Name the products', { kind: 'garden', value: 16 }),
+      step('A sixth step', {}),
+    ],
+  };
+  assert.equal(outlineSchema.safeParse(raw).success, false);
+  const fixed = outlineSchema.parse(tidyOutline({ outline: raw }));
+  assert.deepEqual(
+    fixed.goals.map((g) => [g.title, g.kind, g.value, g.minutes, g.page]),
+    [
+      ['Identify the inputs and outputs', 'open', 1, 5, null],
+      ['Explain the role of chlorophyll', 'open', 1, 15, null],
+      ['Count leaf cells', 'open', 7, 3, null],
+      ['Draw a leaf', 'open', 1, 3, null],
+      ['Name the products', 'garden', 16, 3, null],
+    ],
+  );
+  assert.equal(fixed.reason, raw.reason);
+  // Roadmaps that cannot be repaired still fail.
+  assert.equal(outlineSchema.safeParse(tidyOutline({ ...raw, goals: raw.goals.slice(0, 2) })).success, false);
+
+  const groq = fakeGroq({
+    [first]: [() => Response.json({ error: { code: 'json_validate_failed' } }, { status: 400 })],
+    [second]: [busy('3')],
+    [third]: [reply(JSON.stringify(raw), third)],
+  });
+  const result = (await groqTutor('k', { request: groq.request, log: () => {} }).generate(
+    ask('outline') as never,
+    new AbortController().signal,
+  )) as { outline: { goals: unknown[] }; modelUse: { reported: string } };
+  assert.equal(result.outline.goals.length, 5);
+  assert.equal(result.modelUse.reported, third);
 });

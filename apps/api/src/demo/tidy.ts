@@ -1,6 +1,6 @@
-// The free open models write teaching turns that are nearly right: an empty caption, a focus of "right", a diagram
-// mark with no label, marks tucked inside a cue. ChatGPT models follow the format exactly. These repairs only fix the
-// form of a turn, never its teaching: what cannot be repaired is dropped, and the classroom's own checks still decide.
+// The free open models write teaching turns and roadmaps that are nearly right: an empty caption, a focus of "right",
+// a diagram mark with no label, a step "value" of null. ChatGPT models follow the format exactly. These repairs only
+// fix the form, never the teaching: what cannot be repaired is dropped, and the classroom's own checks still decide.
 type Json = Record<string, unknown>;
 
 const FOCUS = ['top', 'left', 'both', 'total', 'none'];
@@ -27,6 +27,44 @@ const slug = (v: unknown) => {
     .slice(0, 36);
   return s && s !== 'constructor' ? s : undefined;
 };
+
+const GOAL_KINDS = ['square', 'garden', 'estimate', 'equation', 'parabola', 'earth', 'open', 'fraction'];
+
+/** A roadmap's form: the small model writes "value": null in every step, others a page of 0 or too many steps. */
+export function tidyOutline(raw: unknown): unknown {
+  if (isObject(raw) && !Array.isArray(raw.goals) && isObject(raw.outline)) raw = raw.outline;
+  if (!isObject(raw)) return raw;
+  const goals: Json[] = [];
+  for (const g of Array.isArray(raw.goals) ? raw.goals.filter(isObject) : []) {
+    const title = text(g.title, 120),
+      objective = text(g.objective, 180),
+      evidence = text(g.evidence, 180);
+    if (!title || !objective || !evidence || goals.length === 5) continue;
+    const value = whole(g.value, 1, 144),
+      minutes = whole(g.minutes, 1, 15);
+    let kind = GOAL_KINDS.includes(g.kind as string) ? (g.kind as string) : 'open';
+    // A square or garden step draws a square number of tiles: without one it is taught as an open step.
+    if (['square', 'garden'].includes(kind) && !(value && value >= 4 && Number.isInteger(Math.sqrt(value))))
+      kind = 'open';
+    goals.push({
+      title,
+      objective,
+      evidence,
+      kind,
+      ...(value ? { value } : {}),
+      ...(minutes ? { minutes } : {}),
+      // A page that does not exist is left out rather than moved to another page.
+      page: Number.isInteger(g.page) && (g.page as number) >= 1 && (g.page as number) <= 40 ? g.page : null,
+    });
+  }
+  const title = text(raw.title, 120);
+  return {
+    title: title ?? raw.title,
+    subject: text(raw.subject, 120) ?? title,
+    reason: text(raw.reason, 300) ?? raw.reason,
+    goals,
+  };
+}
 
 export function tidyTurn(raw: unknown): unknown {
   if (!isObject(raw)) return raw;

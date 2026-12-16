@@ -6,7 +6,7 @@ import type { aiRequest } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { finishLesson, lessonInput, lessonInstructions } from '../providers.ts';
 import type { Report } from '../teaching/stream.ts';
-import { TURN_FORMAT_RULES, tidyTurn } from './tidy.ts';
+import { TURN_FORMAT_RULES, tidyOutline, tidyTurn } from './tidy.ts';
 
 /** What the classroom shows as its one teaching model. The model that answered is reported with each lesson. */
 export const DEMO_MODEL = { id: 'groq', name: 'Free open model (Groq)', image: false };
@@ -29,11 +29,13 @@ function seconds(header: string | null) {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 3600) : 0;
 }
 
-// A turn's form is repaired before the classroom checks it (see tidy.ts). Text that is not JSON is left to fail there.
+// A turn's or roadmap's form is repaired before the classroom checks it (see tidy.ts). Text that is not JSON is left
+// to fail there.
 function tidy(task: string, text: string) {
-  if (task !== 'turn') return text;
+  const repair = task === 'turn' ? tidyTurn : task === 'outline' ? tidyOutline : undefined;
+  if (!repair) return text;
   try {
-    return JSON.stringify(tidyTurn(JSON.parse(text.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ''))));
+    return JSON.stringify(repair(JSON.parse(text.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ''))));
   } catch {
     return text;
   }
