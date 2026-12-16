@@ -275,6 +275,10 @@ function App() {
               lib.prefs.voice = localDefault(v);
             }
           }
+          // The live demo has no hosted voice, so the browser's own voice reads the lesson until the visitor
+          // chooses captions only (a choice made in settings always carries a speaker).
+          if (caps.demo && lib.prefs.voice.provider === 'off' && !lib.prefs.voice.speaker)
+            lib.prefs.voice = { ...lib.prefs.voice, provider: 'device' };
           if (
             caps.account?.granted &&
             lib.prefs.ai !== 'auto' &&

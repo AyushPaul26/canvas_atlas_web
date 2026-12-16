@@ -73,6 +73,8 @@ test('the live demo plans other topics with the free model and keeps fractions g
     await expect(page.getByRole('heading', { name: /Photosynthesis/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What a leaf takes in' })).toBeVisible();
     await expect(page.getByText('Live teacher · The AI plans one turn at a time')).toBeVisible();
+    // The demo has no hosted voice: the browser's own voice reads the lesson.
+    await expect(page.getByText('Teacher voice · Device voice')).toBeVisible();
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ task: 'outline', prompt: 'Photosynthesis', model: 'groq' });
 
@@ -86,6 +88,7 @@ test('the live demo plans other topics with the free model and keeps fractions g
     await page.goto(url + 'teach/#settings');
     await expect(page.getByText(/a free open model on Groq writes new AI lessons/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+    await expect(page.getByLabel('Voice provider')).toHaveValue('device');
   } finally {
     await server.close();
   }

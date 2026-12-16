@@ -307,7 +307,21 @@ export async function speak(
 ) {
   if (voice.provider === 'off' || signal.aborted) return;
   if (voice.provider === 'device') {
-    const voices = deviceVoices();
+    let voices = deviceVoices();
+    // Chrome lists its voices a moment after the page loads.
+    if (!voices.length && window.speechSynthesis) {
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          speechSynthesis.removeEventListener('voiceschanged', done);
+          resolve();
+        };
+        const timer = setTimeout(done, 1500);
+        speechSynthesis.addEventListener('voiceschanged', done);
+      });
+      if (signal.aborted) return;
+      voices = deviceVoices();
+    }
     const selected =
       voices.find((v) => v.voiceURI === voice.device) || voices.find((v) => v.lang.startsWith('en')) || voices[0];
     if (!selected) throw Error('No on-device voice found. Captions are still available.');
