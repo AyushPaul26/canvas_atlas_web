@@ -296,9 +296,20 @@ export class ClassMemory {
             sourceId: saved.id,
           };
         }
-      } else if (result === 'correct') {
-        for (const [m, r] of Object.entries(records)) {
-          if (r.status !== 'open' || !isMisconception(m) || MISCONCEPTIONS[m].topic !== topic) continue;
+      }
+      // Mastery needs right answers in a row: any wrong answer in the topic breaks every open streak there, whether it
+      // repeats the mistake, shows another one or matches none. An unclear answer neither counts nor breaks.
+      const inTopic = Object.entries(records).filter(
+        ([m, r]) => r.status === 'open' && isMisconception(m) && MISCONCEPTIONS[m].topic === topic,
+      );
+      if (result === 'retry') {
+        for (const [, r] of inTopic) {
+          r.streak = 0;
+          r.last = date;
+        }
+      } else if (result === 'correct' && !misconception) {
+        for (const [m, r] of inTopic) {
+          if (!isMisconception(m)) continue;
           r.streak++;
           r.last = date;
           if (r.streak >= MASTERY_STREAK) {

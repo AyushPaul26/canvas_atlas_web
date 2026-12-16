@@ -130,3 +130,40 @@ test('square roots: halving is remembered as a misconception too', async (t) => 
     'Halves the area instead of finding equal sides',
   );
 });
+
+// Mastery means right answers in a row. A wrong answer in between breaks the streak even when it shows a different
+// mistake, or none the rules recognise (found in a review on 16 December 2026: it used to be marked mastered).
+test('any wrong answer breaks the mastery streak', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'atlas-class-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const memory = await ClassMemory.open(fakeMemory().backend, dir);
+  const answer = async (id: string, value: number, text: string) =>
+    memory.attempt(id, { goal: fraction(value), answer: text });
+
+  for (const [name, wrong, mistake] of [
+    ['Riya (test)', '1/6', 'fractions.multiply-instead'], // 1/2 + 1/3 = 1/6: a different mistake
+    ['Asha (test)', '7/9', undefined], // a wrong answer the rules do not recognise
+  ] as const) {
+    const s = await memory.addStudent(name);
+    assert.equal((await answer(s.id, 1, '2/5')).misconception?.id, 'fractions.add-denominators');
+    assert.deepEqual((await answer(s.id, 2, '1/2')).mastered, []);
+    const between = await answer(s.id, 1, wrong);
+    assert.equal(between.result, 'retry');
+    assert.equal(between.misconception?.id, mistake);
+    // One right answer after the wrong one is not yet two in a row.
+    assert.deepEqual((await answer(s.id, 2, '1/2')).mastered, []);
+    assert.ok(
+      memory
+        .overview()
+        .students.find((x) => x.id === s.id)!
+        .open.some((o) => o.id === 'fractions.add-denominators'),
+    );
+    // The second right answer in a row is, for every mistake still open in the topic.
+    assert.deepEqual(
+      (await answer(s.id, 3, '1/2')).mastered.map((m) => m.id),
+      ['fractions.add-denominators', ...(mistake ? [mistake] : [])],
+    );
+  }
+  // Retiring a mastered mistake finishes in the background; let it save before the folder is removed.
+  await Promise.all(memory.pending);
+});
