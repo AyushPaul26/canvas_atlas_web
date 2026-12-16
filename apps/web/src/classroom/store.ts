@@ -296,6 +296,14 @@ export async function openMaterial(file: File): Promise<Material> {
 export function deviceVoices() {
   return window.speechSynthesis?.getVoices().filter((v) => v.localService) ?? [];
 }
+// Browsers do not say a voice's gender, so the built-in female English voices are known by name (Windows, Apple).
+const femaleNames = new Set(
+  (
+    'Zira Heera Hazel Susan Catherine Linda Aria Jenny Samantha Karen Moira Tessa Fiona Victoria Allison Ava Serena ' +
+    'Kate Veena Female'
+  ).split(' '),
+);
+const isFemale = (name: string) => name.split(/[^A-Za-z]+/).some((w) => femaleNames.has(w));
 export async function speak(
   voice: Voice,
   text: string,
@@ -322,8 +330,13 @@ export async function speak(
       if (signal.aborted) return;
       voices = deviceVoices();
     }
+    // Automatic means a female English voice where the device has one, like the default Kokoro voice.
+    const english = voices.filter((v) => v.lang.startsWith('en'));
     const selected =
-      voices.find((v) => v.voiceURI === voice.device) || voices.find((v) => v.lang.startsWith('en')) || voices[0];
+      voices.find((v) => v.voiceURI === voice.device) ||
+      english.find((v) => isFemale(v.name)) ||
+      english[0] ||
+      voices[0];
     if (!selected) throw Error('No on-device voice found. Captions are still available.');
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = selected;
