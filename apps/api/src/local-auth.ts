@@ -443,7 +443,7 @@ export async function localRoutes(
         const signal = AbortSignal.any([ctl.signal, s.stop.signal]);
         return await runTurn(s.owner, input, signal, async () => {
           // Before the model answers, recall what matters about this student for this goal.
-          const notes = ['turn', 'outline'].includes(input.task)
+          const notes = ['turn', 'outline', 'study'].includes(input.task)
             ? await recall(req, [input.command?.goal.title, input.prompt].filter(Boolean).join(': '))
             : undefined;
           return generateLesson(input, access, signal, s.models, report, notes);

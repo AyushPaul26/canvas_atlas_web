@@ -131,7 +131,7 @@ export async function makeDemoApp(options: {
         runTurn(who, input, ctl.signal, async () => {
           // Counted only when a model is really asked: a retried turn is answered from the queue's cache.
           spend(who);
-          const notes = ['turn', 'outline'].includes(input.task)
+          const notes = ['turn', 'outline', 'study'].includes(input.task)
             ? await recall(req, [input.command?.goal.title, input.prompt].filter(Boolean).join(': '))
             : undefined;
           return tutor.generate(input, ctl.signal, report, notes);

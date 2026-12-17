@@ -66,6 +66,74 @@ export function tidyOutline(raw: unknown): unknown {
   };
 }
 
+/** A study pack's form: points given as one string, an answer given as its text or letter, a lone option. */
+export function tidyStudy(raw: unknown): unknown {
+  // A pack wrapped in one more object, as {"study": {...}}.
+  if (isObject(raw) && !Array.isArray(raw.ideas)) raw = [raw.study, raw.pack].find(isObject) ?? raw;
+  if (!isObject(raw)) return raw;
+  const list = (v: unknown) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []);
+  const ideas: Json[] = [];
+  for (const i of list(raw.ideas).filter(isObject)) {
+    const title = text(i.title, 90),
+      points = list(i.points)
+        .map((p) => text(p, 240))
+        .filter((p): p is string => !!p)
+        .slice(0, 3);
+    if (!title || !points.length || ideas.length === 5) continue;
+    const term = text(i.term, 48),
+      meaning = text(i.meaning, 160);
+    ideas.push({
+      title,
+      points,
+      ...(term ? { term } : {}),
+      ...(term && meaning ? { meaning } : {}),
+      ...(typeof i.step === 'string' && /^[a-z0-9-]{1,48}$/.test(i.step) ? { step: i.step } : {}),
+    });
+  }
+  const watch = list(raw.watch)
+    .filter(isObject)
+    .map((w) => ({ mistake: text(w.mistake, 240), fix: text(w.fix, 240) }))
+    .filter((w) => w.mistake && w.fix)
+    .slice(0, 3);
+  const quiz: Json[] = [];
+  for (const q of list(raw.quiz).filter(isObject)) {
+    const question = text(q.question, 240);
+    const options = [
+      ...new Set(
+        list(q.options)
+          .map((o) => text(o, 90))
+          .filter((o): o is string => !!o),
+      ),
+    ].slice(0, 4);
+    const named = typeof q.answer === 'string' ? q.answer.trim().toLowerCase() : '';
+    const answer =
+      typeof q.answer === 'number'
+        ? q.answer
+        : /^[a-d]$/.test(named)
+          ? named.charCodeAt(0) - 97
+          : options.findIndex((o) => o.toLowerCase() === named);
+    const choices = options.length >= 2 ? options : [];
+    if (
+      !question ||
+      quiz.length === 4 ||
+      (choices.length && !(Number.isInteger(answer) && answer >= 0 && answer < choices.length))
+    )
+      continue;
+    const why = text(q.why, 240) ?? (choices.length ? 'The answer is ' + choices[answer] + '.' : undefined);
+    if (!why) continue;
+    quiz.push({ question, options: choices, answer: choices.length ? answer : 0, why });
+  }
+  const next = text(raw.next, 240);
+  return {
+    title: text(raw.title, 120) ?? raw.title,
+    summary: text(raw.summary, 300) ?? (ideas[0]?.points as string[] | undefined)?.[0] ?? raw.summary,
+    ideas,
+    watch,
+    quiz,
+    ...(next ? { next } : {}),
+  };
+}
+
 export function tidyTurn(raw: unknown): unknown {
   if (!isObject(raw)) return raw;
   const marks: Json[] = Array.isArray(raw.marks) ? raw.marks.filter(isObject) : [];

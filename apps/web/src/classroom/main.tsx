@@ -8,10 +8,12 @@ import {
   ChevronRight,
   ChevronDown,
   CircleCheck,
+  Film,
   History,
   LoaderCircle,
   Menu,
   NotebookPen,
+  Palette,
   Paperclip,
   Plus,
   Search,
@@ -53,8 +55,13 @@ import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalK
 import { ClassPage } from './memory/ClassPage';
 import { LearnerChip } from './memory/MemoryCard';
 import { loadClass, recallFor, showSession, useMemory } from './memory/classApi';
+import { studySchema, type KeptStudy } from '../../../../packages/protocol/src/study';
+import { lessonStudy, mixQuiz, studyContext, studyKey } from './study/pack';
+import { Reel } from './study/Reel';
+import { Notes } from './study/Notes';
 import './style.css';
 import './live/conversation.css';
+import './study/study.css';
 
 const links = [
   ['home', 'Start teaching'],
@@ -125,6 +132,9 @@ function App() {
   const [photoText, transcribe] = useState(''),
     [checked, verify] = useState(false);
   const [voiceKeys, setVoiceKeys] = useState<VoiceKey[]>([]);
+  // The reel or colourful notes on screen, with the study pack they show.
+  const [study, showStudy] = useState<{ kind: 'reel' | 'notes'; lesson: Lesson; kept: KeptStudy; note?: string }>(),
+    [making, make] = useState('');
   const file = useRef<HTMLInputElement>(null),
     serial = useRef(Promise.resolve());
   const generation = useRef<AbortController | null>(null);
@@ -589,6 +599,54 @@ function App() {
       wait('');
     }
   }
+  /** Opens the reel or the notes for a lesson, writing its study pack first when the lesson has moved on since. */
+  async function makeStudy(kind: 'reel' | 'notes', l: Lesson) {
+    const key = studyKey(l);
+    let kept = l.study?.key === key ? l.study : undefined,
+      note = '';
+    if (!kept && live && account?.tutor) {
+      const ctl = new AbortController();
+      generation.current = ctl;
+      make(kind === 'reel' ? 'Making your reel' : 'Writing your notes');
+      try {
+        const result = await request<{ study: unknown; modelUse?: { reported?: string } }>(
+          'ai',
+          { task: 'study', model: modelId(account, prefs.ai), prompt: l.plan.title, context: studyContext(l) },
+          ctl.signal,
+        );
+        kept = {
+          key,
+          by: 'ai',
+          model: result.modelUse?.reported?.slice(0, 160),
+          pack: mixQuiz(studySchema.parse(result.study)),
+        };
+      } catch {
+        if (ctl.signal.aborted) return;
+        note = 'The AI could not write these just now, so they were made straight from your lesson.';
+      } finally {
+        if (generation.current === ctl) generation.current = null;
+        make('');
+      }
+    }
+    if (!kept) {
+      // Built from the lesson record. It is kept with the lesson only when it passes the same check as the AI's.
+      const pack = lessonStudy(l),
+        checked = studySchema.safeParse(pack);
+      kept = { key, by: 'lesson', pack: checked.success ? checked.data : pack };
+      if (!checked.success) {
+        showStudy({ kind, lesson: l, kept, note });
+        return;
+      }
+    }
+    const lesson = l.study === kept ? l : { ...l, study: kept };
+    if (lesson !== l) replace(lesson);
+    showStudy({ kind, lesson, kept, note });
+  }
+  function leaveStudy() {
+    showStudy(undefined);
+    // Save & exit led here: once the reel or notes close, the session ends on its review.
+    if (page === 'lesson') route('recap');
+  }
   async function save(exit = false) {
     if (!connectedSave) {
       open(exit ? 'save' : 'saveHere');
@@ -704,6 +762,7 @@ function App() {
             voice: 'Teacher voice',
             catalogue: 'Choose a sample lesson',
             save: 'Save your progress?',
+            finish: 'Before you go',
             saveHere: 'Save in this browser?',
             source: 'Lesson source',
             material: 'Review material',
@@ -777,6 +836,54 @@ function App() {
           ) : (
             <Source material={material} />
           ))}
+        {modal === 'finish' && item && (
+          <>
+            <p>Keep what you learned in this session.</p>
+            <div className="choices finishChoices">
+              <button
+                className="reelChoice"
+                onClick={() => {
+                  open('');
+                  void makeStudy('reel', item);
+                }}
+              >
+                <Film />
+                <span>
+                  <strong>Generate an interactive reel</strong>
+                  <small>A short recap with quick questions, read aloud.</small>
+                </span>
+                <ChevronRight />
+              </button>
+              <button
+                className="notesChoice"
+                onClick={() => {
+                  open('');
+                  void makeStudy('notes', item);
+                }}
+              >
+                <Palette />
+                <span>
+                  <strong>Generate colourful notes</strong>
+                  <small>Key ideas, your mistakes and a quick check, ready to save as a PDF.</small>
+                </span>
+                <ChevronRight />
+              </button>
+              <button
+                onClick={() => {
+                  open('');
+                  void save(true);
+                }}
+              >
+                <ArrowRight />
+                <span>
+                  <strong>Just save and exit</strong>
+                  <small>{connectedSave ? 'Back to your lessons.' : 'Choose where to keep this lesson.'}</small>
+                </span>
+                <ChevronRight />
+              </button>
+            </div>
+          </>
+        )}
         {modal.startsWith('save') && (
           <>
             <p>
@@ -826,6 +933,42 @@ function App() {
       </Modal>
     )
   );
+  const made = (k: KeptStudy) =>
+    k.by === 'ai'
+      ? 'Written by AI' + (k.model ? ' (' + k.model + ')' : '') + ' from your lesson · Canvas Atlas'
+      : 'Made from your lesson by Canvas Atlas';
+  const studyView = (
+    <>
+      {making && (
+        <div className="studyMaking" role="status">
+          <div>
+            <LoaderCircle className="spin" /> {making}…
+            <button onClick={() => generation.current?.abort()}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {study?.kind === 'reel' && (
+        <Reel
+          pack={study.kept.pack}
+          lesson={study.lesson}
+          prefs={prefs}
+          made={made(study.kept)}
+          close={leaveStudy}
+          notes={() => showStudy({ ...study, kind: 'notes' })}
+        />
+      )}
+      {study?.kind === 'notes' && (
+        <Notes
+          pack={study.kept.pack}
+          lesson={study.lesson}
+          made={made(study.kept)}
+          note={study.note}
+          close={leaveStudy}
+          reel={() => showStudy({ ...study, kind: 'reel' })}
+        />
+      )}
+    </>
+  );
   if (loading)
     return (
       <main className="waiting">
@@ -855,9 +998,10 @@ function App() {
               : undefined
           }
           saved={connectedSave}
-          onSave={() => void save(true)}
+          onSave={() => open('finish')}
         />
         {dialogs}
+        {studyView}
         {alert}
       </>
     );
@@ -1279,6 +1423,7 @@ function App() {
       {page === 'recap' && item && (
         <Recap
           item={item}
+          study={(kind) => void makeStudy(kind, item)}
           go={route}
           edit={replace}
           save={() => void save()}
@@ -1426,6 +1571,7 @@ function App() {
         </main>
       )}
       {dialogs}
+      {studyView}
       {alert}
     </div>
   );

@@ -8,7 +8,9 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Film,
   Minus,
+  Palette,
   Paperclip,
   Pencil,
   Play,
@@ -477,6 +479,7 @@ export function Recap({
   save,
   saved,
   source,
+  study,
 }: {
   item: Lesson;
   go: (s: string) => void;
@@ -484,6 +487,8 @@ export function Recap({
   save: () => void;
   saved: boolean;
   source: () => void;
+  /** Makes the interactive reel or the colourful notes for this lesson. */
+  study?: (kind: 'reel' | 'notes') => void;
 }) {
   const results = item.plan.steps.map((s) => item.attempts[s.id]?.find((a) => a.correct));
   const [film, show] = useState(false);
@@ -498,8 +503,20 @@ export function Recap({
           {results.filter(Boolean).length} of {results.length} checks complete.{' '}
           {results.filter((a) => a?.correct && !a.hinted).length} solved independently.
         </p>
+        {study && (
+          <div className="actionRow">
+            <button className="primary" onClick={() => study('reel')}>
+              <Film />
+              Interactive reel
+            </button>
+            <button className="primary" onClick={() => study('notes')}>
+              <Palette />
+              Colourful notes
+            </button>
+          </div>
+        )}
         <div className="actionRow">
-          <button className="primary" onClick={() => window.print()}>
+          <button className={study ? '' : 'primary'} onClick={() => window.print()}>
             <Printer />
             PDF notes
           </button>

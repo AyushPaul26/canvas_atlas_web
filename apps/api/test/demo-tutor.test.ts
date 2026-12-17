@@ -8,8 +8,9 @@ import { makeDemoApp } from '../src/demo/app.ts';
 import { demoClasses } from '../src/demo/classes.ts';
 import { DEMO_MODEL, GROQ_MODELS, groqTutor, type Tutor } from '../src/demo/tutor.ts';
 import { ClientError } from '../src/repository.ts';
-import { tidyOutline, tidyTurn } from '../src/demo/tidy.ts';
+import { tidyOutline, tidyStudy, tidyTurn } from '../src/demo/tidy.ts';
 import { outlineSchema, responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
+import { studySchema } from '../../../packages/protocol/src/study.ts';
 import { fileStores } from '../src/memory/store.ts';
 import { fakeMemory } from './fake-memory.ts';
 
@@ -27,7 +28,7 @@ const outline = {
     minutes: 3,
   })),
 };
-const ask = (task: 'outline' | 'ask' | 'read', extra: object = {}) => ({
+const ask = (task: 'outline' | 'ask' | 'read' | 'study', extra: object = {}) => ({
   task,
   model: DEMO_MODEL.id,
   prompt: 'Photosynthesis',
@@ -196,10 +197,12 @@ test('the live demo offers AI lessons to every visitor, within the daily allowan
   const first = await send('POST', '/api/ai', ask('outline'));
   assert.equal(first.statusCode, 200);
   assert.equal(first.json().outline.title, 'Photosynthesis');
-  // The learning student's memory is recalled for the lesson plan.
+  // The learning student's memory is recalled for the lesson plan, and for the notes made after the lesson.
   assert.equal(typeof seen[0], 'string');
+  assert.equal((await send('POST', '/api/ai', ask('study'))).statusCode, 200);
+  assert.equal(typeof seen[1], 'string');
   assert.equal((await send('POST', '/api/ai', ask('ask'))).statusCode, 200);
-  assert.equal((await send('POST', '/api/ai', ask('ask'))).statusCode, 200);
+  assert.equal(seen[2], undefined);
   const over = await send('POST', '/api/ai', ask('ask'));
   assert.equal(over.statusCode, 429);
   assert.equal(over.json().code, 'limit');
@@ -359,4 +362,72 @@ test('a roadmap from the small model is repaired, so it can stand in when the ot
   )) as { outline: { goals: unknown[] }; modelUse: { reported: string } };
   assert.equal(result.outline.goals.length, 5);
   assert.equal(result.modelUse.reported, third);
+});
+
+test('a study pack for the reel and notes: nearly right packs are repaired, unusable ones are refused', async () => {
+  const [first, second] = GROQ_MODELS;
+  // How the free models get a pack nearly right: wrapped, a point given as one string, answers as text or letter.
+  const raw = {
+    study: {
+      title: 'Adding fractions',
+      summary: 'Fractions add when their pieces are the same size.',
+      ideas: [
+        { title: 'Same-size pieces', points: 'Cut both strips into sixths first.', step: 'goal-1' },
+        { title: 'Add the tops', points: ['Add the numerators.', '', 'Keep the denominator.'], term: 'numerator' },
+        { title: '', points: ['An idea without a title is dropped.'] },
+      ],
+      watch: [
+        { mistake: 'You added the denominators: 2 + 3 = 5.', fix: 'Only the numerators are added.' },
+        { mistake: 'x' },
+      ],
+      quiz: [
+        {
+          question: 'What is 1/2 + 1/3?',
+          options: ['5/6', '2/5', '2/6'],
+          answer: '5/6',
+          why: 'Three sixths and two sixths.',
+        },
+        { question: 'Which part is added?', options: ['denominators', 'numerators'], answer: 'B' },
+        { question: 'A lone option becomes a think-first card', options: ['only'], answer: 0, why: 'Because.' },
+        { question: 'An answer outside the options is dropped', options: ['a', 'b'], answer: 5, why: 'x' },
+      ],
+    },
+  };
+  assert.equal(studySchema.safeParse(raw).success, false);
+  const pack = studySchema.parse(tidyStudy(raw));
+  assert.deepEqual(
+    pack.ideas.map((d) => [d.title, d.points, d.step]),
+    [
+      ['Same-size pieces', ['Cut both strips into sixths first.'], 'goal-1'],
+      ['Add the tops', ['Add the numerators.', 'Keep the denominator.'], undefined],
+    ],
+  );
+  assert.equal(pack.watch.length, 1);
+  assert.deepEqual(
+    pack.quiz.map((q) => [q.question, q.options.length, q.answer, q.why]),
+    [
+      ['What is 1/2 + 1/3?', 3, 0, 'Three sixths and two sixths.'],
+      ['Which part is added?', 2, 1, 'The answer is numerators.'],
+      ['A lone option becomes a think-first card', 0, 0, 'Because.'],
+    ],
+  );
+
+  // Through the tutor: a pack with no ideas cannot be repaired, so the next model writes it.
+  const groq = fakeGroq({
+    [first]: [reply(JSON.stringify({ title: 'Adding fractions', summary: 'x', ideas: [] }), first)],
+    [second]: [reply(JSON.stringify(raw), second)],
+  });
+  const result = (await groqTutor('k', { request: groq.request }).generate(
+    ask('study', { prompt: 'Adding fractions', context: '{"turns":[]}' }) as never,
+    new AbortController().signal,
+    undefined,
+    'Open misconception: adds the denominators.',
+  )) as { study: { ideas: unknown[] }; modelUse: { reported: string } };
+  assert.equal(result.study.ideas.length, 2);
+  assert.equal(result.modelUse.reported, second);
+  const system = (groq.calls[0].body.messages as { content: string }[])[0].content;
+  assert.match(system, /Write a study pack/);
+  assert.match(system, /never invent a mistake/);
+  assert.match(system, /adds the denominators/);
+  assert.deepEqual(groq.calls[0].body.response_format, { type: 'json_object' });
 });

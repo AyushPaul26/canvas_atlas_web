@@ -1,0 +1,786 @@
+/* The end-of-session choices, the lesson reel and the colourful notes. */
+
+.finishChoices button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.finishChoices button > svg:first-child {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--sky);
+}
+.finishChoices button.reelChoice > svg:first-child {
+  color: #ff8fc8;
+}
+.finishChoices button.notesChoice > svg:first-child {
+  color: var(--gold);
+}
+.studyMaking {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  display: grid;
+  place-items: center;
+  background: #000a;
+  backdrop-filter: blur(6px);
+}
+.studyMaking > div {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* The reel: a phone-shaped stage on large screens, the whole screen on a phone. */
+.reel {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  background: #000000e6;
+  backdrop-filter: blur(10px);
+  color: #fff;
+}
+.reelPhone {
+  position: relative;
+  height: min(92dvh, 820px);
+  aspect-ratio: 9 / 16;
+  max-width: 94vw;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow:
+    0 30px 80px #0009,
+    0 0 0 1px #ffffff1f;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+.reelNav {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #ffffff1a;
+  color: #fff;
+}
+.reelNav:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.reelBars {
+  position: absolute;
+  z-index: 3;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+.reelBars i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffffff4d;
+  overflow: hidden;
+}
+.reelBars b {
+  display: block;
+  height: 100%;
+  background: #fff;
+  transition: width 0.1s linear;
+}
+.reelTop {
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  left: 16px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 0.78rem/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+.reelTop div {
+  display: flex;
+}
+.reelTop button {
+  color: #fff;
+  min-height: 40px;
+}
+.reelCard {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 4.4rem 1.6rem 2.2rem;
+  overflow-y: auto;
+  background-size: 220% 220%;
+  animation:
+    reelIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    reelShift 14s ease-in-out infinite alternate;
+}
+.theme-violet {
+  background-image: linear-gradient(160deg, #2b1172, #7b2ff7 52%, #ff5fa2);
+}
+.theme-ocean {
+  background-image: linear-gradient(160deg, #03305a, #0077b6 50%, #00b4d8);
+}
+.theme-sunset {
+  background-image: linear-gradient(160deg, #6a1b00, #e85d04 55%, #ffb703);
+}
+.theme-forest {
+  background-image: linear-gradient(160deg, #04382c, #0f8b6d 55%, #64d6a4);
+}
+.theme-berry {
+  background-image: linear-gradient(160deg, #3d0a45, #b5179e 55%, #f72585);
+}
+.theme-alert {
+  background-image: linear-gradient(160deg, #4d0808, #c1121f 55%, #ff7b00);
+}
+.theme-night {
+  background-image: linear-gradient(160deg, #0d0221, #3c096c 50%, #7b2cbf);
+}
+.theme-gold {
+  background-image: linear-gradient(160deg, #5a3300, #d48806 50%, #ffd43b);
+}
+.reelKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #ffffff2e;
+  font:
+    700 0.74rem/1.2 'DM Sans',
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.reelKicker svg {
+  width: 1rem;
+  height: 1rem;
+}
+.reelLead,
+.reelMistake,
+.reelNext,
+.reelChips {
+  color: #fff;
+}
+.studyBoard {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: #0b1a1f;
+  border: 3px solid #8a6a43;
+  animation: reelUp 0.5s 0.15s ease both;
+}
+.studyBoard p {
+  color: #f4f1e6;
+  font: 400 1.15rem/1.35 var(--hand);
+}
+.reelCard h2 {
+  margin: 0;
+  font: 800 clamp(1.55rem, 3.9vh, 2.3rem) / 1.08 var(--display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.reelCard h2.reelTitle {
+  font-size: clamp(2rem, 5.4vh, 3rem);
+}
+.reelLead,
+.reelPoints li,
+.reelMistake,
+.reelFix,
+.reelWhy,
+.reelNext {
+  margin: 0;
+  font-size: clamp(1rem, 2.2vh, 1.2rem);
+  line-height: 1.4;
+}
+.reelChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.4rem 0 0;
+}
+.reelChips span {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: #00000033;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.reelHint {
+  position: absolute;
+  bottom: 1.4rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  opacity: 0.8;
+  animation: reelPulse 1.8s ease-in-out infinite;
+}
+.reelPoints {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reelPoints li {
+  position: relative;
+  padding: 0.7rem 0.9rem 0.7rem 2.1rem;
+  border-radius: 14px;
+  background: #00000029;
+  animation: reelUp 0.5s ease both;
+}
+.reelPoints li::before {
+  content: '';
+  position: absolute;
+  left: 0.9rem;
+  top: 1.15rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #fff;
+}
+.reelTerm {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 14px;
+  background: #fff;
+  color: #1d1b33;
+  animation: reelUp 0.5s 1.6s ease both;
+}
+.reelTerm b {
+  font: 800 1.05rem/1.2 var(--display);
+}
+.reelTerm span {
+  font-size: 0.95rem;
+}
+.reel .studyArt {
+  max-height: 32%;
+  min-height: 7rem;
+  padding: 0.3rem;
+  border-radius: 16px;
+  background: #00000040;
+  animation: reelUp 0.5s 0.15s ease both;
+}
+.reel .studyArt svg {
+  width: 100%;
+  height: 100%;
+  max-height: 26dvh;
+}
+.reelMistake,
+.reelFix {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  animation: reelUp 0.5s ease both;
+}
+.reelMistake {
+  background: #00000040;
+}
+.reelFix {
+  background: #ffffffeb;
+  color: #12332a;
+  font-weight: 600;
+  animation-delay: 1.2s;
+}
+.reelMistake svg,
+.reelFix svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+.reelFix svg {
+  color: #1f9d6b;
+}
+.reelOptions {
+  display: grid;
+  gap: 0.55rem;
+}
+.reelOptions button,
+.reelReveal,
+.reelActions button {
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 0.75rem 1rem;
+  border: 1px solid #ffffff4d;
+  border-radius: 14px;
+  background: #ffffff21;
+  color: #fff;
+  font-size: 1.02rem;
+  text-align: left;
+}
+.reelOptions button b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: #ffffff33;
+}
+.reelOptions button:not(:disabled):hover,
+.reelReveal:hover,
+.reelActions button:hover {
+  background: #ffffff3d;
+}
+.reelOptions button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.reelOptions button.right {
+  opacity: 1;
+  background: #1f9d6b;
+  border-color: #b2f2d4;
+}
+.reelOptions button.wrong {
+  opacity: 1;
+  background: #c0353f;
+  border-color: #ffc9c9;
+}
+.reelWhy {
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  background: #ffffffeb;
+  color: #1d1b33;
+  animation: reelUp 0.4s ease both;
+}
+.reelWhy.missed {
+  background: #fff4e6;
+}
+.reelScore {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  align-self: center;
+  width: 10rem;
+  height: 10rem;
+  border-radius: 50%;
+  border: 6px solid #ffffffd9;
+  background: #00000026;
+  text-align: center;
+  animation: reelPop 0.6s 0.2s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.reelScore b {
+  font: 800 2.8rem/1 var(--display);
+}
+.reelScore span {
+  max-width: 7rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.reelNext {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 14px;
+  background: #00000033;
+}
+.reelNext svg {
+  flex: none;
+  margin-top: 0.15em;
+}
+.reelActions {
+  display: grid;
+  gap: 0.5rem;
+}
+.reelActions .reelDone {
+  justify-content: center;
+  background: #fff;
+  color: #3d2500;
+  font-weight: 800;
+}
+.reelActions .reelDone:hover {
+  background: #fff3d6;
+}
+.reelMade {
+  text-align: center;
+  opacity: 0.85;
+}
+@keyframes reelIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+@keyframes reelUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes reelPop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes reelShift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+@keyframes reelPulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (max-width: 640px) {
+  .reelNav {
+    display: none;
+  }
+  .reelPhone {
+    height: 100dvh;
+    width: 100vw;
+    max-width: none;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+}
+
+/* The colourful notes: a printable sheet on paper. */
+.studyNotes {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  overflow-y: auto;
+  background: #f6f1e7;
+  color: #172334;
+}
+.notesBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid #1723341a;
+  background: #f6f1e7eb;
+  backdrop-filter: blur(8px);
+}
+.notesBar span {
+  flex: 1;
+}
+.notesBar button {
+  border: 1px solid #17233433;
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+}
+.notesBar .notesPrint {
+  border-color: #172334;
+  background: #172334;
+  color: #fff;
+}
+.notesNote {
+  max-width: 920px;
+  margin: 1rem auto 0;
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+  background: #fff3bf;
+}
+.notesSheet {
+  max-width: 920px;
+  margin: 1.4rem auto 3rem;
+  padding: 0 1rem;
+}
+.notesBanner {
+  padding: 2rem;
+  border-radius: 26px;
+  background: linear-gradient(120deg, #5f0fcf, #c2185b 58%, #ff8a00);
+  color: #fff;
+  box-shadow: 0 18px 40px #5f0fcf33;
+}
+.notesChip {
+  display: inline-block;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  background: #ffffff38;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.notesBanner h1 {
+  margin: 0.5rem 0 0.2rem;
+  font: 800 clamp(2rem, 5vw, 3.2rem) / 1.05 var(--display);
+  letter-spacing: -0.035em;
+}
+.notesBanner p {
+  color: #fff;
+}
+.studyNotes .studyBoard {
+  margin-top: 0.8rem;
+  animation: none;
+}
+.notesDate {
+  margin: 0;
+  opacity: 0.88;
+}
+.notesSummary {
+  display: flex;
+  gap: 0.6rem;
+  margin: 1.2rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: #ffffff29;
+  font-size: 1.08rem;
+}
+.notesSummary svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.notesHeading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 2rem 0 0.9rem;
+  font: 800 1.55rem/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.notesIdeas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 1rem;
+}
+.notesIdea {
+  position: relative;
+  padding: 1.25rem 1.2rem 1.1rem 1.35rem;
+  border-left: 7px solid var(--tone);
+  border-radius: 18px;
+  background: var(--tint);
+}
+.tone-0 {
+  --tone: #1c64d1;
+  --tint: #e4efff;
+}
+.tone-1 {
+  --tone: #d9480f;
+  --tint: #fff0e2;
+}
+.tone-2 {
+  --tone: #0b8a50;
+  --tint: #e2f6ea;
+}
+.tone-3 {
+  --tone: #c2255c;
+  --tint: #ffe6ef;
+}
+.tone-4 {
+  --tone: #6741d9;
+  --tint: #eee8ff;
+}
+.notesNumber {
+  position: absolute;
+  top: -12px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--tone);
+  color: #fff;
+  font-weight: 800;
+}
+.notesIdea h3 {
+  margin: 0 0 0.5rem;
+  padding-right: 1.6rem;
+  color: var(--tone);
+  font: 800 1.2rem/1.2 var(--display);
+}
+.notesIdea ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+.notesIdea li {
+  margin: 0.3rem 0;
+}
+.notesIdea li::marker {
+  color: var(--tone);
+}
+.notesTerm {
+  margin: 0.7rem 0 0;
+}
+.notesTerm mark {
+  padding: 0 0.2em;
+  background: linear-gradient(transparent 50%, #ffe066 50%);
+  color: inherit;
+  font-weight: 800;
+}
+.studyNotes .studyArt {
+  margin-top: 0.8rem;
+  padding: 0.3rem;
+  border: 1px solid #17233414;
+  border-radius: 12px;
+  background: #fff;
+}
+.studyNotes .studyArt svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.notesWatch {
+  margin-top: 2rem;
+  padding: 0.4rem 1.3rem 1rem;
+  border: 2px dashed #e03131;
+  border-radius: 18px;
+  background: #fff1f0;
+}
+.notesWatch .notesHeading {
+  margin-top: 0.8rem;
+  color: #c92a2a;
+}
+.notesWatch ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notesWatch li {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.7rem 0;
+}
+.notesWrong,
+.notesRight {
+  display: flex;
+  gap: 0.5rem;
+}
+.notesWrong svg,
+.notesRight svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+.notesWrong {
+  color: #a61e4d;
+}
+.notesRight {
+  color: #2b8a3e;
+  font-weight: 600;
+}
+.notesQuiz {
+  margin-top: 2rem;
+  padding: 0.4rem 1.3rem 1.1rem;
+  border: 1px solid #1723341a;
+  border-radius: 18px;
+  background: #fff;
+}
+.notesQuiz .notesHeading {
+  margin-top: 0.8rem;
+  color: #5f3dc4;
+}
+.notesQuiz > ol > li {
+  margin: 0.8rem 0;
+}
+.notesQuiz > ol > li > p {
+  margin: 0 0 0.4rem;
+  font-weight: 700;
+}
+.notesOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notesOptions li {
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  background: #f1edff;
+}
+.notesOptions b {
+  margin-right: 0.3rem;
+  color: #5f3dc4;
+}
+.notesAnswers {
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px dashed #17233433;
+  color: #364152;
+  font-size: 0.95rem;
+}
+.notesAnswers h3 {
+  margin: 0;
+  font: 800 1rem/1.2 var(--display);
+}
+.notesNext {
+  margin-top: 2rem;
+  padding: 0.4rem 1.3rem 1rem;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #d3f9d8, #c5f6fa);
+}
+.notesNext .notesHeading {
+  margin-top: 0.8rem;
+  color: #2b8a3e;
+}
+.notesNext p {
+  margin: 0;
+  font-size: 1.08rem;
+}
+.notesFooter {
+  margin-top: 2rem;
+  color: #5c6b7a;
+  font-size: 0.85rem;
+  text-align: center;
+}
+@media print {
+  body:has(> .studyNotes) > :not(.studyNotes) {
+    display: none !important;
+  }
+  html:has(.studyNotes),
+  body:has(> .studyNotes) {
+    color-scheme: light !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .studyNotes {
+    position: static !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .studyNotes,
+  .studyNotes * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .notesBar,
+  .notesNote {
+    display: none !important;
+  }
+  .notesSheet {
+    margin: 0 auto;
+    padding: 0;
+  }
+  .notesIdea,
+  .notesWatch li,
+  .notesQuiz > ol > li,
+  .notesNext {
+    break-inside: avoid;
+  }
+}

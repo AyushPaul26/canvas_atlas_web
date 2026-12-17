@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { goalSchema, commandSchema, tutorSchema } from './live-classroom.ts';
+import { keptStudySchema } from './study.ts';
 
 const short = z.string().trim().min(1).max(180);
 const phrase = z.string().trim().min(1).max(590);
@@ -122,6 +123,8 @@ export const lessonSchema = z
     chat: z.record(z.string(), z.array(z.object({ q: phrase, a: z.string().max(2200) })).max(50)),
     model: modelSchema,
     workspaces: z.record(z.string(), workspaceSchema).optional(),
+    /** The reel and notes last made from this lesson. */
+    study: keptStudySchema.optional(),
   })
   .refine((s) => s.index < s.plan.steps.length, 'Invalid step')
   .refine(
@@ -259,7 +262,7 @@ export type Access = {
 };
 export const aiRequest = z
   .object({
-    task: z.enum(['plan', 'ask', 'read', 'outline', 'turn']),
+    task: z.enum(['plan', 'ask', 'read', 'outline', 'turn', 'study']),
     command: commandSchema.optional(),
     model: z.string().max(96),
     prompt: z.string().min(1).max(1600),

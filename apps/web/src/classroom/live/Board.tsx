@@ -21,7 +21,7 @@ type Props = {
   asideCue?: number;
   live?: boolean;
 };
-function FreeDrawing({ r, cue, select }: { r: Reply; cue: number; select: Props['choose'] }) {
+export function FreeDrawing({ r, cue, select }: { r: Reply; cue: number; select: Props['choose'] }) {
   return (
     <svg viewBox="0 0 900 450" role="group" aria-label="Live sketch" className="lesson-art live-sketch">
       {r.drawing
@@ -84,7 +84,7 @@ function FreeDrawing({ r, cue, select }: { r: Reply; cue: number; select: Props[
     </svg>
   );
 }
-function Diagram({ r, cue, select }: { r: Reply; cue: number; select: Props['choose'] }) {
+export function Diagram({ r, cue, select }: { r: Reply; cue: number; select: Props['choose'] }) {
   const shown = r.marks.filter((m) => m.cue <= cue);
   const x = (col: number) => 145 + col * 305,
     y = (row: number) => 75 + row * 150;

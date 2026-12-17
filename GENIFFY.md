@@ -42,6 +42,7 @@ The public demo runs the same lessons and memory on a server anyone can open, wi
   - The free tier allows about 100 requests a day and 8,000 tokens a minute for each model, so requests go to `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b`, moving on when one is busy. A lesson turn uses about 1,500–2,000 tokens.
   - The demo allows 250 AI requests a day in all and 60 for one visitor (`ATLAS_DEMO_DAILY_AI`, `ATLAS_DEMO_VISITOR_AI`). After that, Fractions and the prepared lessons still work.
   - The free models sometimes break the turn format slightly (an empty caption, an unknown focus). [`demo/tidy.ts`](apps/api/src/demo/tidy.ts) repairs only the form; the classroom's checks still decide. Code: [`demo/tutor.ts`](apps/api/src/demo/tutor.ts).
+- **Reel and notes after a session:** **Save** (or **Save & exit**) opens *Before you go*, which turns the session into an interactive reel (cards read aloud, with quick questions and a score) or colourful notes (key ideas, the student's own mistakes, a quick check, Save as PDF). The AI writes them from the lesson record and the student's memory, never inventing a mistake; when no AI is available they are built from the lesson itself. Both open again from the lesson review.
 - **Not in the demo:** ChatGPT lessons, reading handwriting, and the local voice.
 
 **Deploy on Render (free)**
