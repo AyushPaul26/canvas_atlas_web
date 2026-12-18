@@ -2,6 +2,8 @@
 
 **Studio1 Buildathon 2026 · Path 1: Geniffy inside a product.** The problem statement is "Adaptive tutoring from past mistakes".
 
+For a call-by-call account of how Geniffy is used, with code, see [HOW-GENIFFY-IS-USED.md](HOW-GENIFFY-IS-USED.md).
+
 Students repeat the same mistakes for months because no app remembers *why* they got something wrong. Canvas Atlas already teaches at a visual board. With Geniffy, it does three more things:
 - It remembers each student's misconceptions, not just their marks.
 - It opens the next session on the mistake that is still open.

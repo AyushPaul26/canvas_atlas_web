@@ -1,6 +1,6 @@
 # Canvas Atlas
 
-**Student memory (Studio1 Buildathon, Geniffy):** Atlas remembers each student's misconceptions, opens the next session on them and retires them once mastered. Where Geniffy is used, how to run it and the demo script: [GENIFFY.md](GENIFFY.md).
+**Student memory (Studio1 Buildathon, Geniffy):** Atlas remembers each student's misconceptions, opens the next session on them and retires them once mastered. How Geniffy is used, call by call: [HOW-GENIFFY-IS-USED.md](HOW-GENIFFY-IS-USED.md). How to run it, the live demo and the demo script: [GENIFFY.md](GENIFFY.md).
 
 **Web classroom** · [Setup and lesson guide](docs/web-classroom.md). For personal ChatGPT sign-in, run `npm run build:classroom` and `npm run start:personal`, then open [Canvas Atlas on this computer](http://127.0.0.1:4187/). For the sample without credentials, use `npm run dev:site` and open [Start teaching](http://127.0.0.1:5174/teach/).
 
