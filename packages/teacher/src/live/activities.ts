@@ -26,17 +26,32 @@ export function initialFrame(goal: Goal): Frame {
     method: 'typed',
   };
 }
+// Equations this lesson does not teach: named laws, higher algebra and chemistry.
+const OTHER_EQUATIONS =
+  /\b(?:chemical|differential|maxwell\S*|wave|schr\S+dinger\S*|einstein\S*|navier\S*|bernoulli\S*|nuclear|ionic|redox|parametric|integral|field|lens|mirror|thermo\w*|simultaneous)\s+(?:\w+\s+)?equations?\b|\b(?:linear|boolean|abstract|modern|matrix|vector)\s+algebra\b|\b(?:reactants?|reactions?|chemical|chemistry|molecules?)\b|→/i;
+const FORMULA = /\b(?:[A-Z][a-z]?\d+(?:[A-Z][a-z]?\d*)*|[A-Z][a-z]?(?:[A-Z][a-z]?\d*)+)\b/;
+/** Whether a topic about equations or algebra is one the balancing lesson covers. */
+export const simpleEquations = (s: string) => !OTHER_EQUATIONS.test(s) && !(/\bbalanc|\+/i.test(s) && FORMULA.test(s));
+// The Earth lesson is about its two motions. Its layers, crust, air or Earth Day are other topics.
+const EARTH_ELSEWHERE =
+  /\bearth\s+day\b|\b(?:layers?|crust|mantle|core|atmosphere|magnet\w*|gravity|plates?|tectonic\w*|rocks?|soil|minerals?|climate|seasons?|oceans?|volcano\w*|fossils?|history|age|population|resources?)\b/i;
+export const earthMotion = (s: string) => !EARTH_ELSEWHERE.test(s);
 export function subjectFor(s: string) {
   // Whole words only, so "Geography", "balanced diet" or "Times Square" do not open a mathematics lesson.
-  if (/\b(?:earth(?!quakes?\b)|day and night|days and years|orbit of earth)\b/i.test(s)) return 'earth';
+  if (/^\s*earth\s*·/i.test(s)) return 'earth';
+  if (/\b(?:earth(?!quakes?\b)|day and night|days and years|orbit of earth)\b/i.test(s) && earthMotion(s)) return 'earth';
   if (
     /^\s*(?:adding\s+)?fractions?\s*$|\b(?:add(?:ing)?|sum|plus)\b[^.?!]{0,30}\bfractions?\b|\bfractions?\b[^.?!]{0,30}\b(?:add(?:ing|ed)?|sum|plus)\b|\d+\s*\/\s*\d+\s*(?:\+|and|plus)\s*\d+\s*\/\s*\d+/i.test(
+      s,
+    ) ||
+    // "Teach me fractions", "Help me with fractions", "Fractions for class 6".
+    /^\s*(?:(?:please|can you|could you|i want to|i need to|let'?s)\s+)*(?:(?:teach|show|help|explain|tell|learn|learning|study|revise|practi[cs]e|start|do)\s+)?(?:(?:me|us)\s+)?(?:(?:with|about|on|to)\s+)?(?:(?:the\s+)?basics\s+of\s+|basic\s+|simple\s+)?fractions?(?:\s+(?:basics|practi[cs]e|please))?(?:\s*,?\s*(?:for|in)\s+(?:class|grade|year|std\.?)\s+\w+)?\s*[.!?]*\s*$/i.test(
       s,
     )
   )
     return 'fraction';
-  if (/\bparabolas?\b|\bquadratics?\b|\bx\s*[²^]/i.test(s)) return 'parabola';
-  if (/\balgebra|(?<!chemical\s)\bequations?\b|\bx\s*\+/i.test(s)) return 'equation';
+  if (/\bparabolas?\b|\bquadratics?\b|\bx\s*(?:[²^]|squared\b)/i.test(s)) return 'parabola';
+  if (/\balgebra|\bequations?\b|\bx\s*\+/i.test(s) && simpleEquations(s)) return 'equation';
   if (
     /√|\bsquare[\s-]*roots?\b|\b(?:perfect\s+)?squares?\s+(?:numbers?|and\s+(?:square\s+)?roots?)\b|\bperfect\s+squares?\b|\btiles?\b|\barea of a square\b|^\s*squares?\s*$/i.test(
       s,
@@ -359,8 +374,21 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
       /^(?:thereare|thereis|ithas|itcrosses|isee|icansee)?(\d+|no)(?:distinct)?(?:real)?(?:roots?|points?|crossings?|intersections?|solutions?|zeros?)?$/.exec(
         t,
       )?.[1];
-    if (said === undefined) return 'unclear';
-    return (said === 'no' ? 0 : Number(said)) === count ? 'correct' : 'retry';
+    if (said !== undefined) return (said === 'no' ? 0 : Number(said)) === count ? 'correct' : 'retry';
+    // An explained count: "two because the curve crosses in two places", "it crosses twice", "no real roots because…".
+    const counted =
+      /^(?:there(?:are|is)|ithas|itcrosses|itis|it's|i(?:can)?see|ithink)*(\d+|no)(?:distinct|different)?(?:real)?(?:roots?|points?|places|times|crossings?|intersections?|solutions?|zeros?)?(?=because|since|as|[,;:])/.exec(
+        t,
+      )?.[1];
+    const times = /n[o']?t(?:ever)?(?:cross|touch|reach|meet)|never/.test(t)
+      ? 0
+      : /twice/.test(t)
+        ? 2
+        : /(?:crosses|touches|meets)(?:itonly|only|just|it)*(?:once|at1)/.test(t)
+          ? 1
+          : undefined;
+    const number = counted === undefined ? times : counted === 'no' ? 0 : Number(counted);
+    return number === undefined ? 'unclear' : number === count ? 'correct' : 'retry';
   }
   if (g.kind === 'equation') {
     const total = 2 * n + 2,
@@ -378,7 +406,11 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
       return 'correct';
     // A stated value followed by a reason: "5 because 5 + 3 = 8". An expression such as "8 - 3 = 5" is not a stated value.
     const stated = /^(?:x=)?(\d+(?:\.\d+)?)(?![\d.+\-x/=])(.*)$/.exec(e);
-    if (!stated) return 'unclear';
+    if (!stated) {
+      // The working first, then the value: "x + 3 = 8 so x = 5", "I subtracted 3 from both sides and got 5".
+      const ends = [...e.matchAll(/(?:x=|xis|(?:so|and|i)(?:i|we)?(?:got|get)|answeris|soit(?:is|.s))(\d+(?:\.\d+)?)(?![\d.+\-x/=])/g)];
+      return ends.length ? (Number(ends.at(-1)![1]) === answer ? 'correct' : 'retry') : 'unclear';
+    }
     if (Number(stated[1]) !== answer) return 'retry';
     return !stated[2] || (/^(?:because|since|as|so|,|;|:)/.test(stated[2]) && only(answer, n, total))
       ? 'correct'
@@ -387,7 +419,10 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
   if (g.kind === 'estimate') {
     const low = Math.floor(s);
     const e = t.replace(/^(?:it(?:is|.s)|its|theyare|√\d+(?:is)?|itlies)?(?:between)?/, '');
-    const pair = /^(\d+)(?:and|,|-|to|<√\d+<)(\d+)(?![\d.])(.*)$/.exec(e);
+    let pair = /^(\d+)(?:and|,|-|to|<√\d+<)(\d+)(?![\d.])(.*)$/.exec(e);
+    // The square numbers first, then the roots: "49 and 64 so 7 and 8".
+    if (pair && Number(pair[1]) === low * low && Number(pair[2]) === (low + 1) ** 2)
+      pair = /(?:so|means|then|is|between)(\d+)(?:and|to|-)(\d+)(?![\d.])()$/.exec(pair[3]);
     if (!pair) return 'unclear';
     const [a, b] = [Number(pair[1]), Number(pair[2])].sort((x, y) => x - y);
     if (a !== low || b !== low + 1) return 'retry';
@@ -396,15 +431,17 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
       ? 'correct'
       : 'unclear';
   }
+  // "Not half, it is 6" rejects the halving idea; it does not show it.
+  const halved = t.replace(/(?:not|n.t|insteadof|ratherthan)(?:just|the|to|be|a|by)*hal(?:f|ve|ving|ved)(?:of)?(?:it|\d+)?/g, '');
   // A unit is a metre after a number or the word metre, never the "m" inside a word such as "makes".
   const unit = /\d\s*m(?![a-z])|\bmet(?:er|re)s?\b/i.test(raw);
   if (/^\d+m(?:²|\^?2)$/.test(t)) return 'unit';
   if (
     t.includes(n + '/2') ||
     t.includes(n + 'by2') ||
-    t.includes('halv') ||
-    t.includes('inhalf') ||
-    t.includes('half') ||
+    halved.includes('halv') ||
+    halved.includes('inhalf') ||
+    halved.includes('half') ||
     t.includes('idividedby2') ||
     t.includes('i/2') ||
     t === '/2' ||
@@ -462,7 +499,7 @@ export function checkMath(g: Goal, f: Pick<Frame, 'variable'>, raw: string) {
   const claims = [
     ...t.matchAll(/(?:(?:side|edge|root|answer)[a-z\d]{0,24}?(?:is|are|=|measures)|√\d+=)(\d+(?:\.\d+)?)/g),
   ];
-  const lead = /^(?:it(?:is|.s)|its|so|i(?:think|got|get|say)(?:it(?:is|.s)|its)?)?(\d+(?:\.\d+)?)/.exec(t)?.[1];
+  const lead = /^[,;:]*(?:it(?:is|.s)|its|so|i(?:think|got|get|say)(?:it(?:is|.s)|its)?)?(\d+(?:\.\d+)?)/.exec(halved)?.[1];
   const said = claims.length
     ? Number(claims.at(-1)![1])
     : lead !== undefined && Number(lead) !== n
@@ -500,8 +537,8 @@ function earthActivity(stage: number, f: TurnFrame, event: Input): Reply {
     'Imagine the gold point moving slightly more slowly. The path around the Sun stays unchanged.',
   ];
   const checks = [
-    /\b(spin|spinning|rotation|rotate|rotating)\b/i,
-    /\b(orbit|orbiting|revolution|revolving)\b/i,
+    /\b(spin|spins|spinning|rotation|rotate|rotates|rotating|turn(?:s|ing)? (?:on|around) (?:its|the|an) (?:own )?axis)\b/i,
+    /\b(orbit|orbits|orbiting|revolution|revolve|revolves|revolving|(?:go|goes|going|move|moves|moving|travel|travels|travelling|path|journey|trip) (?:a?round) (?:the )?sun)\b/i,
     /\b(longer|increase|long)\b/i,
   ];
   const opposite = [checks[1], checks[0], /\b(shorter|decrease|short)\b/i];
@@ -520,9 +557,17 @@ function earthActivity(stage: number, f: TurnFrame, event: Input): Reply {
   }
   if (event.kind !== 'answer')
     return say('experiment', [explanations[i]], q, 'Change a single control and observe its effect.');
-  const right = checks[i].test(text),
-    wrong = opposite[i].test(text);
-  if (right === wrong || /\b(not|maybe|unsure)\b|\?/i.test(text))
+  // What the student rules out ("not orbit") and their reason ("because rotation makes a day") are not the prediction.
+  const claim = text.replace(
+    /(?:\bnot|n['’]t|\binstead of|\brather than)\s+(?!sure\b)(?:(?:the|be|get|an?|its|going to|just)\s+)*[a-z]+/gi,
+    ' ',
+  );
+  const opening = claim.split(/\b(?:because|since|as)\b/i)[0];
+  const settles = (t: string) => checks[i].test(t) !== opposite[i].test(t);
+  const prediction = settles(opening) ? opening : claim;
+  const right = checks[i].test(prediction),
+    wrong = opposite[i].test(prediction);
+  if (right === wrong || /\b(not|maybe|unsure)\b|\?/i.test(claim))
     return say(
       'clarify',
       ['Tell me which one you predict. You can try the controls before you decide.'],

@@ -5,7 +5,7 @@ import {
   type Plan,
   type Step,
 } from '../../../../packages/protocol/src/classroom.ts';
-import { spokenNumbers } from '../../../../packages/teacher/src/live/activities.ts';
+import { earthMotion, simpleEquations, spokenNumbers } from '../../../../packages/teacher/src/live/activities.ts';
 
 type Example = [
   string,
@@ -490,7 +490,12 @@ export const catalogue = [
 ];
 
 export function getSample(prompt: string) {
-  const item = catalogue.find((c) => c.match.test(prompt));
+  const item = catalogue.find(
+    (c) =>
+      c.match.test(prompt) &&
+      (c.id !== 'algebra' || simpleEquations(prompt)) &&
+      (c.id !== 'earth' || /\bseasons\b/i.test(prompt) || earthMotion(prompt)),
+  );
   if (!item) return;
   const specified = prompt.match(/(?:√\s*|root\s+(?:of\s+)?)(\d{1,6})(?![\d.])/i);
   const length = Math.sqrt(Number(specified?.[1]));
