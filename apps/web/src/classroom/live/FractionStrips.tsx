@@ -1,5 +1,6 @@
 import type { Frame, Goal } from '../../../../../packages/protocol/src/live-classroom';
 import { lcm, problemFor, show, sumOf } from '../../../../../packages/teacher/src/live/fractions';
+import { pressable } from './press';
 
 const LEFT = 130,
   WIDTH = 620,
@@ -25,7 +26,7 @@ function Strip({
 }) {
   const piece = WIDTH / parts;
   return (
-    <g className={'fraction-strip ' + tone} onClick={choose}>
+    <g className={'fraction-strip ' + tone} {...pressable('Strip ' + label, choose)}>
       <text x={LEFT - 24} y={y + HEIGHT / 2 + 9} textAnchor="end" className="fraction-label">
         {label}
       </text>

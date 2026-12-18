@@ -2385,3 +2385,24 @@ button.voiceShortcut {
     padding-inline: 0.5rem;
   }
 }
+
+/* A render error: the board says so and the lesson carries on; the whole classroom offers a reload. */
+.board-failed {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  min-height: 240px;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted, #a9b4c8);
+}
+.crashed {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 24px;
+  text-align: center;
+}

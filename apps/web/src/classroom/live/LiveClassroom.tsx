@@ -51,6 +51,7 @@ import {
   isQuestion,
   looksLikeAnswer,
 } from '../../../../../packages/teacher/src/live/intent';
+import { Boundary } from '../Boundary';
 import { Board } from './Board';
 import { useTeacher } from './useTeacher';
 import { Ink, cropInk, type Tool } from './Ink';
@@ -579,21 +580,23 @@ export function LiveClassroom(props: PlayerProps) {
             <div className="viewport">
               <div className="board" style={{ width: zoom * 100 + '%', height: zoom * 100 + '%' }}>
                 <div ref={surface} className="writing-surface">
-                  <Board
-                    goal={goal}
-                    asideCue={asideCue}
-                    live={live}
-                    frame={f}
-                    choose={select}
-                    patch={(p) => {
-                      pause();
-                      patch(p);
-                    }}
-                    model={item.model}
-                    setModel={(p) => changeLesson({ model: { ...current.current.model, ...p } })}
-                    playing={speaking}
-                    freeze={!simulation || asking || !!modal || thinking || tool !== 'pointer'}
-                  />
+                  <Boundary label="drawing" reset={f.aside ?? f.reply ?? goal}>
+                    <Board
+                      goal={goal}
+                      asideCue={asideCue}
+                      live={live}
+                      frame={f}
+                      choose={select}
+                      patch={(p) => {
+                        pause();
+                        patch(p);
+                      }}
+                      model={item.model}
+                      setModel={(p) => changeLesson({ model: { ...current.current.model, ...p } })}
+                      playing={speaking}
+                      freeze={!simulation || asking || !!modal || thinking || tool !== 'pointer'}
+                    />
+                  </Boundary>
                   {!otherVisual && !!f.pins?.length && (
                     <div className="board-pins">
                       {f.pins.map((note, i) => (

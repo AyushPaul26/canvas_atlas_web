@@ -91,6 +91,8 @@ test('small classroom can reopen an edited plan and an explanation', async ({ pa
   await btn(page, 'Explain it another way').click();
   await expect(page.locator('.alternative')).toBeVisible();
   await btn(page, 'Save progress').click();
+  // Saving from a lesson first offers a reel or notes ("Before you go").
+  await page.getByRole('button', { name: /Just save and exit/ }).click();
   await btn(page, 'Keep in this tab').click();
   await expect(page.getByRole('heading', { name: 'My lessons.' })).toBeVisible();
   await page.locator('.entryLink').click();

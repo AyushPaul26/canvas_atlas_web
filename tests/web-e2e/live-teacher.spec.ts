@@ -36,6 +36,7 @@ test('A confirmed misconception changes the board. Interrupting it preserves the
   await answer(page, '7 m by 7 m makes 49 m²');
   await expect(page.getByText('Solved independently')).toBeVisible();
   await button(page, 'Save progress').click();
+  await page.getByRole('button', { name: /Just save and exit/ }).click();
   await button(page, 'Save on this device').click();
   await expect(page.locator('.entryLink')).toHaveCount(1);
   await page.reload();
@@ -49,6 +50,7 @@ test('A confirmed misconception changes the board. Interrupting it preserves the
 test('Another tab cannot replace a later saved draft', async ({ page, context }) => {
   await practice(page, 'Square root of 81');
   await button(page, 'Save progress').click();
+  await page.getByRole('button', { name: /Just save and exit/ }).click();
   await button(page, 'Save on this device').click();
   await page.locator('.entryLink').first().click();
   const other = await context.newPage();
@@ -56,9 +58,11 @@ test('Another tab cannot replace a later saved draft', async ({ page, context })
   await expect(other.getByLabel('Your answer')).toBeVisible();
   await page.getByLabel('Your answer').fill('first tab');
   await button(page, 'Save & exit').click();
+  await page.getByRole('button', { name: /Just save and exit/ }).click();
   await expect(page.locator('.entryLink')).toBeVisible();
   await other.getByLabel('Your answer').fill('second tab');
   await button(other, 'Save & exit').click();
+  await other.getByRole('button', { name: /Just save and exit/ }).click();
   await expect(other.getByText(/Another tab saved changes/)).toBeVisible();
   await page.reload();
   await page.locator('.entryLink').click();

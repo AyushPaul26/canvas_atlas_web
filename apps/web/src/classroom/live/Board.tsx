@@ -7,6 +7,7 @@ import { Earth } from '../Earth';
 import { SketchDiagram, SketchDrawing } from './Sketch';
 import { MathText } from './MathText';
 import { FractionStrips } from './FractionStrips';
+import { pressable } from './press';
 import { flag } from '../flags';
 
 type Props = {
@@ -121,13 +122,7 @@ export function Diagram({ r, cue, select }: { r: Reply; cue: number; select: Pro
           data-object={m.id}
           className="atlas-node"
           transform={'translate(' + x(m.column) + ' ' + y(m.row) + ')'}
-          onClick={() => select(m.label)}
-          tabIndex={0}
-          role="button"
-          aria-label={m.label}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') select(m.label);
-          }}
+          {...pressable(m.label, () => select(m.label))}
         >
           {m.shape !== 'text' && (
             <rect
@@ -168,15 +163,19 @@ function Square({ goal: g, frame: f, choose, patch }: Props) {
   const sideColor = match && focus === 'both' ? mint : blue;
   const visible = f.success || f.helped || !match || f.repairs > 0 || f.reply?.action === 'experiment';
   const layout = pairs(n).filter((v) => v > 1 || n < 9);
-  const select = (label: string) => ({
-    role: 'button',
-    tabIndex: 0,
-    'aria-label': label,
-    onClick: () => choose(label),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter') choose(label);
-    },
-  });
+  const select = (label: string) => pressable(label, () => choose(label));
+  // One tab stop for the whole grid; the arrow keys move between tiles (a roving tab index).
+  const [tile, setTile] = useState(0);
+  const tileName = (i: number) =>
+    'Tile ' + (i + 1) + ', row ' + (Math.floor(i / cols) + 1) + ', column ' + ((i % cols) + 1);
+  const moveTile = (e: React.KeyboardEvent<SVGElement>, i: number) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -i, End: n - 1 - i }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(n - 1, i + step));
+    setTile(next);
+    (e.currentTarget.ownerSVGElement?.querySelector('[data-tile="' + (next + 1) + '"]') as SVGElement | null)?.focus();
+  };
   return (
     <div className="square-lab">
       <svg
@@ -222,7 +221,15 @@ function Square({ goal: g, frame: f, choose, patch }: Props) {
                 stroke={fill}
                 fill={fill}
                 fillOpacity={fill === '#7298ca' ? 0.16 : 0.54}
-                onClick={() => choose('Tile ' + (i + 1) + ', row ' + (row + 1) + ', column ' + (col + 1))}
+                {...pressable(tileName(i), () => choose(tileName(i)))}
+                tabIndex={i === Math.min(tile, n - 1) ? 0 : -1}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    choose(tileName(i));
+                  } else moveTile(e, i);
+                }}
+                onFocus={() => setTile(i)}
               />
             );
           })
@@ -300,7 +307,7 @@ function Graph({ frame: f, choose, patch }: Props) {
           strokeWidth="4"
           points={points}
           fill="none"
-          onClick={() => choose('Parabola, c = ' + c)}
+          {...pressable('Parabola, c = ' + c, () => choose('Parabola, c = ' + c))}
         />
         {c >= 0 &&
           [...new Set([Math.sqrt(c), -Math.sqrt(c)])].map((x) => (
@@ -310,7 +317,7 @@ function Graph({ frame: f, choose, patch }: Props) {
               cy="190"
               r="8"
               fill="var(--gold)"
-              onClick={() => choose('Root at x = ' + x.toFixed(2))}
+              {...pressable('Root at x = ' + x.toFixed(2), () => choose('Root at x = ' + x.toFixed(2)))}
             />
           ))}
         <text x="25" y="54" fill="var(--ink)">

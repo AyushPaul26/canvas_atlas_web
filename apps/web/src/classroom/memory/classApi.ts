@@ -26,7 +26,7 @@ export type MemoryEvent = { kind: 'saved' | 'noticed' | 'mastered' | 'error'; te
 type State = {
   info?: ClassInfo;
   /** What memory brought back when the current lesson started. */
-  session?: { lesson: string; student: string; briefing: string; recall?: Recall };
+  session?: { lesson: string; student: string; studentId: string; briefing: string; recall?: Recall };
   events: MemoryEvent[];
 };
 
@@ -49,14 +49,27 @@ export function useMemory() {
 }
 /** The learning student, when memory is on and one is chosen. */
 export const learner = () => (state.info?.enabled ? state.info.current : null);
+/**
+ * The lessons that belong to whoever is learning now: the chosen student's, or the device learner's when nobody is
+ * chosen. Past results from one student must never plan another student's lesson.
+ */
+export const ownLessons = <T extends { learner?: string }>(lessons: T[]) => {
+  const id = learner()?.id;
+  return lessons.filter((l) => l.learner === id);
+};
 
 export async function loadClass() {
   if (!connected) return;
+  const before = learner()?.id;
+  let info: ClassInfo;
   try {
-    set({ info: await request<ClassInfo>('class') });
+    info = await request<ClassInfo>('class');
   } catch {
-    set({ info: { enabled: false, reason: 'Student memory needs the personal classroom server.' } });
+    info = { enabled: false, reason: 'Student memory needs the personal classroom server.' };
   }
+  // A different student: what memory brought back, and what it saved, belonged to the previous one.
+  const after = info.enabled ? info.current?.id : undefined;
+  set(after === before ? { info } : { info, session: undefined, events: [] });
   return state.info;
 }
 async function change<T>(url: string, body: unknown) {
@@ -95,7 +108,7 @@ export async function recallFor(kind: Goal['kind'] | '') {
 }
 export function showSession(lesson: string, briefing: string, recall?: Recall) {
   const student = learner();
-  if (student) set({ session: { lesson, student: student.name, briefing, recall }, events: [] });
+  if (student) set({ session: { lesson, student: student.name, studentId: student.id, briefing, recall }, events: [] });
 }
 
 /** After every answer: saved with the student's own words; a misconception or a mastery is reported back. */

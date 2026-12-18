@@ -29,6 +29,7 @@ import type { Account, Attempt, Lesson, Prefs, Stroke } from '../../../../packag
 import { modelId } from './live/ModelPicker';
 import { assisted, correct, cueAt, cueStart, duration, explain, initialModel } from './lessons';
 import { clipText, request, speak } from './store';
+import { Boundary } from './Boundary';
 import { Visual } from './Visual';
 import { Brand, Source } from './shared';
 import { prime, voiceTitle } from './speech';
@@ -187,24 +188,46 @@ export function Player({
     if (complete) play(false);
     patch({ elapsed: time });
   }, [phase, complete, active, focus, zoom, text, reason, question, alt]);
+  // The Earth animates here, in the player, and the lesson keeps its position every 2 s and when the animation
+  // stops. Writing every 40 ms frame into the lesson re-rendered the whole classroom 25 times a second.
+  const [animated, animate] = useState<Lesson['model'] | undefined>(undefined);
+  const pose = useRef<Lesson['model'] | undefined>(undefined);
   useEffect(() => {
     if (!animateEarth) return;
-    let prev = performance.now();
+    let prev = performance.now(),
+      saved = prev,
+      seen = previous.current.model;
+    pose.current = seen;
+    // A change made elsewhere since the last look (a step, a reset) wins over the animation's position.
+    const keep = () => {
+      const m = previous.current.model;
+      if (m === seen && pose.current && pose.current !== m) patch({ model: pose.current });
+      seen = previous.current.model;
+    };
     const timer = setInterval(() => {
       const now = performance.now(),
         dt = Math.min(100, now - prev) / 1000;
       prev = now;
-      const m = previous.current.model;
-      if (m.rotate || m.revolve)
-        patch({
-          model: {
-            ...m,
-            spin: (m.spin + (m.rotate ? dt / 6 : 0)) % 1,
-            orbit: (m.orbit + (m.revolve ? dt / 32 : 0)) % 1,
-          },
-        });
+      if (previous.current.model !== seen) pose.current = seen = previous.current.model;
+      const m = pose.current!;
+      if (!m.rotate && !m.revolve) return;
+      pose.current = {
+        ...m,
+        spin: (m.spin + (m.rotate ? dt / 6 : 0)) % 1,
+        orbit: (m.orbit + (m.revolve ? dt / 32 : 0)) % 1,
+      };
+      animate(pose.current);
+      if (now - saved > 2000) {
+        saved = now;
+        keep();
+      }
     }, 40);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      keep();
+      pose.current = undefined;
+      animate(undefined);
+    };
   }, [animateEarth]);
   useEffect(() => {
     if (!panel) return;
@@ -532,21 +555,23 @@ export function Player({
                   transform: 'scale(' + Math.min(zoom, 1) + ')',
                 }}
               >
-                <Visual
-                  step={step}
-                  model={model}
-                  phase={phase}
-                  alt={alt}
-                  reveal={solved || disclose}
-                  select={(label) => {
-                    select(label);
-                    stop();
-                  }}
-                  set={(m) => {
-                    patch({ model: { ...previous.current.model, ...m } });
-                    if (step.visual === 'earth') experiment(true);
-                  }}
-                />
+                <Boundary label="visual" reset={step}>
+                  <Visual
+                    step={step}
+                    model={animated ?? model}
+                    phase={phase}
+                    alt={alt}
+                    reveal={solved || disclose}
+                    select={(label) => {
+                      select(label);
+                      stop();
+                    }}
+                    set={(m) => {
+                      patch({ model: { ...(pose.current ?? previous.current.model), ...m } });
+                      if (step.visual === 'earth') experiment(true);
+                    }}
+                  />
+                </Boundary>
                 <svg
                   className={'ink ' + tool}
                   viewBox="0 0 1000 600"

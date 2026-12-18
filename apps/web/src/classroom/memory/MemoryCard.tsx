@@ -7,7 +7,7 @@ export function MemoryCard({ lesson }: { lesson: string }) {
   const { info, session, events } = useMemory();
   const student = info?.enabled ? info.current : null;
   if (!student) return null;
-  const mine = session?.lesson === lesson ? session : undefined;
+  const mine = session?.lesson === lesson && session.studentId === student.id ? session : undefined;
   return (
     <div className="memory-card">
       <details open={!!mine?.recall}>

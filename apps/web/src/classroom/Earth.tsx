@@ -99,6 +99,9 @@ export function Earth({ model, set, select }: Props) {
         clouds.material.alphaMap?.dispose();
         sprite.material.map?.dispose();
         renderer.dispose();
+        // Browsers allow only a few live WebGL contexts. Release this one now (the next 3D view gets a new canvas),
+        // rather than waiting for garbage collection after repeated 2D/3D switches (audit S19).
+        renderer.forceContextLoss();
       };
       const loader = new THREE.TextureLoader();
       const [map, mask] = await Promise.all(

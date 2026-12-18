@@ -125,6 +125,8 @@ export const lessonSchema = z
     workspaces: z.record(z.string(), workspaceSchema).optional(),
     /** The reel and notes last made from this lesson. */
     study: keptStudySchema.optional(),
+    /** The class student (student memory) who took this lesson. Absent for the device's own learner. */
+    learner: z.string().max(80).optional(),
   })
   .refine((s) => s.index < s.plan.steps.length, 'Invalid step')
   .refine(

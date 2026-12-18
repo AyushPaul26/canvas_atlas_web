@@ -87,6 +87,53 @@ function idb(kind: 'put' | 'get' | 'delete', value?: Library): Promise<Library |
  * The saved library, with any lesson this version cannot open moved aside (kept in the database, never deleted), and
  * whether a later version wrote it.
  */
+// After a crash, the open work is kept in this tab's session storage and recovered on reload. Tab-only work would
+// otherwise be lost with the page.
+const RESCUE = 'atlas-rescue';
+let rescueSource: (() => Library) | undefined;
+export const keepForRescue = (source: () => Library) => {
+  rescueSource = source;
+};
+export function rescue() {
+  try {
+    const library = rescueSource?.();
+    if (library) sessionStorage.setItem(RESCUE, JSON.stringify(library));
+  } catch {
+    // Too large for session storage, or storage is blocked: nothing more can be kept.
+  }
+}
+/** The work kept by a crash in this tab, once. Lessons edited more recently than the saved copy win. */
+export function recoverRescue(library: Library, fromStorage: boolean): Library | undefined {
+  let raw: string | null;
+  try {
+    raw = sessionStorage.getItem(RESCUE);
+    sessionStorage.removeItem(RESCUE);
+  } catch {
+    return;
+  }
+  if (!raw) return;
+  let kept: Library;
+  try {
+    kept = salvageLibrary(JSON.parse(raw), blank).library;
+  } catch {
+    return;
+  }
+  const lessons = new Map(library.lessons.map((l) => [l.id, l]));
+  let changed = false;
+  for (const l of kept.lessons) {
+    const saved = lessons.get(l.id);
+    if (!saved || l.touched > saved.touched) {
+      lessons.set(l.id, l);
+      changed = true;
+    }
+  }
+  if (!changed && fromStorage) return;
+  return {
+    ...library,
+    prefs: fromStorage ? library.prefs : kept.prefs,
+    lessons: [...lessons.values()].sort((a, b) => b.touched - a.touched).slice(0, 40),
+  };
+}
 export async function loadLocal() {
   if (localStorage.getItem(key) !== 'yes') {
     loadedVersion = 0;

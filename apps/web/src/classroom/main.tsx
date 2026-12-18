@@ -36,11 +36,14 @@ import {
   clearLocal,
   clipText,
   connected,
+  keepForRescue,
   loadLocal,
   openMaterial,
+  recoverRescue,
   request,
   saveLocal,
 } from './store';
+import { Boundary } from './Boundary';
 import { catalogue, getSample, newLesson, readingPlan } from './lessons';
 import { Brand, Modal, Source, VoiceOptions } from './shared';
 import { Recap, Roadmap, Syllabus, Universe } from './Workspace';
@@ -54,7 +57,7 @@ import { PhotoCrop } from './PhotoCrop';
 import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
 import { ClassPage } from './memory/ClassPage';
 import { LearnerChip } from './memory/MemoryCard';
-import { loadClass, recallFor, showSession, useMemory } from './memory/classApi';
+import { learner, loadClass, ownLessons, recallFor, showSession, useMemory } from './memory/classApi';
 import { studySchema, type KeptStudy } from '../../../../packages/protocol/src/study';
 import { lessonStudy, mixQuiz, studyContext, studyKey } from './study/pack';
 import { Reel } from './study/Reel';
@@ -226,7 +229,8 @@ function App() {
     async function init() {
       let lib = blank(),
         signin = false,
-        warning = '';
+        warning = '',
+        fromStorage = false;
       const error = new URLSearchParams(location.search).get('error');
       const message =
         error &&
@@ -248,6 +252,7 @@ function App() {
           const result = await request<{ library: Library | null; version: number }>('library');
           const opened = salvageLibrary(result.library ?? blank(), blank);
           lib = opened.library;
+          fromStorage = !!result.library;
           // The server still holds lessons this version cannot open. Saving would replace them, so it waits for a reload.
           if (opened.setAside.length || opened.newer) {
             allowedSave.current = false;
@@ -264,6 +269,7 @@ function App() {
           const local = await loadLocal();
           if (local) {
             lib = local.library;
+            fromStorage = true;
             persist(true);
             if (local.newer) {
               allowedSave.current = false;
@@ -300,9 +306,15 @@ function App() {
         allowedSave.current = false;
         say('Saved data could not be loaded. You can work in this tab. Reload to reconnect before saving.');
       }
+      // Saved as loaded: recovered work then counts as unsaved, so it is saved (or protected on leaving) as usual.
+      lastSave.current = JSON.stringify(lib);
+      const recovered = recoverRescue(lib, fromStorage);
+      if (recovered) {
+        lib = recovered;
+        warning = 'Canvas Atlas recovered the work you had open before an error.';
+      }
       store(lib);
       memory.current = lib;
-      lastSave.current = JSON.stringify(lib);
       restore(lib, signin);
       load(false);
       if (message && !signin) say(message);
@@ -347,6 +359,8 @@ function App() {
         if (!remote) persist(false);
       });
   }
+  // If the classroom crashes, the boundary keeps this tab's open work for the reload.
+  useEffect(() => keepForRescue(() => memory.current), []);
   const latestFlush = useRef(flush);
   latestFlush.current = flush;
   const autosave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -457,6 +471,11 @@ function App() {
     generation.current = ctl;
     try {
       let lesson: Lesson;
+      // Checked first, so a full library never spends plan allowance on a lesson it cannot keep.
+      if (data.lessons.length >= 40)
+        throw Error('Your library has 40 lessons. Delete a lesson before adding another.');
+      // Only this learner's past lessons plan the next one.
+      const mine = ownLessons(data.lessons);
       if (doc && account && !account.local && !account.storage)
         throw Error('Private files are unavailable. Remove the attachment before starting a lesson.');
       if (doc && shareRequired && !permit) throw Error('Confirm sharing the selected material for this lesson.');
@@ -470,7 +489,7 @@ function App() {
       if (guided || (memoryHere && (!live || demo) && !doc && subject && !forceSample)) {
         const outline = guidedOutline(
           earthView ? 'Earth · ' + question : question || topic,
-          data.lessons,
+          mine,
           remembered?.recall,
         );
         lesson = newLesson(asPlan(outline), subject, question || topic);
@@ -493,7 +512,7 @@ function App() {
           throw Error('Check the transcription and confirm it before creating your lesson.');
 
         wait('Planning your lesson');
-        const previous = progress(data.lessons, subject || question || topic).slice(0, 4);
+        const previous = progress(mine, subject || question || topic).slice(0, 4);
         const selected = modelId(account, prefs.ai);
         const result = await request<{ modelUse?: unknown; outline: unknown }>(
           'ai',
@@ -571,7 +590,7 @@ function App() {
         if (found) lesson = newLesson(found.plan, found.topic, question || topic, doc);
         else lesson = newLesson(practice!, 'reading', question || 'Read my material', doc, 'reading');
         if (earthSpin !== undefined) lesson.model.spin = earthSpin;
-        const prior = data.lessons.find((l) => l.topic === lesson.topic && l.done && l.mode === 'sample');
+        const prior = mine.find((l) => l.topic === lesson.topic && l.done && l.mode === 'sample');
         if (prior) {
           const next = lesson.plan.steps.findIndex(
             (s) => !prior.attempts[s.id]?.some((a) => a.correct && !a.hinted),
@@ -583,9 +602,9 @@ function App() {
               '”. Start there from the list or review from the beginning.';
         }
       }
-      if (data.lessons.length >= 40)
-        throw Error('Your library has 40 lessons. Delete a lesson before adding another.');
       if (ctl.signal.aborted) return;
+      const who = learner();
+      if (who) lesson.learner = who.id;
       if (remembered) showSession(lesson.id, remembered.briefing, remembered.recall);
       replace(lesson);
       route('roadmap', lesson.id);
@@ -1576,4 +1595,8 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById('classroom')!).render(<App />);
+createRoot(document.getElementById('classroom')!).render(
+  <Boundary label="classroom" whole>
+    <App />
+  </Boundary>,
+);
