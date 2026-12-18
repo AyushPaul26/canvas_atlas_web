@@ -1,3 +1,4 @@
+import { experimentNow } from './experiment-state';
 import { useEffect, useRef, useState } from 'react';
 import type { Lesson } from '../../../../../packages/protocol/src/classroom';
 import {
@@ -321,6 +322,8 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
             .filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
             .map((m) => [m.id, m.label]),
           experiment: l.model,
+          // The scene's graph or mechanics experiment as the student sees it now: slider values and readings.
+          sceneExperiment: experimentNow(),
           pins: f.pins,
           origin: t.origin,
           recent: t.log.slice(-5).map((e) => ({

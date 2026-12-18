@@ -166,6 +166,8 @@ const frameSchema = z.object({
   method: eventSchema.shape.method,
   pins: z.array(z.string().max(300)).max(4).optional(),
   crop: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
+  /** Slider values the student set on the scene's experiment. */
+  controls: z.record(z.string().max(36), z.number().finite()).optional(),
 });
 export type Frame = z.infer<typeof frameSchema>;
 export const tutorSchema = z.object({

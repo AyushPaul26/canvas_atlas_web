@@ -662,14 +662,23 @@
 
 /* Scene board (flag: richBoard): objects the tutor moves and reveals in time with its voice. */
 .scene-board {
-  display: grid;
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 .scene-board > svg {
+  flex: 1 1 auto;
   width: 100%;
-  height: auto;
+  min-height: 0;
   overflow: visible;
+}
+/* Beside an experiment, the drawing is a strip and the experiment takes the rest of the board. */
+.scene-board.with-experiment > svg {
+  flex: 0 1 auto;
+  max-height: 26%;
 }
 .ink-board .scene-item.lit {
   opacity: 1;
@@ -685,4 +694,90 @@
   height: 100%;
   font-family: var(--hand);
   white-space: nowrap;
+}
+
+/* Experiments on the scene board: an explorable graph or a mechanics experiment, with shared sliders. */
+.experiment {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.graph-stage,
+.physics-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--base) 70%, transparent);
+}
+.graph-stage-board {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 140px;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+}
+.graph-stage-board svg {
+  display: block;
+  max-width: 100%;
+}
+.physics-board {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 120px;
+}
+.physics-board [role='button'] {
+  cursor: pointer;
+}
+.physics-board [role='button']:focus-visible {
+  outline: 2px solid var(--gold);
+}
+.physics-label {
+  fill: var(--ink);
+  font-family: var(--hand);
+}
+.experiment-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--muted);
+  font-size: 0.86em;
+  font-variant-numeric: tabular-nums;
+}
+.experiment-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.experiment-key i {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+.experiment-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.experiment-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.experiment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.experiment-note {
+  color: var(--muted);
 }

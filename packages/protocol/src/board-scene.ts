@@ -2,6 +2,8 @@
 // it speaks. Adapted from the desktop engine's validated entities and visual cues (`visuals.ts`, `core.ts`), in a
 // compact form the model can write in one teaching turn. Everything is data: no code, markup or URLs.
 import { z } from 'zod';
+import { mathModelSchema, validateMathBindings, type MathModel } from './math-model.ts';
+import { readExpression } from './expression.ts';
 
 export const SCENE_LIMITS = Object.freeze({ objects: 40, actions: 48, points: 48, controls: 6 });
 /** The logical board: 900 × 450, the same as today's sketches. Motion may leave it a little. */
@@ -97,7 +99,7 @@ export const sceneControlSchema = z
     label: z.string().trim().min(1).max(48),
     min: z.number().finite().min(-100000).max(100000),
     max: z.number().finite().min(-100000).max(100000),
-    step: z.number().finite().positive().max(10000).default(1),
+    step: z.number().finite().positive().max(10000).nullish(),
     value: z.number().finite().min(-100000).max(100000),
     unit: z.string().max(12).nullish(),
   })
@@ -105,11 +107,233 @@ export const sceneControlSchema = z
   .refine((c) => c.min < c.max && c.value >= c.min && c.value <= c.max, 'A control needs min < max and a value in range.');
 export type SceneControl = z.infer<typeof sceneControlSchema>;
 
+/**
+ * A graph the student can explore: functions of x (and time t), points that may be dragged through controls, and
+ * vectors between points. Expressions are plain maths using x, t and the scene's control IDs ("a*x^2 - c").
+ * Run by the desktop maths engine (`createMathModelSession`) and drawn with JSXGraph.
+ */
+const expression = z.string().trim().min(1).max(160);
+const finite = z.number().finite().min(-1_000_000).max(1_000_000);
+export const sceneGraphSchema = z
+  .object({
+    left: finite,
+    right: finite,
+    bottom: finite,
+    top: finite,
+    xLabel: z.string().max(40).nullish(),
+    yLabel: z.string().max(40).nullish(),
+    plots: z
+      .array(
+        z
+          .object({ id, label: z.string().max(60).nullish(), y: expression, from: finite.nullish(), to: finite.nullish() })
+          .strict(),
+      )
+      .max(6)
+      .default([]),
+    points: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().max(60).nullish(),
+            x: expression,
+            y: expression,
+            /** Controls a drag sets; the dragged coordinate must be exactly that control's name. */
+            dragX: id.nullish(),
+            dragY: id.nullish(),
+          })
+          .strict(),
+      )
+      .max(8)
+      .default([]),
+    vectors: z
+      .array(z.object({ id, label: z.string().max(60).nullish(), from: id, to: id }).strict())
+      .max(6)
+      .default([]),
+  })
+  .strict();
+export type SceneGraph = z.infer<typeof sceneGraphSchema>;
+
+// The desktop physics model (physics-model.ts), restated here so the server can validate it without the desktop
+// contracts. Bodies are in metres; y grows downward; gravity is in m/s².
+const bodyId = z.string().min(1).max(80).regex(/^[A-Za-z][\w.-]*$/);
+const metres = z.number().finite().min(-100).max(100);
+const size = z.number().finite().min(0.01).max(50);
+export const physicsTargets = {
+  gravityX: [-50, 50],
+  gravityY: [-50, 50],
+  mass: [0.01, 1000],
+  friction: [0, 1],
+  restitution: [0, 1],
+  velocityX: [-100, 100],
+  velocityY: [-100, 100],
+  forceX: [-1000, 1000],
+  forceY: [-1000, 1000],
+} as const;
+export const scenePhysicsSchema = z
+  .object({
+    pixelsPerMeter: z.number().finite().min(10).max(300).default(80),
+    gravity: z
+      .object({ x: z.number().finite().min(-50).max(50), y: z.number().finite().min(-50).max(50) })
+      .strict()
+      .default({ x: 0, y: 9.81 }),
+    bodies: z
+      .array(
+        z
+          .object({
+            id: bodyId,
+            shape: z.enum(['circle', 'rect']),
+            x: metres,
+            y: metres,
+            radius: size.optional(),
+            width: size.optional(),
+            height: size.optional(),
+            mass: z.number().finite().min(0.01).max(1000).default(1),
+            vx: z.number().finite().min(-100).max(100).default(0),
+            vy: z.number().finite().min(-100).max(100).default(0),
+            angle: z.number().finite().min(-Math.PI * 2).max(Math.PI * 2).default(0),
+            angularVelocity: z.number().finite().min(-100).max(100).default(0),
+            friction: z.number().finite().min(0).max(1).default(0.1),
+            frictionAir: z.number().finite().min(0).max(1).default(0),
+            restitution: z.number().finite().min(0).max(1).default(0.5),
+            isStatic: z.boolean().default(false),
+            color: z.string().regex(/^#[\da-fA-F]{6}$/).default('#7775E7'),
+            label: z.string().max(80).optional(),
+          })
+          .strict()
+          .refine(
+            (b) => (b.shape === 'circle' ? !!b.radius && !b.width && !b.height : !!b.width && !!b.height && !b.radius),
+            'A circle needs only its radius; a rect needs only width and height.',
+          ),
+      )
+      .min(1)
+      .max(32),
+    joints: z
+      .array(
+        z
+          .object({
+            id: bodyId,
+            bodyA: bodyId,
+            bodyB: bodyId.optional(),
+            pointA: z.object({ x: metres, y: metres }).strict().optional(),
+            pointB: z.object({ x: metres, y: metres }).strict().optional(),
+            length: z.number().finite().min(0).max(200).optional(),
+            stiffness: z.number().finite().min(0).max(1).default(1),
+            damping: z.number().finite().min(0).max(1).default(0),
+          })
+          .strict(),
+      )
+      .max(32)
+      .default([]),
+    bindings: z
+      .array(
+        z
+          .object({
+            controlId: z.string().min(1).max(160).regex(/^[\w:.-]+$/),
+            target: z.enum(Object.keys(physicsTargets) as [keyof typeof physicsTargets, ...(keyof typeof physicsTargets)[]]),
+            bodyId: bodyId.optional(),
+          })
+          .strict(),
+      )
+      .max(32)
+      .default([]),
+  })
+  .strict();
+export type ScenePhysics = z.infer<typeof scenePhysicsSchema>;
+
+/** A slider's step: as written, or a round hundredth of its range (0.2 for 0 to 20). */
+export function stepOf(c: Pick<SceneControl, 'min' | 'max' | 'step'>) {
+  if (c.step) return c.step;
+  const raw = (c.max - c.min) / 100,
+    power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].find((m) => m * power >= raw)! * power;
+}
+/** Whether a value sits on the slider's steps; a range input would move it to the nearest one otherwise. */
+export const onStep = (c: Pick<SceneControl, 'min' | 'max' | 'step'>, value: number) => {
+  const n = (value - c.min) / stepOf(c);
+  return Math.abs(n - Math.round(n)) < 1e-6;
+};
+
+/** The scene's sliders as the desktop engine's controls. */
+export const engineControls = (controls: SceneControl[]) =>
+  controls.map((c) => ({
+    id: c.id,
+    label: c.label,
+    type: 'slider' as const,
+    value: c.value,
+    min: c.min,
+    max: c.max,
+    // The engine rounds inputs to its step: a value off the steps keeps exact input instead.
+    ...(onStep(c, c.value) ? { step: stepOf(c) } : {}),
+    ...(c.unit ? { unit: c.unit } : {}),
+  }));
+
+/** The desktop maths model for a scene graph. Throws with a readable reason when it cannot be built. */
+export function graphModel(graph: SceneGraph, controls: SceneControl[]): MathModel {
+  const names = new Set(controls.map((c) => c.id));
+  const model = mathModelSchema.parse({
+    version: 1,
+    kind: 'math',
+    bounds: { left: graph.left, right: graph.right, bottom: graph.bottom, top: graph.top },
+    axes: {
+      ...(graph.xLabel ? { xLabel: graph.xLabel } : {}),
+      ...(graph.yLabel ? { yLabel: graph.yLabel } : {}),
+    },
+    plots: graph.plots.map((p) => ({
+      id: p.id,
+      ...(p.label ? { label: p.label } : {}),
+      expression: readExpression(p.y, names),
+      domain: { min: p.from ?? graph.left, max: p.to ?? graph.right },
+      samples: 200,
+    })),
+    points: graph.points.map((p) => ({
+      id: p.id,
+      ...(p.label ? { label: p.label } : {}),
+      x: readExpression(p.x, names, true),
+      y: readExpression(p.y, names, true),
+      ...(p.dragX || p.dragY
+        ? { drag: { ...(p.dragX ? { xControl: p.dragX } : {}), ...(p.dragY ? { yControl: p.dragY } : {}) } }
+        : {}),
+    })),
+    vectors: graph.vectors.map((v) => ({ id: v.id, ...(v.label ? { label: v.label } : {}), from: v.from, to: v.to })),
+  });
+  validateMathBindings(model, engineControls(controls));
+  return model;
+}
+
+/** Every physics control must be a slider within the physical range of what it sets (as the desktop requires). */
+export function checkPhysics(physics: ScenePhysics, controls: SceneControl[]) {
+  const bodies = new Map(physics.bodies.map((b) => [b.id, b]));
+  if (bodies.size !== physics.bodies.length) throw Error('Physics bodies need unique IDs.');
+  for (const j of physics.joints)
+    if (!bodies.has(j.bodyA) || (j.bodyB && !bodies.has(j.bodyB)) || j.bodyA === j.bodyB)
+      throw Error('A joint must connect two different bodies.');
+  const used = new Set<string>();
+  for (const b of physics.bindings) {
+    const control = controls.find((c) => c.id === b.controlId);
+    if (!control) throw Error('A physics binding uses an unknown control: ' + b.controlId);
+    const [min, max] = physicsTargets[b.target];
+    if (control.min < min || control.max > max)
+      throw Error(b.controlId + ' must stay between ' + min + ' and ' + max + ' for ' + b.target + '.');
+    const gravity = b.target === 'gravityX' || b.target === 'gravityY';
+    if (gravity ? b.bodyId !== undefined : !b.bodyId || !bodies.has(b.bodyId) || bodies.get(b.bodyId)!.isStatic)
+      throw Error('A physics binding needs a moving body (or none, for gravity).');
+    if (used.has(b.target + ':' + (b.bodyId ?? ''))) throw Error('Two controls set the same physics value.');
+    used.add(b.target + ':' + (b.bodyId ?? ''));
+  }
+  const bound = new Set(physics.bindings.map((b) => b.controlId));
+  if (controls.some((c) => !bound.has(c.id))) throw Error('Every control in a physics scene must set a physics value.');
+}
+
 export const boardSceneSchema = z
   .object({
     objects: z.array(sceneObjectSchema).max(SCENE_LIMITS.objects).default([]),
     actions: z.array(sceneActionSchema).max(SCENE_LIMITS.actions).default([]),
     controls: z.array(sceneControlSchema).max(SCENE_LIMITS.controls).default([]),
+    /** An explorable graph, run by the maths engine. */
+    graph: sceneGraphSchema.nullish(),
+    /** A mechanics experiment, run by the physics engine. */
+    physics: scenePhysicsSchema.nullish(),
   })
   .strict()
   .superRefine((s, c) => {
@@ -123,6 +347,13 @@ export const boardSceneSchema = z
     for (const a of s.actions) {
       if (a.do === 'set' ? !controls.has(a.target ?? '') : a.target && !ids.has(a.target))
         c.addIssue({ code: 'custom', message: a.do + ' refers to an unknown ' + (a.do === 'set' ? 'control' : 'object') + ': ' + a.target });
+    }
+    if (s.graph && s.physics) c.addIssue({ code: 'custom', message: 'A scene has a graph or a physics experiment, not both.' });
+    try {
+      if (s.graph) graphModel(s.graph, s.controls);
+      if (s.physics) checkPhysics(s.physics, s.controls);
+    } catch (e) {
+      c.addIssue({ code: 'custom', message: e instanceof z.ZodError ? 'Invalid graph: ' + e.issues[0]?.message : (e as Error).message });
     }
   });
 export type BoardScene = z.infer<typeof boardSceneSchema>;

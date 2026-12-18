@@ -69,7 +69,7 @@ export const orbitReply = {
   },
 };
 
-async function teach(page: Page, reply: unknown, events: { kind: string; focus: string }[]) {
+async function teach(page: Page, reply: unknown, events: { kind: string; focus: string; context?: string }[]) {
   const server = await createServer({
     configFile: fileURLToPath(new URL('../../apps/web/vite.config.ts', import.meta.url)),
     mode: 'connected',
@@ -78,9 +78,13 @@ async function teach(page: Page, reply: unknown, events: { kind: string; focus: 
   await server.listen();
   await page.route('**/api/capabilities*', (route) => route.fulfill({ json: capabilities }));
   await page.route('**/api/ai', async (route) => {
-    const { task, command } = route.request().postDataJSON() as { task: string; command?: Command };
+    const { task, command, context } = route.request().postDataJSON() as {
+      task: string;
+      command?: Command;
+      context?: string;
+    };
     if (!command) return route.fulfill({ json: { outline, modelUse: { requested: 'first' } } });
-    events.push({ kind: command.event.kind, focus: command.frame.focus });
+    events.push({ kind: command.event.kind, focus: command.frame.focus, context });
     const result = { reply, modelUse: { requested: 'first' }, key: command.key, revision: command.revision + 1 };
     void task;
     return route.fulfill({
@@ -143,6 +147,97 @@ test('with the switch off, the classroom keeps the earlier board', async ({ page
   try {
     await expect(page.getByLabel('Live sketch')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Teaching board' })).toHaveCount(0);
+  } finally {
+    await server.close();
+  }
+});
+
+const turn = (extra: object) => ({
+  action: 'experiment',
+  question: 'What do you notice?',
+  verdict: 'unassessed',
+  why: 'Try it yourself.',
+  cues: [{ say: 'Move the slider and watch.' }, { say: 'Then tell me what changed.' }],
+  marks: [],
+  ...extra,
+});
+
+test('a graph the tutor designs can be explored, and the tutor sees the values', async ({ page }) => {
+  test.setTimeout(60000);
+  const events: { kind: string; focus: string; context?: string }[] = [];
+  const reply = turn({
+    scene: {
+      objects: [],
+      controls: [
+        { id: 'c', label: 'c', min: -9, max: 9, value: 4 },
+        { id: 'h', label: 'Point x', min: -4, max: 4, value: 1, step: 0.5 },
+      ],
+      graph: {
+        left: -5,
+        right: 5,
+        bottom: -10,
+        top: 10,
+        plots: [{ id: 'curve', label: 'y = x² − c', y: 'x^2 - c' }],
+        points: [{ id: 'p', label: 'P', x: 'h', y: 'h^2 - c', dragX: 'h' }],
+      },
+      actions: [{ do: 'set', target: 'c', value: 1, cue: 1, ms: 0 }],
+    },
+  });
+  const server = await teach(page, reply, events);
+  try {
+    const graph = page.getByRole('region', { name: 'Interactive graph' });
+    await expect(graph.locator('svg').first()).toBeVisible();
+    // The tutor sets c to 1 as it says the second sentence; the point follows.
+    await expect(graph.getByText('P (1, 0)')).toBeVisible({ timeout: 10000 });
+    await page.getByLabel('c', { exact: true }).fill('5');
+    await expect(graph.getByText('P (1, -4)')).toBeVisible();
+    await page.getByRole('button', { name: /Check my change/ }).click();
+    await expect.poll(() => events.find((e) => e.kind === 'experiment')?.context ?? '').toContain('"c":5');
+    const context = JSON.parse(events.find((e) => e.kind === 'experiment')!.context!);
+    expect(context.sceneExperiment).toMatchObject({ kind: 'graph', controls: { c: 5, h: 1 }, readings: { 'p.y': -4 } });
+    if (process.env.ATLAS_SHOTS) await page.screenshot({ path: process.env.ATLAS_SHOTS + '/graph.png' });
+  } finally {
+    await server.close();
+  }
+});
+
+test('a mechanics experiment runs, pauses and reports what the student sees', async ({ page }) => {
+  test.setTimeout(60000);
+  const events: { kind: string; focus: string; context?: string }[] = [];
+  const reply = turn({
+    scene: {
+      objects: [{ id: 'title', kind: 'text', label: 'Falling ball', text: 'Drop the ball', x: 450, y: 40 }],
+      controls: [{ id: 'g', label: 'Gravity', min: 0, max: 20, value: 9.8, unit: 'm/s²' }],
+      physics: {
+        bodies: [
+          { id: 'ground', shape: 'rect', x: 5, y: 6, width: 12, height: 0.4, isStatic: true, color: '#5b6b80' },
+          { id: 'ball', shape: 'circle', x: 5, y: 1, radius: 0.4, restitution: 0.6, label: 'Ball' },
+        ],
+        bindings: [{ controlId: 'g', target: 'gravityY' }],
+      },
+    },
+  });
+  const server = await teach(page, reply, events);
+  try {
+    const stage = page.getByRole('region', { name: 'Mechanics experiment' });
+    const ball = stage.locator('[data-body="ball"] circle');
+    await expect(ball).toBeVisible();
+    await expect(stage.getByRole('button', { name: 'Ball', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Gravity')).toHaveValue('9.8');
+    const y0 = Number(await ball.getAttribute('cy'));
+    await expect.poll(async () => Number(await ball.getAttribute('cy')), { timeout: 8000 }).toBeGreaterThan(y0 + 40);
+    if (process.env.ATLAS_SHOTS) await page.screenshot({ path: process.env.ATLAS_SHOTS + '/physics.png' });
+    await stage.getByRole('button', { name: 'Pause experiment' }).click();
+    // A frame already on its way from the worker may land just after the click; then the board holds still.
+    await page.waitForTimeout(300);
+    const held = await ball.getAttribute('cy');
+    await page.waitForTimeout(500);
+    expect(await ball.getAttribute('cy')).toBe(held);
+    await page.getByRole('button', { name: /Check my change/ }).click();
+    await expect.poll(() => events.find((e) => e.kind === 'experiment')?.context ?? '').toContain('ball.vy_m_s');
+    const context = JSON.parse(events.find((e) => e.kind === 'experiment')!.context!);
+    expect(context.sceneExperiment.kind).toBe('physics');
+    expect(context.sceneExperiment.readings.time_s).toBeGreaterThan(0);
   } finally {
     await server.close();
   }

@@ -2,7 +2,7 @@
 // voice. The picture comes from `sceneFrame` (packages/scene/src/board-timeline.ts) at the narration's position, so
 // pausing holds it, and replaying or reopening the lesson shows the same board. Every object is a button: clicking it
 // asks about it. Adapted from the desktop SceneCanvas and timeline.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import rough from 'roughjs';
 import type { BoardScene, SceneObject } from '../../../../../packages/protocol/src/board-scene';
 import { BOARD } from '../../../../../packages/protocol/src/board-scene';
@@ -19,6 +19,8 @@ import { seedOf } from './Sketch';
 import { MathText } from './MathText';
 import { pressable } from './press';
 import { flag } from '../flags';
+import { Experiment } from './Experiment';
+import { clearExperiment } from './experiment-state';
 
 /** What the narrator reports: the sentence it is speaking and its position in the audio. */
 export type Narration = { cue: number; seconds: number; duration: number; aside: boolean };
@@ -34,8 +36,9 @@ type Props = {
   playing: boolean;
   paused: boolean;
   select: (label: string) => void;
-  /** Rendered under the board, given the live control values (sliders, experiment readouts). */
-  children?: (frame: SceneFrame) => ReactNode;
+  /** Slider values the student set earlier on this board (kept in the lesson), and where to keep new ones. */
+  stored?: Record<string, number>;
+  store?: (values: Record<string, number>) => void;
 };
 
 const generator = rough.generator();
@@ -195,7 +198,37 @@ function SceneItem({ s, order, select }: { s: ObjectState; order: number; select
   );
 }
 
-export function SceneBoard({ scene, sentences, cue, aside, narration, playing, paused, select, children }: Props) {
+/** The area the scene's objects cover (at their written positions and along their paths), with a margin. */
+function extent(scene: BoardScene) {
+  const xs: number[] = [],
+    ys: number[] = [];
+  for (const o of scene.objects) {
+    const half = o.kind === 'text' || o.kind === 'equation' ? (o.text ?? o.label).length * (o.size ?? 24) * 0.32 : 0;
+    const r = o.r ?? (o.kind === 'dot' ? 7 : 0),
+      w = o.w ?? 0,
+      h = o.h ?? 0;
+    const [x0, y0] = o.kind === 'rect' ? [o.x + w / 2, o.y + h / 2] : [o.x, o.y];
+    xs.push(x0 - r - half - w / 2, x0 + r + half + w / 2);
+    ys.push(y0 - r - h / 2 - (half ? (o.size ?? 24) : 0), y0 + r + h / 2 + (half ? (o.size ?? 24) * 0.6 : 0));
+    for (const [px, py] of o.points ?? []) {
+      xs.push(px + o.x);
+      ys.push(py + o.y);
+    }
+  }
+  for (const a of scene.actions)
+    for (const [px, py] of a.points ?? (a.to ? [a.to] : [])) {
+      xs.push(px);
+      ys.push(py);
+    }
+  if (!xs.length) return undefined;
+  const left = Math.min(...xs) - 30,
+    top = Math.min(...ys) - 24,
+    w = Math.max(320, Math.max(...xs) + 30 - left),
+    h = Math.max(70, Math.max(...ys) + 24 - top);
+  return [left, top, w, h].map((v) => +v.toFixed(1)).join(' ');
+}
+
+export function SceneBoard({ scene, sentences, cue, aside, narration, playing, paused, select, stored, store }: Props) {
   const reduced = useMemo(reducedMotion, []);
   const order = useMemo(() => actionOrder(scene), [scene]);
   // When each action fired, on a clock that stops while the lesson is paused.
@@ -252,7 +285,8 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
       if (!live) return;
       const next = evaluate();
       setFrame(next);
-      if (next.pending || playing) raf = requestAnimationFrame(tick);
+      // Only while something is still to happen: an action not yet fired, or a motion still running.
+      if (next.pending) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => {
@@ -261,39 +295,77 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
     };
   }, [scene, cue, playing, paused]);
 
+  // The shared sliders: the tutor's `set` actions and the student's own changes. The later one wins. Values kept
+  // from an earlier visit count as older than anything the tutor does now.
+  const [student, setStudent] = useState<Record<string, { value: number; at: number }>>({});
+  useEffect(() => {
+    setStudent(Object.fromEntries(Object.entries(stored ?? {}).map(([id, value]) => [id, { value, at: 0 }])));
+    return clearExperiment;
+  }, [scene]);
+  const raw = Object.fromEntries(
+    scene.controls.map((c) => {
+      const mine = student[c.id],
+        index = frame.controlActions[c.id];
+      const tutor = index === undefined ? -Infinity : (firedAt.current.get(index) ?? -Infinity);
+      const value = mine && mine.at >= tutor ? mine.value : frame.controls[c.id];
+      return [c.id, Math.max(c.min, Math.min(c.max, value))];
+    }),
+  );
+  const key = JSON.stringify(raw);
+  const values = useMemo(() => raw, [key]);
+  const keep = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(keep.current), []);
+  const change = (next: Record<string, number>) => {
+    const at = now();
+    setStudent((prior) => {
+      const merged = { ...prior, ...Object.fromEntries(Object.entries(next).map(([id, value]) => [id, { value, at }])) };
+      clearTimeout(keep.current);
+      keep.current = setTimeout(
+        () => store?.(Object.fromEntries(Object.entries(merged).map(([id, v]) => [id, v.value]))),
+        400,
+      );
+      return merged;
+    });
+  };
+
   const { camera } = frame;
   let rank = 0;
+  const experiment = !!(scene.graph || scene.physics || scene.controls.length);
+  // Beside an experiment the drawing is a strip, cropped to its own objects.
+  const box = useMemo(() => (experiment ? extent(scene) : undefined), [scene, experiment]);
   return (
-    <div className="scene-board">
-      <svg
-        viewBox={'0 0 ' + BOARD.width + ' ' + BOARD.height}
-        role="group"
-        aria-label="Teaching board"
-        className="lesson-art live-sketch ink-board"
-      >
-        <g
-          transform={
-            'translate(' +
-            BOARD.width / 2 +
-            ' ' +
-            BOARD.height / 2 +
-            ') scale(' +
-            camera.zoom +
-            ') translate(' +
-            -camera.x +
-            ' ' +
-            -camera.y +
-            ')'
-          }
+    <div className={'scene-board' + (experiment ? ' with-experiment' : '')}>
+      {scene.objects.length > 0 && (
+        <svg
+          viewBox={box ?? '0 0 ' + BOARD.width + ' ' + BOARD.height}
+          role="group"
+          aria-label="Teaching board"
+          className="lesson-art live-sketch ink-board"
         >
-          {frame.objects
-            .filter((s) => s.visible)
-            .map((s) => (
-              <SceneItem key={s.object.id} s={s} order={s.current ? rank++ : 0} select={select} />
-            ))}
-        </g>
-      </svg>
-      {children?.(frame)}
+          <g
+            transform={
+              'translate(' +
+              BOARD.width / 2 +
+              ' ' +
+              BOARD.height / 2 +
+              ') scale(' +
+              camera.zoom +
+              ') translate(' +
+              -camera.x +
+              ' ' +
+              -camera.y +
+              ')'
+            }
+          >
+            {frame.objects
+              .filter((s) => s.visible)
+              .map((s) => (
+                <SceneItem key={s.object.id} s={s} order={s.current ? rank++ : 0} select={select} />
+              ))}
+          </g>
+        </svg>
+      )}
+      <Experiment scene={scene} values={values} change={change} running={!paused} select={select} />
     </div>
   );
 }

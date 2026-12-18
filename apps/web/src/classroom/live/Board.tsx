@@ -376,11 +376,18 @@ export function Board(p: Props) {
   const r = f.reply;
   const aside = f.aside,
     demo = boardChange(g, aside);
-  const other = aside && (aside.scene?.objects.length || aside.drawing?.length || aside.marks.length || demo);
+  const other =
+    aside &&
+    (aside.scene?.objects.length ||
+      aside.scene?.graph ||
+      aside.scene?.physics ||
+      aside.drawing?.length ||
+      aside.marks.length ||
+      demo);
   const current = other ? aside : r;
   const cue = other ? (p.asideCue ?? 0) : f.cue;
   const handDrawn = flag('handDrawn');
-  if (current?.scene?.objects.length && flag('richBoard'))
+  if ((current?.scene?.objects.length || current?.scene?.graph || current?.scene?.physics) && flag('richBoard'))
     return (
       <SceneBoard
         scene={current.scene}
@@ -391,6 +398,8 @@ export function Board(p: Props) {
         playing={p.playing}
         paused={!!p.paused}
         select={choose}
+        stored={other ? undefined : f.controls}
+        store={other ? undefined : (controls) => patch({ controls })}
       />
     );
   if (current?.drawing?.length)

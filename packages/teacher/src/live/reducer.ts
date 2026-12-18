@@ -142,6 +142,8 @@ export function commit(item: Lesson, event: Input, reply: Reply, modelUse?: Mode
   } else {
     next.reply = reply;
     Object.assign(next, boardChange(g, reply));
+    // A new board starts from its own control values; the student's changes belonged to the previous one.
+    next.controls = undefined;
     next.cue = 0;
     next.seconds = 0;
     next.aside = undefined;
