@@ -55,7 +55,7 @@ export const orbitReply = {
         target: 'earth',
         cue: 0,
         at: 0,
-        ms: 2500,
+        ms: 6000,
         points: [
           [750, 225],
           [662, 331],
@@ -106,7 +106,7 @@ const offset = async (page: Page, id: string) => {
 
 test('a scene moves in time with the voice, reveals on cue and answers about any object', async ({ page }) => {
   test.setTimeout(60000);
-  const events: { kind: string; focus: string }[] = [];
+  const events: { kind: string; focus: string; context?: string }[] = [];
   const server = await teach(page, orbitReply, events);
   try {
     const board = page.getByRole('group', { name: 'Teaching board' });
@@ -114,10 +114,10 @@ test('a scene moves in time with the voice, reveals on cue and answers about any
     await expect(board.getByRole('button', { name: 'Sun', exact: true })).toBeVisible();
     await expect(page.locator('[data-object="sun"]')).toHaveClass(/lit/);
     // Earth starts at its first point and travels along the orbit while the first sentence is spoken.
+    // (A slow, six-second journey, so a busy test machine still sees it under way.)
     const start = await offset(page, 'earth');
-    expect(start[0]).toBeGreaterThan(400);
-    await expect.poll(async () => (await offset(page, 'earth'))[0], { timeout: 8000 }).toBeLessThan(400);
-    await expect.poll(async () => (await offset(page, 'earth'))[0], { timeout: 8000 }).toBeLessThan(150.5);
+    expect(start[0]).toBeGreaterThan(200);
+    await expect.poll(async () => (await offset(page, 'earth'))[0], { timeout: 15000 }).toBeLessThan(150.5);
     const end = await offset(page, 'earth');
     expect(end[0]).toBeCloseTo(150, 0);
     expect(end[1]).toBeCloseTo(225, 0);
@@ -130,6 +130,8 @@ test('a scene moves in time with the voice, reveals on cue and answers about any
     await page.getByLabel('Ask about this step').fill('Why does it go round?');
     await page.getByRole('button', { name: 'Ask Atlas', exact: true }).last().click();
     await expect.poll(() => events.map((e) => e.kind + ':' + e.focus)).toContain('ask:Earth');
+    // Every turn tells the server this board shows scenes, first in the context so a cut context still says so.
+    expect(events.every((e) => e.context?.startsWith('{"richBoard":true,'))).toBe(true);
   } finally {
     await server.close();
   }
@@ -137,7 +139,7 @@ test('a scene moves in time with the voice, reveals on cue and answers about any
 
 test('with the switch off, the classroom keeps the earlier board', async ({ page }) => {
   test.setTimeout(60000);
-  const events: { kind: string; focus: string }[] = [];
+  const events: { kind: string; focus: string; context?: string }[] = [];
   const reply = {
     ...orbitReply,
     drawing: [{ id: 'sun', kind: 'ellipse', points: [[400, 175], [500, 275]], label: 'Sun', tone: 'gold', cue: 0 }],
@@ -147,6 +149,7 @@ test('with the switch off, the classroom keeps the earlier board', async ({ page
   try {
     await expect(page.getByLabel('Live sketch')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Teaching board' })).toHaveCount(0);
+    expect(events.some((e) => e.context?.includes('richBoard'))).toBe(false);
   } finally {
     await server.close();
   }

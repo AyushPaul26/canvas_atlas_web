@@ -7,6 +7,9 @@ import { z } from 'zod';
 import { aiRequest, planSchema, voiceSchema } from '../../../packages/protocol/src/classroom.ts';
 import { validateGnaniVoice } from '../../../packages/protocol/src/gnani-speech.ts';
 import { studySchema } from '../../../packages/protocol/src/study.ts';
+import { dropNulls, repairReply } from '../../../packages/teacher/src/live/scene-repair.ts';
+import { sceneInstructions, scenesRequested } from './teaching/scene-instructions.ts';
+import { turnFormat } from './teaching/turn-format.ts';
 import { ClientError, hash } from './repository.ts';
 
 const issuer = 'https://auth.openai.com';
@@ -228,6 +231,11 @@ export function lessonInput(input: z.infer<typeof aiRequest>) {
     mathConstraints: input.command ? constraints(input.command) : undefined,
   });
 }
+/**
+ * Strict structured output for teaching turns (`text.format`), unless ATLAS_TURN_FORMAT=json asks for JSON in plain
+ * text. If the service ever refuses the schema, turns go on without it until the server restarts.
+ */
+let strictTurns = process.env.ATLAS_TURN_FORMAT !== 'json';
 export async function generateLesson(
   input: z.infer<typeof aiRequest>,
   token: string,
@@ -235,7 +243,7 @@ export async function generateLesson(
   allowed: { id: string; image: boolean }[],
   report?: Report,
   memory?: string,
-) {
+): Promise<ReturnType<typeof finishLesson>> {
   const endpoint = 'https://api.openai.com/v1/responses';
   const model = allowed.find((m) => (input.model === 'auto' || m.id === input.model) && (!input.image || m.image));
   if (!endpoint || !model)
@@ -244,7 +252,10 @@ export async function generateLesson(
       422,
     );
   report?.('thinking');
-  const instruct = lessonInstructions(input.task, memory);
+  // The scene board's instructions and the strict turn format go only with turns from a classroom that shows scenes.
+  const scenes = input.task === 'turn' && scenesRequested(input.context);
+  const strict = scenes && strictTurns;
+  const instruct = lessonInstructions(input.task, memory) + (scenes ? '\n\n' + sceneInstructions : '');
   const content: Record<string, string>[] = [{ type: 'input_text', text: lessonInput(input) }];
   if (input.image) content.push({ type: 'input_image', image_url: input.image });
   const resp = await fetch(endpoint, {
@@ -258,11 +269,19 @@ export async function generateLesson(
       input: [{ role: 'user', content }],
       stream: true,
       store: false,
+      ...(strict ? { text: { format: turnFormat() }, prompt_cache_key: 'canvas-atlas-turn' } : {}),
     }),
   });
   if (!resp.ok || !resp.body) {
     const fault = await resp.json().catch(() => null);
-    throw responseError(fault?.error?.code, resp.status);
+    const code: string | undefined = fault?.error?.code,
+      param: string | undefined = fault?.error?.param;
+    if (strict && resp.status === 400 && (/^text/.test(param ?? '') || /schema|format/i.test(code ?? ''))) {
+      console.warn('Canvas Atlas: the strict turn format was refused (' + (code ?? 'no code') + '); using plain JSON.');
+      strictTurns = false;
+      return generateLesson(input, token, signal, allowed, report, memory);
+    }
+    throw responseError(code, resp.status);
   }
   let reported: string | undefined;
   let buffer = '',
@@ -313,7 +332,9 @@ export function finishLesson(
       const value = JSON.parse(text.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ''));
       if (input.task === 'outline') return { outline: outlineSchema.parse(value), modelUse };
       const c = input.command!;
-      return { reply: decide(c.goal, c.frame, c.event, responseSchema.parse(value)), modelUse };
+      // Strict output writes null for unused fields; a scene with faults keeps what is valid, or falls back to
+      // the reply's drawing or diagram.
+      return { reply: decide(c.goal, c.frame, c.event, responseSchema.parse(repairReply(dropNulls(value)))), modelUse };
     } catch {
       throw new ClientError('The tutor returned an invalid teaching action. Your work is intact. Try again.', 502);
     }

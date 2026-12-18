@@ -1,4 +1,5 @@
 import { experimentNow } from './experiment-state';
+import { flag } from '../flags';
 import { useEffect, useRef, useState } from 'react';
 import type { Lesson } from '../../../../../packages/protocol/src/classroom';
 import {
@@ -299,6 +300,8 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           },
         });
         const context = {
+          // First, so the server can read it even when a long context is cut: this board shows scenes.
+          richBoard: flag('richBoard') || undefined,
           topic: l.prompt,
           language: prefs.language,
           level: prefs.level,
