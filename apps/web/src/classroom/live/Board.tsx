@@ -381,16 +381,19 @@ export function Board(p: Props) {
     (aside.scene?.objects.length ||
       aside.scene?.graph ||
       aside.scene?.physics ||
+      aside.scene?.space ||
+      aside.scene?.orbits ||
       aside.drawing?.length ||
       aside.marks.length ||
       demo);
   const current = other ? aside : r;
   const cue = other ? (p.asideCue ?? 0) : f.cue;
   const handDrawn = flag('handDrawn');
-  if ((current?.scene?.objects.length || current?.scene?.graph || current?.scene?.physics) && flag('richBoard'))
+  const scene = current?.scene;
+  if (current && scene && (scene.objects.length || scene.graph || scene.physics || scene.space || scene.orbits) && flag('richBoard'))
     return (
       <SceneBoard
-        scene={current.scene}
+        scene={scene}
         sentences={current.cues.map((c) => c.say)}
         cue={cue}
         aside={!!other}

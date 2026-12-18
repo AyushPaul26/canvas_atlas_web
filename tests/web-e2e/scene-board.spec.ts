@@ -242,3 +242,103 @@ test('a mechanics experiment runs, pauses and reports what the student sees', as
     await server.close();
   }
 });
+
+test('orbits run from one model, flat or in 3D, and the tutor sees how far each body has gone', async ({ page }) => {
+  test.setTimeout(60000);
+  const events: { kind: string; focus: string; context?: string }[] = [];
+  const reply = turn({
+    scene: {
+      objects: [],
+      orbits: {
+        centre: { label: 'Sun' },
+        bodies: [
+          { id: 'earth', label: 'Earth', distance: 3, period: 4, size: 0.3, spin: 1 },
+          { id: 'mars', label: 'Mars', distance: 4.5, period: 8, size: 0.25, tone: 'rose' },
+        ],
+        unit: 'year',
+      },
+      actions: [
+        { do: 'highlight', target: 'earth', cue: 0 },
+        { do: 'hide', target: 'mars', cue: 0 },
+        { do: 'show', target: 'mars', cue: 1 },
+      ],
+    },
+  });
+  const server = await teach(page, reply, events);
+  try {
+    const stage = page.getByRole('region', { name: 'Orbit model' });
+    const flat = stage.getByRole('group', { name: 'Orbits seen from above' });
+    const earth = flat.locator('[data-body="earth"] circle').first();
+    await expect(earth).toBeVisible();
+    await expect(flat.locator('[data-body="earth"]')).toHaveClass(/lit/);
+    const x0 = Number(await earth.getAttribute('cx'));
+    await expect.poll(async () => Math.abs(Number(await earth.getAttribute('cx')) - x0), { timeout: 5000 }).toBeGreaterThan(20);
+    // Mars is revealed with the second sentence.
+    await expect(flat.getByRole('button', { name: 'Mars' })).toBeVisible({ timeout: 10000 });
+    await stage.getByRole('button', { name: '3D view' }).click();
+    const space = stage.getByRole('region', { name: 'Orbits in 3D' });
+    await expect(space.locator('canvas')).toBeVisible();
+    await expect(space.locator('.space-labels span', { hasText: 'Earth' })).toBeVisible();
+    await expect(space.locator('.space-labels span', { hasText: 'Earth' })).toHaveClass(/lit/);
+    await space.getByRole('button', { name: 'Rotate left' }).click();
+    await space.getByRole('button', { name: 'Zoom in' }).click();
+    await stage.getByRole('button', { name: 'Flat view' }).click();
+    await expect(flat).toBeVisible();
+    await page.getByRole('button', { name: /Check my change|Keep teaching/ }).first().click();
+    await expect.poll(() => events.at(-1)?.context ?? '').toContain('earth.orbits');
+    const context = JSON.parse(events.at(-1)!.context!);
+    expect(context.sceneExperiment.kind).toBe('orbits');
+    expect(context.sceneExperiment.readings['earth.orbits']).toBeGreaterThan(0);
+    if (process.env.ATLAS_SHOTS) await page.screenshot({ path: process.env.ATLAS_SHOTS + '/orbits.png' });
+  } finally {
+    await server.close();
+  }
+});
+
+test('a 3D scene shows its shapes, follows the tutor and explains itself in words', async ({ page }) => {
+  test.setTimeout(60000);
+  const events: { kind: string; focus: string; context?: string }[] = [];
+  const reply = turn({
+    scene: {
+      objects: [],
+      space: {
+        nodes: [
+          { id: 'wall', kind: 'sphere', label: 'Cell membrane', position: [0, 0, 0], scale: [6, 6, 6], tone: 'wireframe' },
+          { id: 'nucleus', kind: 'sphere', label: 'Nucleus', position: [0, 0, 0], scale: [2, 2, 2], tone: 'violet' },
+          { id: 'cargo', kind: 'box', label: 'Protein', position: [1.5, 0, 0], scale: [0.5, 0.5, 0.5], tone: 'gold' },
+        ],
+        camera: { position: [0, 4, 12], target: [0, 0, 0] },
+        description: 'A cell with its nucleus in the middle and a protein leaving it.',
+      },
+      actions: [
+        { do: 'highlight', target: 'nucleus', cue: 0 },
+        { do: 'move', target: 'cargo', xyz: [4, 0, 0], cue: 1, ms: 600 },
+      ],
+    },
+  });
+  const server = await teach(page, reply, events);
+  try {
+    const view = page.getByRole('img', { name: 'A cell with its nucleus in the middle and a protein leaving it.' });
+    await expect(view).toBeVisible();
+    await expect(view.locator('canvas')).toBeVisible();
+    await expect(view.locator('.space-labels span', { hasText: 'Nucleus' })).toHaveClass(/lit/);
+    const label = view.locator('.space-labels span', { hasText: 'Protein' });
+    await expect(label).toBeVisible();
+    const left = async (name: string) =>
+      parseFloat(
+        /left:\s*([\d.]+)px/.exec(
+          (await view.locator('.space-labels span', { hasText: name }).getAttribute('style')) ?? '',
+        )?.[1] ?? '0',
+      );
+    // The protein starts 1.5 units from the nucleus and moves out to 4 with the second sentence; its label follows.
+    await expect
+      .poll(async () => (await left('Protein')) - (await left('Nucleus')), { timeout: 10000 })
+      .toBeGreaterThan(110);
+    await view.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.getByRole('button', { name: 'Reset view' }).click();
+    if (process.env.ATLAS_SHOTS) await page.screenshot({ path: process.env.ATLAS_SHOTS + '/space.png' });
+  } finally {
+    await server.close();
+  }
+});

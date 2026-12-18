@@ -330,7 +330,7 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
 
   const { camera } = frame;
   let rank = 0;
-  const experiment = !!(scene.graph || scene.physics || scene.controls.length);
+  const experiment = !!(scene.graph || scene.physics || scene.space || scene.orbits || scene.controls.length);
   // Beside an experiment the drawing is a strip, cropped to its own objects.
   const box = useMemo(() => (experiment ? extent(scene) : undefined), [scene, experiment]);
   return (
@@ -365,7 +365,7 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
           </g>
         </svg>
       )}
-      <Experiment scene={scene} values={values} change={change} running={!paused} select={select} />
+      <Experiment scene={scene} frame={frame} values={values} change={change} running={!paused} select={select} />
     </div>
   );
 }

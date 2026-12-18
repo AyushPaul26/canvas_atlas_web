@@ -30,6 +30,12 @@ export type SceneFrame = {
   controlActions: Record<string, number>;
   /** Some action has not fired yet, or a motion is still running: keep animating. */
   pending: boolean;
+  /** Targets that are not board objects (3D shapes, orbiting bodies): shown and emphasised. */
+  marks: Record<string, { visible: boolean; highlighted: boolean }>;
+  /** 3D shapes moved by `move` with xyz. */
+  positions: Record<string, [number, number, number]>;
+  /** Where `view` put the 3D camera, if it did. */
+  view?: [number, number, number];
 };
 
 const pointShapes = new Set<SceneObject['kind']>(['line', 'arrow', 'path', 'polygon']);
@@ -111,6 +117,19 @@ export function sceneFrame(
     }
   }
   const camera = { x: BOARD.width / 2, y: BOARD.height / 2, zoom: 1 };
+  // 3D shapes and orbiting bodies: a reveal hides them until it fires, as for board objects.
+  const marks: SceneFrame['marks'] = {};
+  const solids = new Map((scene.space?.nodes ?? []).map((n) => [n.id, [...n.position] as [number, number, number]]));
+  for (const id of [...solids.keys(), ...(scene.orbits?.bodies.map((b) => b.id) ?? []), ...(scene.orbits ? ['centre'] : [])])
+    marks[id] = { visible: true, highlighted: false };
+  const revealed = new Set<string>();
+  for (const { action: a } of order)
+    if (a.target && marks[a.target] && (a.do === 'show' || a.do === 'hide') && !revealed.has(a.target)) {
+      revealed.add(a.target);
+      if (a.do === 'show') marks[a.target].visible = false;
+    }
+  const positions: SceneFrame['positions'] = {};
+  let view: SceneFrame['view'];
   const controls = Object.fromEntries(scene.controls.map((c) => [c.id, c.value]));
   const controlActions: Record<string, number> = {};
   let pending = false;
@@ -124,6 +143,19 @@ export function sceneFrame(
     if (amount < 1) pending = true;
     const t = ease(amount);
     const s = a.target ? states.get(a.target) : undefined;
+    const m = a.target ? marks[a.target] : undefined;
+    if (m && (a.do === 'show' || a.do === 'hide')) m.visible = a.do === 'show';
+    if (m && (a.do === 'highlight' || a.do === 'unhighlight')) m.highlighted = a.do === 'highlight';
+    if (a.do === 'move' && a.xyz && a.target && solids.has(a.target)) {
+      const from = solids.get(a.target)!;
+      const at = from.map((v, k) => v + (a.xyz![k] - v) * t) as [number, number, number];
+      solids.set(a.target, amount >= 1 ? [...a.xyz] : at);
+      positions[a.target] = solids.get(a.target)!;
+    }
+    if (a.do === 'view' && a.xyz) {
+      const from = view ?? scene.space?.camera.position ?? [0, 6, 14];
+      view = from.map((v, k) => v + (a.xyz![k] - v) * t) as [number, number, number];
+    }
     switch (a.do) {
       case 'show':
       case 'hide':
@@ -173,7 +205,7 @@ export function sceneFrame(
       }
     }
   }
-  return { objects: [...states.values()], camera, controls, controlActions, pending };
+  return { objects: [...states.values()], camera, controls, controlActions, pending, marks, positions, view };
 }
 
 function defaultOf(p: SceneProperty) {

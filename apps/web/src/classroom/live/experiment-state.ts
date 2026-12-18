@@ -2,7 +2,7 @@
 // The tutor's next turn reads them, so it explains what the student actually sees. Kept outside React state: a
 // running experiment updates it many times a second without re-rendering the classroom.
 export type ExperimentReport = {
-  kind: 'graph' | 'physics';
+  kind: 'graph' | 'physics' | 'orbits' | 'space';
   controls: Record<string, number>;
   readings: Record<string, number | string>;
 };

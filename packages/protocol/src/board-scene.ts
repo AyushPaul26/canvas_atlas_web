@@ -17,6 +17,7 @@ const x = z.number().finite().min(-200).max(1100);
 const y = z.number().finite().min(-200).max(650);
 const point = z.tuple([x, y]);
 const ms = z.number().int().min(0).max(20000);
+const space = z.number().finite().min(-1000).max(1000);
 export const sceneTones = ['sky', 'gold', 'mint', 'ink', 'rose', 'violet'] as const;
 
 /**
@@ -65,15 +66,18 @@ export type SceneProperty = (typeof sceneProperties)[number];
 /**
  * One timed action, at `at` (0 start to 1 end) of spoken sentence `cue`:
  * show, hide, highlight, unhighlight · move to `to` · path along `points` · change `property` to `value` ·
- * camera to centre `to` at `zoom` · set experiment control `target` to `value`. `ms` is how long a motion takes.
+ * camera to centre `to` at `zoom` · set experiment control `target` to `value` · view: move the 3D camera to `xyz`.
+ * `ms` is how long a motion takes. Targets may be board objects, 3D shapes or orbiting bodies.
  */
 export const sceneActionSchema = z
   .object({
-    do: z.enum(['show', 'hide', 'highlight', 'unhighlight', 'move', 'path', 'change', 'camera', 'set']),
+    do: z.enum(['show', 'hide', 'highlight', 'unhighlight', 'move', 'path', 'change', 'camera', 'set', 'view']),
     cue: z.number().int().min(0).max(3),
     at: z.number().finite().min(0).max(1).default(0),
     target: id.nullish(),
     to: point.nullish(),
+    /** A 3D position: where `move` takes a 3D shape, or where `view` puts the 3D camera. */
+    xyz: z.tuple([space, space, space]).nullish(),
     points: z.array(point).min(2).max(SCENE_LIMITS.points).nullish(),
     property: z.enum(sceneProperties).nullish(),
     value: z.number().finite().min(-100000).max(100000).nullish(),
@@ -83,8 +87,9 @@ export const sceneActionSchema = z
   .strict()
   .superRefine((a, c) => {
     const issue = (message: string) => c.addIssue({ code: 'custom', message: a.do + ': ' + message });
-    if (a.do !== 'camera' && !a.target) issue('needs a target.');
-    if (a.do === 'move' && !a.to) issue('needs to.');
+    if (a.do !== 'camera' && a.do !== 'view' && !a.target) issue('needs a target.');
+    if (a.do === 'move' && !a.to && !a.xyz) issue('needs to (or xyz for a 3D shape).');
+    if (a.do === 'view' && !a.xyz) issue('needs xyz, the camera position.');
     if (a.do === 'path' && !a.points) issue('needs points.');
     if (a.do === 'change' && (!a.property || a.value == null)) issue('needs a property and a value.');
     if (a.do === 'camera' && !a.to && a.zoom == null) issue('needs to or zoom.');
@@ -325,6 +330,70 @@ export function checkPhysics(physics: ScenePhysics, controls: SceneControl[]) {
   if (controls.some((c) => !bound.has(c.id))) throw Error('Every control in a physics scene must set a physics value.');
 }
 
+/** A 3D scene of simple shapes (the desktop spatial scene, primitives only). Rotate and zoom are the student's. */
+const xyz = z.tuple([space, space, space]);
+export const spaceShapes = ['box', 'sphere', 'cylinder', 'cone', 'plane', 'line', 'arrow'] as const;
+export const sceneSpaceSchema = z
+  .object({
+    nodes: z
+      .array(
+        z
+          .object({
+            id,
+            kind: z.enum(spaceShapes),
+            label: z.string().trim().max(48).nullish(),
+            position: xyz,
+            /** Radians about x, y and z. */
+            rotation: xyz.nullish(),
+            scale: z.tuple([z.number().positive().max(500), z.number().positive().max(500), z.number().positive().max(500)]).nullish(),
+            tone: z.enum([...sceneTones, 'wireframe']).default('sky'),
+            segments: z.number().int().min(3).max(64).nullish(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(64),
+    camera: z.object({ position: xyz, target: xyz }).strict(),
+    /** What the scene shows, in words: read aloud by screen readers and shown when 3D is unavailable. */
+    description: z.string().trim().min(1).max(400),
+  })
+  .strict();
+export type SceneSpace = z.infer<typeof sceneSpaceSchema>;
+
+/**
+ * Bodies orbiting a centre, from one model shown flat (from above) or in 3D. Distances are relative (the furthest
+ * fits the view); a period is the seconds one orbit takes on screen; a spin is the seconds one turn takes.
+ */
+export const sceneOrbitsSchema = z
+  .object({
+    centre: z
+      .object({ label: z.string().trim().min(1).max(40), tone: z.enum(sceneTones).default('gold'), size: z.number().min(0.1).max(3).default(1) })
+      .strict(),
+    bodies: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(40),
+            distance: z.number().min(0.3).max(30),
+            period: z.number().min(1).max(600),
+            size: z.number().min(0.05).max(2).default(0.3),
+            tone: z.enum(sceneTones).default('sky'),
+            spin: z.number().min(0.2).max(600).nullish(),
+            /** Where it starts, in degrees around the centre. */
+            start: z.number().min(0).max(360).default(0),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(8),
+    view: z.enum(['flat', '3d']).default('flat'),
+    /** What one on-screen orbit of each body stands for, in words ("one year"). */
+    unit: z.string().max(24).nullish(),
+  })
+  .strict();
+export type SceneOrbits = z.infer<typeof sceneOrbitsSchema>;
+
 export const boardSceneSchema = z
   .object({
     objects: z.array(sceneObjectSchema).max(SCENE_LIMITS.objects).default([]),
@@ -334,6 +403,10 @@ export const boardSceneSchema = z
     graph: sceneGraphSchema.nullish(),
     /** A mechanics experiment, run by the physics engine. */
     physics: scenePhysicsSchema.nullish(),
+    /** A 3D scene of simple shapes. */
+    space: sceneSpaceSchema.nullish(),
+    /** Bodies orbiting a centre, flat or in 3D. */
+    orbits: sceneOrbitsSchema.nullish(),
   })
   .strict()
   .superRefine((s, c) => {
@@ -344,11 +417,26 @@ export const boardSceneSchema = z
     }
     const controls = new Set(s.controls.map((k) => k.id));
     if (controls.size !== s.controls.length) c.addIssue({ code: 'custom', message: 'Control IDs must be unique.' });
+    // A target may be a board object, a 3D shape or an orbiting body (or the centre, as "centre").
+    for (const n of s.space?.nodes ?? []) {
+      if (ids.has(n.id)) c.addIssue({ code: 'custom', message: 'IDs must be unique across the scene: ' + n.id });
+      ids.add(n.id);
+    }
+    for (const b of s.orbits?.bodies ?? []) {
+      if (ids.has(b.id)) c.addIssue({ code: 'custom', message: 'IDs must be unique across the scene: ' + b.id });
+      ids.add(b.id);
+    }
+    if (s.orbits) ids.add('centre');
+    const solid = new Set(s.space?.nodes.map((n) => n.id));
     for (const a of s.actions) {
       if (a.do === 'set' ? !controls.has(a.target ?? '') : a.target && !ids.has(a.target))
         c.addIssue({ code: 'custom', message: a.do + ' refers to an unknown ' + (a.do === 'set' ? 'control' : 'object') + ': ' + a.target });
+      if (a.do === 'move' && a.target && solid.has(a.target) !== !!a.xyz)
+        c.addIssue({ code: 'custom', message: 'move: a 3D shape moves to xyz; a board object moves to to.' });
+      if (a.do === 'view' && !s.space && !s.orbits) c.addIssue({ code: 'custom', message: 'view needs a 3D scene.' });
     }
-    if (s.graph && s.physics) c.addIssue({ code: 'custom', message: 'A scene has a graph or a physics experiment, not both.' });
+    if ([s.graph, s.physics, s.space, s.orbits].filter(Boolean).length > 1)
+      c.addIssue({ code: 'custom', message: 'A scene has at most one of graph, physics, space or orbits.' });
     try {
       if (s.graph) graphModel(s.graph, s.controls);
       if (s.physics) checkPhysics(s.physics, s.controls);

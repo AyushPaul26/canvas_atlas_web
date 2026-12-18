@@ -112,7 +112,7 @@ describe('mechanics', () => {
     [{ ...ramp, controls: [{ ...ramp.controls[0], max: 80 }] }, /between -50 and 50/],
     [{ ...ramp, physics: { ...ramp.physics, bindings: [{ controlId: 'g', target: 'velocityX', bodyId: 'ground' }] } }, /moving body/],
     [{ ...ramp, physics: { ...ramp.physics, bindings: [] } }, /must set a physics value/],
-    [{ ...ramp, graph: parabola.graph }, /not both/],
+    [{ ...ramp, graph: parabola.graph }, /at most one/],
   ])('an invalid experiment is refused with its reason', (raw, reason) => {
     const r = boardSceneSchema.safeParse(raw);
     expect(r.success).toBe(false);

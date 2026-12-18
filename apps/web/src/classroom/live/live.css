@@ -781,3 +781,108 @@
 .experiment-note {
   color: var(--muted);
 }
+
+/* 3D scenes and orbits (one model, flat or 3D). */
+.space-stage,
+.orbit-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--base) 70%, transparent);
+}
+.orbit-stage .space-stage {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.space-view {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 160px;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.space-view:active {
+  cursor: grabbing;
+}
+.space-view:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.space-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.space-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.space-labels span {
+  position: absolute;
+  transform: translate(-50%, -150%);
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--base) 75%, transparent);
+  color: var(--ink);
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+.space-labels span.lit {
+  color: var(--gold);
+  outline: 1px solid var(--gold);
+}
+.space-fallback {
+  padding: 16px;
+}
+.orbit-flat {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 160px;
+}
+.orbit-ring {
+  fill: none;
+  stroke: var(--muted);
+  stroke-opacity: 0.45;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+}
+.orbit-body {
+  cursor: pointer;
+}
+.orbit-body.lit circle:first-child {
+  stroke: var(--gold);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gold) 70%, transparent));
+}
+.orbit-body:focus-visible {
+  outline: none;
+}
+.orbit-body:focus-visible circle:first-child {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.orbit-label {
+  fill: var(--ink);
+  font-family: var(--hand);
+  font-size: 15px;
+}
+.orbit-marker {
+  fill: var(--base);
+  opacity: 0.75;
+}
+.orbit-speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
