@@ -8,6 +8,7 @@ import { SketchDiagram, SketchDrawing } from './Sketch';
 import { MathText } from './MathText';
 import { FractionStrips } from './FractionStrips';
 import { pressable } from './press';
+import { SceneBoard, type Narration } from './SceneBoard';
 import { flag } from '../flags';
 
 type Props = {
@@ -21,6 +22,9 @@ type Props = {
   freeze: boolean;
   asideCue?: number;
   live?: boolean;
+  /** Where narration is, for scenes that move in time with the voice. */
+  narration?: () => Narration | undefined;
+  paused?: boolean;
 };
 export function FreeDrawing({ r, cue, select }: { r: Reply; cue: number; select: Props['choose'] }) {
   return (
@@ -372,10 +376,23 @@ export function Board(p: Props) {
   const r = f.reply;
   const aside = f.aside,
     demo = boardChange(g, aside);
-  const other = aside && (aside.drawing?.length || aside.marks.length || demo);
+  const other = aside && (aside.scene?.objects.length || aside.drawing?.length || aside.marks.length || demo);
   const current = other ? aside : r;
   const cue = other ? (p.asideCue ?? 0) : f.cue;
   const handDrawn = flag('handDrawn');
+  if (current?.scene?.objects.length && flag('richBoard'))
+    return (
+      <SceneBoard
+        scene={current.scene}
+        sentences={current.cues.map((c) => c.say)}
+        cue={cue}
+        aside={!!other}
+        narration={p.narration}
+        playing={p.playing}
+        paused={!!p.paused}
+        select={choose}
+      />
+    );
   if (current?.drawing?.length)
     return handDrawn ? (
       <SketchDrawing r={current} cue={cue} select={choose} />

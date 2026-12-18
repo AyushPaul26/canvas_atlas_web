@@ -659,3 +659,30 @@
     transform: none !important;
   }
 }
+
+/* Scene board (flag: richBoard): objects the tutor moves and reveals in time with its voice. */
+.scene-board {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.scene-board > svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ink-board .scene-item.lit {
+  opacity: 1;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gold) 70%, transparent))
+    drop-shadow(0 0 2px color-mix(in srgb, var(--gold) 90%, transparent));
+}
+.scene-equation {
+  overflow: visible;
+}
+.scene-equation > div {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-family: var(--hand);
+  white-space: nowrap;
+}

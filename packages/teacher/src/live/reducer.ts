@@ -35,6 +35,8 @@ export function asPlan(outline: Outline): Plan {
     })),
   };
 }
+/** How many recent turns keep their scene in the lesson history. */
+export const KEPT_SCENES = 12;
 export const emptyTutor = (): Tutor => ({ version: 2, revision: 0, planVersion: 1, frames: {}, log: [] });
 export function frameFor(item: Lesson) {
   const s = item.plan.steps[item.index];
@@ -175,7 +177,11 @@ export function commit(item: Lesson, event: Input, reply: Reply, modelUse?: Mode
       at: Date.now(),
       seen: -1,
     },
-  ].slice(-100);
+  ]
+    .slice(-100)
+    // Scenes are the largest part of a turn. The latest ones are kept for review and notes; older turns keep their
+    // words, and the step's own latest reply (in its frame) keeps its scene.
+    .map((e, i, all) => (i < all.length - KEPT_SCENES && e.reply.scene ? { ...e, reply: { ...e.reply, scene: undefined } } : e));
   updated.tutor = { ...updated.tutor!, log, revision, pending: undefined };
   if (assessed)
     updated.attempts = {

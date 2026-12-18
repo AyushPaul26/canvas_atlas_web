@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { boardSceneSchema } from './board-scene.ts';
 
 const phrase = z.string().trim().min(1).max(300);
 const title = z.string().trim().min(1).max(120);
@@ -80,6 +81,8 @@ export const responseSchema = z
     cues: z.array(cueSchema).min(1).max(4),
     marks: z.array(mark).max(9).default([]),
     drawing: z.array(stroke).max(24).optional(),
+    /** The scene board (objects and timed actions). Shown in place of a drawing or diagram when present. */
+    scene: boardSceneSchema.optional(),
     board: z
       .object({
         rows: z.number().int().min(1).max(144).optional(),
@@ -108,6 +111,8 @@ export const responseSchema = z
         c.addIssue({ code: 'custom', message: 'Invalid shape reference.' });
       ids.add(shape.id);
     }
+    if (r.scene && [...r.scene.objects, ...r.scene.actions].some((item) => item.cue >= r.cues.length))
+      c.addIssue({ code: 'custom', message: 'A scene refers to a sentence that is not spoken.' });
   });
 export type Reply = z.infer<typeof responseSchema>;
 export const eventSchema = z

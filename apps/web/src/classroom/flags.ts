@@ -2,13 +2,14 @@
 // can fall back to the earlier, tested behaviour without a rebuild.
 // Override per browser with ?flags=-voiceConversation,+timingOverlay (saved in localStorage)
 // or reset with ?flags=default.
-export const flagNames = ['voiceConversation', 'narrator', 'handDrawn', 'timing', 'timingOverlay'] as const;
+export const flagNames = ['voiceConversation', 'narrator', 'handDrawn', 'richBoard', 'timing', 'timingOverlay'] as const;
 export type Flag = (typeof flagNames)[number];
 
 export const defaultFlags: Record<Flag, boolean> = {
   voiceConversation: true, // Continuous listening, barge-in and hands-free answers (personal server only)
   narrator: true, // Web Audio narration with ducking and exact timing; off uses <audio> elements
   handDrawn: true, // Hand-drawn board style: strokes that draw themselves, hatched fills, typeset equations
+  richBoard: true, // Scene board: objects the tutor moves, reveals and highlights in time with its voice; models
   timing: true, // Collect content-free timing marks in memory
   timingOverlay: false, // Show the timing summary panel in the classroom
 };

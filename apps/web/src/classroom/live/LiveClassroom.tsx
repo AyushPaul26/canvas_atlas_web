@@ -70,6 +70,7 @@ export function LiveClassroom(props: PlayerProps) {
     phase,
     paused,
     speaking,
+    narration,
     pause,
     interrupt,
     isSpeaking,
@@ -594,6 +595,8 @@ export function LiveClassroom(props: PlayerProps) {
                       model={item.model}
                       setModel={(p) => changeLesson({ model: { ...current.current.model, ...p } })}
                       playing={speaking}
+                      paused={paused}
+                      narration={narration}
                       freeze={!simulation || asking || !!modal || thinking || tool !== 'pointer'}
                     />
                   </Boundary>

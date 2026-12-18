@@ -317,6 +317,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           visibleShapes: (f.aside ?? f.reply)?.drawing
             ?.filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
             .map((m) => [m.id, m.label]),
+          visibleObjects: (f.aside ?? f.reply)?.scene?.objects
+            .filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
+            .map((m) => [m.id, m.label]),
           experiment: l.model,
           pins: f.pins,
           origin: t.origin,
@@ -476,5 +479,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     patch,
     changeLesson,
     current,
+    /** Where narration is now: the sentence and the position in its audio. */
+    narration: () => position.current,
   };
 }

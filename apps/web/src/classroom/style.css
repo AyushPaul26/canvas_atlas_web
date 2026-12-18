@@ -13,6 +13,8 @@
   --sky: #a7ccff;
   --gold: #ffd189;
   --mint: #a1e4ce;
+  --rose: #ffaabb;
+  --violet: #c9b8ff;
   --base: #04070c;
   --line: #ffffff26;
   --panel: #0d1119;
@@ -900,6 +902,8 @@ dialog::backdrop {
   --sky: #1755a1;
   --gold: #9b4618;
   --mint: #176749;
+  --rose: #a3243f;
+  --violet: #5b3fb2;
   --line: #23395636;
 }
 .paper .round,

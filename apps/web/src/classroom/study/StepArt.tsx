@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Lesson } from '../../../../../packages/protocol/src/classroom';
 import type { Study } from '../../../../../packages/protocol/src/study';
 import { Diagram, FreeDrawing } from '../live/Board';
+import { SceneBoard } from '../live/SceneBoard';
 
 /** The step whose board an idea shows: only the first idea from a step shows it, so no board appears twice. */
 export function artStep(pack: Study, i: number) {
@@ -33,12 +34,23 @@ export function StepArt({ lesson, step }: { lesson: Lesson; step?: string }) {
   const t = lesson.tutor;
   if (!t || !step) return null;
   const replies = [...t.log.filter((e) => e.step === step).map((e) => e.reply), t.frames[step]?.reply];
-  const reply = replies.find((r) => r && (r.drawing?.length || r.marks.length));
+  const reply = replies.find((r) => r && (r.scene?.objects.length || r.drawing?.length || r.marks.length));
   const none = () => {};
   if (reply)
     return (
       <div className="studyArt" ref={box} inert>
-        {reply.drawing?.length ? (
+        {reply.scene?.objects.length ? (
+          // The scene as it ended: every sentence said, every motion finished.
+          <SceneBoard
+            scene={reply.scene}
+            sentences={reply.cues.map((c) => c.say)}
+            cue={3}
+            aside={false}
+            playing={false}
+            paused={false}
+            select={none}
+          />
+        ) : reply.drawing?.length ? (
           <FreeDrawing r={reply} cue={3} select={none} />
         ) : (
           <Diagram r={reply} cue={3} select={none} />
