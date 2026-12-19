@@ -357,6 +357,7 @@ export class ClassMemory {
       '.';
     let outcome: 'done' | 'failed' = 'failed';
     try {
+      if (!this.student(id)) return;
       let current = (await memory.list({ kind: 'misconception', misconception: m })).filter(
         (x) => x.status !== 'corrected',
       );
@@ -385,6 +386,12 @@ export class ClassMemory {
       console.warn('Could not record a mastered misconception in memory: ' + (e as Error).message);
     }
     await this.serial(async () => {
+      // The student was forgotten while this was being written: the writes above made their space again, so it
+      // is erased once more. Nothing about a forgotten student may stay.
+      if (!this.student(id)) {
+        await this.backend.forget(studentSpace(id)).catch(() => undefined);
+        return;
+      }
       const now = this.state.records[id]?.[m];
       if (now && now.status === 'mastered') {
         now.correction = outcome;
@@ -442,6 +449,13 @@ export class ClassMemory {
   /** The syllabus or notes, added once to the batch's shared space. */
   addSyllabus(filename: string, data: Uint8Array) {
     return this.serial(async () => {
+      // The batch space holds only the syllabus, so replacing it starts the space afresh: the old file's
+      // memories must not keep answering beside the new one's.
+      if (this.state.batch.syllabus) {
+        await this.backend.forget(batchSpace(this.state.batch.id));
+        this.state.batch.syllabus = undefined;
+        await this.save();
+      }
       const source = await this.backend
         .space(batchSpace(this.state.batch.id))
         .addFile(data, filename, { kind: 'syllabus' });

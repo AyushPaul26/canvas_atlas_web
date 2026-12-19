@@ -34,6 +34,27 @@ const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
  * A lesson reel: full-screen cards, one idea each, read aloud and moving on by themselves like a phone reel. Tap the
  * right side or swipe for the next card, the left side to go back. Quick checks wait for an answer.
  */
+/** Text in parts of at most `max` characters, cut at sentence ends where possible, then at words. */
+export function speechParts(text: string, max = 500) {
+  const parts: string[] = [];
+  let current = '';
+  const push = (piece: string) => {
+    if ((current + ' ' + piece).trim().length <= max) current = (current + ' ' + piece).trim();
+    else {
+      if (current) parts.push(current);
+      current = piece;
+    }
+  };
+  for (const sentence of text.match(/[^.!?]+[.!?]*\s*/g) ?? [text]) {
+    const s = sentence.trim();
+    if (!s) continue;
+    if (s.length <= max) push(s);
+    else for (const word of s.split(/\s+/)) push(word.slice(0, max));
+  }
+  if (current) parts.push(current);
+  return parts;
+}
+
 export function Reel({
   pack,
   lesson,
@@ -98,6 +119,11 @@ export function Reel({
   const seconds = Math.max(card.kind === 'cover' ? 4.5 : 6, (words(narration) * 0.36) / prefs.pace + 1.2);
 
   useEffect(() => closeButton.current?.focus(), []);
+  // Tell the lesson underneath that the reel is speaking, so voice conversation does not listen to it.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('atlas-reel', { detail: true }));
+    return () => void window.dispatchEvent(new CustomEvent('atlas-reel', { detail: false }));
+  }, []);
   useEffect(() => {
     const ctl = new AbortController();
     let spoken = muted || prefs.voice.provider === 'off';
@@ -105,7 +131,14 @@ export function Reel({
     setProgress(0);
     if (paused) return () => ctl.abort();
     if (!spoken)
-      speak(prefs.voice, narration, prefs.pace, ctl.signal)
+      // A long card is spoken in parts: one request to a voice may carry at most 600 characters, and a longer
+      // card used to stay silent.
+      (async () => {
+        for (const part of speechParts(narration)) {
+          if (ctl.signal.aborted) return;
+          await speak(prefs.voice, part, prefs.pace, ctl.signal);
+        }
+      })()
         .catch(() => {})
         .finally(() => (spoken = true));
     if (card.kind === 'end' || !answered) return () => ctl.abort();

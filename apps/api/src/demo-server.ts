@@ -12,13 +12,21 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { setInterval } from 'node:timers';
+import { mkdir } from 'node:fs/promises';
 import pg from 'pg';
+import { cookieSecret } from './memory/routes.ts';
 import { geniffyBackend } from './memory/backend.ts';
 import { fileStores, pgStores } from './memory/store.ts';
 import { demoClasses } from './demo/classes.ts';
 import { makeDemoApp } from './demo/app.ts';
 import { groqTutor } from './demo/tutor.ts';
 
+// Keys may come from .env in the project folder; settings already in the environment win.
+try {
+  process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url)));
+} catch {
+  // No .env file: the host supplies the settings.
+}
 const need = (name: string) => {
   const value = process.env[name]?.trim();
   if (!value) throw Error(name + ' is required for the live demo.');
@@ -27,9 +35,19 @@ const need = (name: string) => {
 // Render sets RENDER_EXTERNAL_URL to the service's public address, so ATLAS_ORIGIN can be left out there.
 if (!process.env.ATLAS_ORIGIN && process.env.RENDER_EXTERNAL_URL)
   process.env.ATLAS_ORIGIN = process.env.RENDER_EXTERNAL_URL;
-const origin = need('ATLAS_ORIGIN').replace(/\/$/, '');
+// A run on this computer needs no settings beyond the keys in .env: the address is this computer's, and the cookie
+// secret is made once and kept in .atlas-data. A public host must still set both.
+const port = Number(process.env.PORT) || 8080;
+const hosted = !!process.env.ATLAS_ORIGIN;
+const origin = (process.env.ATLAS_ORIGIN?.trim() || 'http://127.0.0.1:' + port).replace(/\/$/, '');
 if (!/^https?:\/\/[^/]+$/.test(origin)) throw Error('ATLAS_ORIGIN must be an address such as https://example.com');
-const secret = Buffer.from(need('ATLAS_COOKIE_SECRET'));
+const secret = hosted
+  ? Buffer.from(need('ATLAS_COOKIE_SECRET'))
+  : await cookieSecret(
+      await mkdir(fileURLToPath(new URL('../../../.atlas-data/demo/', import.meta.url)), { recursive: true }).then(() =>
+        fileURLToPath(new URL('../../../.atlas-data/demo/', import.meta.url)),
+      ),
+    );
 if (secret.length < 32) throw Error('ATLAS_COOKIE_SECRET must be at least 32 characters.');
 const backend = geniffyBackend();
 if (!backend) throw Error('GENIFFY_API_KEY is required for the live demo.');
@@ -83,7 +101,7 @@ const sweep = () => classes.sweep().catch((e) => console.warn('Sweep failed: ' +
 void sweep();
 setInterval(sweep, 6 * 3600 * 1000).unref();
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void app.close().then(() => pool?.end()));
-await app.listen({ port: Number(process.env.PORT) || 8080, host: '0.0.0.0' });
+await app.listen({ port, host: hosted ? '0.0.0.0' : '127.0.0.1' });
 console.log(
   'Canvas Atlas live demo on ' +
     origin +

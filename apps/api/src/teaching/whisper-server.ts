@@ -3,6 +3,7 @@
 // instead of 2.0-2.6 s with a new whisper-cli process per utterance.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { randomBytes } from 'node:crypto';
 import { ClientError } from '../repository.ts';
 import { cleanTranscript, mergeTranscript, pcm16Wav, splitWindows } from '../../../../packages/voice/src/transcript.ts';
 
@@ -32,7 +33,10 @@ export async function startWhisperServer(options: {
   startTimeoutMs?: number;
 }): Promise<Resident> {
   const port = await freePort();
-  const base = 'http://127.0.0.1:' + port;
+  // The server itself has no sign-in and answers any web page that finds its port. Every route (inference, and
+  // /load, which can stop it or open another file) therefore sits under a random path only this process knows.
+  const secret = '/' + randomBytes(24).toString('hex');
+  const base = 'http://127.0.0.1:' + port + secret;
   const child = spawn(
     options.exe,
     [
@@ -43,6 +47,7 @@ export async function startWhisperServer(options: {
       '-l', 'en',
       '--host', '127.0.0.1',
       '--port', String(port),
+      '--request-path', secret,
     ],
     { cwd: options.cwd, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] },
   );

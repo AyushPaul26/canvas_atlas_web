@@ -3,6 +3,7 @@ import { turnQueue, eventRoutes } from './teaching/session.ts';
 import { localRoutes } from './local-auth.ts';
 import { classRoutes, singleClass } from './memory/routes.ts';
 import type { ClassMemory } from './memory/classroom.ts';
+import type { Tutor } from './demo/tutor.ts';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
@@ -37,8 +38,19 @@ type Options = {
   site?: string;
   /** Student memory for the personal server: the class (undefined when no Geniffy key) and the cookie secret. */
   memory?: { class?: ClassMemory; secret: Buffer };
+  /** Personal server: a free open model that teaches while nobody is signed in to ChatGPT. */
+  guestTutor?: Tutor;
 };
-export async function makeApp({ env, repo, provider = providers(env), local, serve = true, site, memory }: Options) {
+export async function makeApp({
+  env,
+  repo,
+  provider = providers(env),
+  local,
+  serve = true,
+  site,
+  memory,
+  guestTutor,
+}: Options) {
   const app = Fastify({ logger: false, bodyLimit: 6 * 1024 * 1024, requestTimeout: 70000 });
   const origin = env.ATLAS_ORIGIN ?? 'http://127.0.0.1:4190';
   const secure = origin.startsWith('https://');
@@ -63,7 +75,13 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
       throw new ClientError('Your account changed. Reload before continuing.', 409);
     return s;
   };
-  await app.register(rateLimit, { max: 160, timeWindow: '1 minute' });
+  // The limit protects the API and sign-in. Pages, fonts and images are not counted: a page load fetches dozens of
+  // them, and a few reloads used to lock the visitor out.
+  await app.register(rateLimit, {
+    max: 160,
+    timeWindow: '1 minute',
+    allowList: (req) => !/^\/(?:api|auth)\//.test(req.url),
+  });
   app.setErrorHandler((e, _, reply) => {
     if (e instanceof ClientError)
       return reply.code(e.status).send({ message: e.message, ...(e.code ? { code: e.code } : {}) });
@@ -99,7 +117,13 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
     // The class routes come after the personal routes so their loopback-only check covers them too. The model's
     // prompts read the learning student's briefing through `recall`.
     const recall: { from?: ReturnType<typeof classRoutes> } = {};
-    await localRoutes(app, origin, local, (req, cue) => recall.from?.(req, cue) ?? Promise.resolve(undefined));
+    await localRoutes(
+      app,
+      origin,
+      local,
+      (req, cue) => recall.from?.(req, cue) ?? Promise.resolve(undefined),
+      guestTutor,
+    );
     recall.from = classRoutes(app, singleClass(memory?.class), memory?.secret ?? randomBytes(32), {
       cookiePrefix: 'atlas-' + new URL(origin).port + '-',
     });
@@ -111,7 +135,11 @@ export async function makeApp({ env, repo, provider = providers(env), local, ser
         verifier = random(),
         nonce = random();
       const wantsPlan = (req.query as { plan?: string }).plan === '1';
-      const grantOwner = wantsPlan ? (await session(req)).owner : undefined;
+      // Asking for plan use needs a live session. With an expired one, sign in again first, rather than showing
+      // the visitor a bare error page.
+      const signedIn = wantsPlan ? await repo?.session(sessionID(req)) : undefined;
+      if (wantsPlan && !signedIn) return reply.redirect('/auth/openai');
+      const grantOwner = signedIn?.owner;
       if (wantsPlan && !provider.models.length) throw new ClientError('Plan access is not enabled.', 403);
       const url = await provider.authorize(state, nonce, verifier, wantsPlan);
       await repo!.challenge(handle, { state, nonce, verifier, grantOwner });

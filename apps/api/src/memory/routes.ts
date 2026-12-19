@@ -132,16 +132,17 @@ export function classRoutes(
     return { enabled: true, current: id ? memory.student(id) : null, ...memory.overview() };
   });
   app.post('/api/class/students', limit, async (req, reply) => {
-    const { name } = z
-      .object({
-        name: z
-          .string()
-          .trim()
-          .min(1)
-          .max(40)
-          .regex(/^[\p{L}\p{M}][\p{L}\p{M}\p{N} .'()-]*$/u),
-      })
-      .parse(req.body);
+    const raw = z.object({ name: z.string().max(200) }).parse(req.body).name;
+    // Typographic apostrophes and dashes (phones type them) are the plain ones; spaces are single.
+    const name = raw
+      .replace(/[\u2018\u2019\u02bc`]/g, "'")
+      .replace(/[\u2010-\u2015]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!name) throw new ClientError('Type the student’s name.');
+    if (name.length > 40) throw new ClientError('Use a name of 40 characters or fewer.');
+    if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .,'()&/-]*$/u.test(name))
+      throw new ClientError('Use letters, numbers, spaces and . , \' ( ) & / - in the name.');
     writable();
     const memory = await on(req, reply, true);
     return guard(() => memory.addStudent(name));
@@ -174,12 +175,24 @@ export function classRoutes(
   });
   app.post('/api/class/syllabus', { config: { rateLimit: { max: 6, timeWindow: '1 minute' } } }, async (req, reply) => {
     const max = options.syllabusBytes ?? 4 * 1024 * 1024;
-    const { filename, data } = z
-      .object({
-        filename: z.string().regex(/^[\w ()[\].,'-]{1,120}\.(?:pdf|docx|pptx|xlsx|txt|md|csv)$/i),
-        data: z.string().max(Math.ceil(max / 3) * 4 + 4),
-      })
+    const sent = z
+      .object({ filename: z.string().max(400), data: z.string().max(Math.ceil(max / 3) * 4 + 4) })
       .parse(req.body);
+    const { data } = sent;
+    const type = /\.(pdf|docx|pptx|xlsx|txt|md|csv)$/i.exec(sent.filename.trim())?.[1];
+    if (!type) throw new ClientError('Choose a PDF, Word, PowerPoint, Excel, text, Markdown or CSV file.');
+    // Any name is accepted: what memory stores is a plain version of it ("Physics & Chemistry.pdf" → "Physics and Chemistry.pdf").
+    const stem =
+      sent.filename
+        .trim()
+        .slice(0, -type.length - 1)
+        .normalize('NFKD')
+        .replace(/&/g, ' and ')
+        .replace(/[^\w ()[\].,'-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 100) || 'Syllabus';
+    const filename = stem + '.' + type.toLowerCase();
     const bytes = Buffer.from(data, 'base64');
     if (!bytes.length || bytes.length > max)
       throw new ClientError('Choose a file under ' + Math.round(max / 1024 / 1024) + ' MB.', 413);

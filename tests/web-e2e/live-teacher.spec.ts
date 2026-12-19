@@ -47,7 +47,7 @@ test('A confirmed misconception changes the board. Interrupting it preserves the
   await button(page, 'Try adaptive practice').click();
   await expect(page.locator('.roadSteps li').first()).toContainText('Estimate a square root');
 });
-test('Another tab cannot replace a later saved draft', async ({ page, context }) => {
+test('Two tabs saving the same lesson keep both versions, and both stay saved', async ({ page, context }) => {
   await practice(page, 'Square root of 81');
   await button(page, 'Save progress').click();
   await page.getByRole('button', { name: /Just save and exit/ }).click();
@@ -61,12 +61,17 @@ test('Another tab cannot replace a later saved draft', async ({ page, context })
   await page.getByRole('button', { name: /Just save and exit/ }).click();
   await expect(page.locator('.entryLink')).toBeVisible();
   await other.getByLabel('Your answer').fill('second tab');
-  await button(other, 'Save & exit').click();
-  await other.getByRole('button', { name: /Just save and exit/ }).click();
-  await expect(other.getByText(/Another tab saved changes/)).toBeVisible();
+  // The second tab is told, keeps saving (it is not dropped to "this tab only"), and its version becomes a copy.
+  await expect(other.getByText(/Another tab saved changes/)).toBeVisible({ timeout: 15000 });
+  await expect(button(other, 'Save & exit')).toBeVisible();
   await page.reload();
-  await page.locator('.entryLink').click();
+  await expect(page.locator('.entryLink')).toHaveCount(2);
+  await page.locator('.entryLink', { hasNotText: '(other tab)' }).click();
   await expect(page.getByLabel('Your answer')).toHaveValue('first tab');
+  await button(page, 'Save & exit').click();
+  await page.getByRole('button', { name: /Just save and exit/ }).click();
+  await page.locator('.entryLink', { hasText: '(other tab)' }).click();
+  await expect(page.getByLabel('Your answer')).toHaveValue('second tab');
 });
 test('Changing a parameter changes the active check on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

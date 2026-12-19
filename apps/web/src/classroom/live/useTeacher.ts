@@ -37,6 +37,8 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   const [retry, offerRetry] = useState(false);
   // Where narration is now, and what the student had actually heard when they last interrupted.
   const position = useRef<{ cue: number; seconds: number; duration: number; aside: boolean } | undefined>(undefined);
+  // The closing question is being (or was last) spoken, after every sentence of the reply.
+  const atQuestion = useRef(false);
   const heard = useRef<{ heardText: string; unheard: string; aside: boolean } | undefined>(undefined);
   // Latest settings, so a speed change applies to the very next sentence, and a request to hold the next reply.
   const settings = useRef(prefs);
@@ -90,6 +92,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   async function narrate(reply: Reply, aside = false, begin = 0, seconds = 0) {
     // The student is hearing the rest now, so an earlier interruption record no longer applies.
     heard.current = undefined;
+    if (!aside) atQuestion.current = false;
     const prefs = settings.current;
     audio.current?.abort();
     const ctl = new AbortController();
@@ -160,6 +163,8 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       try {
         offset.current = 0;
         prepare(true);
+        // Every sentence has been heard: an interruption from here resumes with the question, not the last sentence.
+        atQuestion.current = true;
         await speak(prefs.voice, reply.question, prefs.pace, signal, () => prepare(false));
       } catch (e) {
         if (!signal.aborted) warn((e as Error).message);
@@ -201,6 +206,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     const r = f.aside ?? f.reply;
     if (!r) return;
     warn('');
+    if (!fromStart && !f.aside && atQuestion.current) return void narrate(r, false, r.cues.length, 0);
     void narrate(r, !!f.aside, fromStart ? 0 : f.aside ? asideCue : f.cue, fromStart ? 0 : f.seconds);
   }
   async function recover(l: Lesson, signal: AbortSignal) {

@@ -9,6 +9,7 @@ import { aiRequest, type Account } from '../../../packages/protocol/src/classroo
 import { ClientError, hash, random } from './repository.ts';
 import { generateLesson, accountModels } from './providers.ts';
 import { deliver } from './teaching/stream.ts';
+import { DEMO_MODEL, type Tutor } from './demo/tutor.ts';
 
 const issuer = 'https://auth.openai.com';
 const resource = 'https://api.openai.com/v1';
@@ -188,7 +189,25 @@ export async function localRoutes(
   install: Install,
   // The learning student's memory briefing for the model's prompt, when student memory is on.
   recall: (req: FastifyRequest, cue: string) => Promise<string | undefined> = async () => undefined,
+  // A free open model (Groq, with the key in .env) that teaches while nobody is signed in to ChatGPT.
+  guestTutor?: Tutor,
 ) {
+  const GUEST = 'local-guest';
+  const guestAccount: Account = {
+    id: GUEST,
+    name: 'Learner',
+    provider: 'Groq',
+    granted: true,
+    planAvailable: false,
+    tutor: true,
+    eventReplay: true,
+    liveEvents: true,
+    models: [DEMO_MODEL],
+    local: true,
+    hostedVoice: false,
+    keys: [],
+    storage: false,
+  };
   const host = new URL(origin);
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
     throw Error('Personal sign-in is only for the local loopback server.');
@@ -358,7 +377,7 @@ export async function localRoutes(
   app.get('/api/capabilities', async (req) => {
     const s = sessions.get(read(req, 'session'));
     const info = { local: true, login: true, returning: !!(await install.read(read(req, 'registration'))) };
-    if (!s) return { ...info, account: null };
+    if (!s) return { ...info, account: guestTutor ? guestAccount : null };
     let issue = '';
     if (req.headers['x-atlas-account'] && req.headers['x-atlas-account'] !== s.owner)
       throw new ClientError('Your account changed. Reload to continue.', 409);
@@ -426,11 +445,25 @@ export async function localRoutes(
   });
   const runTurn = turnQueue();
   eventRoutes(app, runTurn, (req) => {
+    if (guestTutor && !sessions.get(read(req, 'session'))) return GUEST;
     const s = current(req);
     if (!s.allowed || !s.models.length) throw new ClientError('Plan access is unavailable.', 403);
     return s.owner;
   });
   app.post('/api/ai', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req, reply) => {
+    if (guestTutor && !sessions.get(read(req, 'session'))) {
+      const input = aiRequest.parse(req.body);
+      const ctl = new AbortController();
+      reply.raw.once('close', () => ctl.abort());
+      return deliver(req, reply, input.task === 'turn', (report) =>
+        runTurn(GUEST, input, ctl.signal, async () => {
+          const notes = ['turn', 'outline', 'study'].includes(input.task)
+            ? await recall(req, [input.command?.goal.title, input.prompt].filter(Boolean).join(': '))
+            : undefined;
+          return guestTutor.generate(input, ctl.signal, report, notes);
+        }),
+      );
+    }
     const s = current(req);
     const input = aiRequest.parse(req.body);
     if (input.task === 'read' && !input.image) throw new ClientError('Select handwritten work first.');

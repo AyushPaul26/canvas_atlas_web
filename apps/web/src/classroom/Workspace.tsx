@@ -59,14 +59,20 @@ export function Roadmap({
       active = steps[item.index];
     const [step] = steps.splice(i, 1);
     if (to >= 0) steps.splice(to, 0, step);
-    const index = item.elapsed === 0 ? 0 : Math.max(0, steps.indexOf(active));
+    // A lesson under way stays on the step the student is on, wherever it moves to, and keeps their place in it.
+    // One not yet begun starts from whatever is now first. (This used to read the position from `elapsed`, which
+    // the edit itself reset, so a second edit always jumped back to step 1.)
+    const begun =
+      item.index > 0 || item.elapsed > 0 || Object.keys(item.attempts).length > 0 || !!item.tutor?.log.length;
+    const kept = begun ? steps.indexOf(active) : -1;
+    const index = Math.max(0, kept);
     edit({
       ...item,
       tutor: item.tutor ? { ...item.tutor, planVersion: item.tutor.planVersion + 1 } : undefined,
       plan: { ...p, steps },
       index,
-      elapsed: 0,
-      model: item.tutor ? item.model : initialModel(steps[index]),
+      elapsed: kept >= 0 ? item.elapsed : 0,
+      model: item.tutor || kept >= 0 ? item.model : initialModel(steps[index]),
     });
   };
   return (
@@ -263,7 +269,8 @@ export function Syllabus({
   async function parse(f: File) {
     try {
       msg('Reading headings…');
-      const doc = await openMaterial(f);
+      let partial = '';
+      const doc = await openMaterial(f, (m) => (partial = m + ' '));
       if (!doc.pages.length) throw Error('Use a text PDF or enter the headings yourself.');
       const headings = doc.pages.flatMap((p, i) =>
         p
@@ -280,7 +287,7 @@ export function Syllabus({
       keep(doc);
       set(rows.map((r, i) => ({ ...r, depends: rows[i - 1]?.name ?? '', source: doc.name })));
       choose(0);
-      msg('Review the suggested order before saving. Only the topic list and page references are kept.');
+      msg(partial + 'Review the suggested order before saving. Only the topic list and page references are kept.');
     } catch (e) {
       msg((e as Error).message);
     }
@@ -568,7 +575,6 @@ export function Recap({
                 index: i,
                 elapsed: 0,
                 model: item.tutor ? item.model : initialModel(s),
-                done: false,
               });
               go('lesson');
             }}

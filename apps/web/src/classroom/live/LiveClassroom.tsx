@@ -181,10 +181,34 @@ export function LiveClassroom(props: PlayerProps) {
         ? undefined
         : (signal) => speak(prefs.voice, 'Voice conversation is on. You can talk to me any time.', prefs.pace, signal),
   });
+  // Push-to-talk and voice conversation never run together. A recording that was under way when voice conversation
+  // started is cancelled, and anything it reports afterwards is ignored, so the status cannot stick on "Listening".
+  const voiceOn = useRef(false);
+  voiceOn.current = voice.on;
   useEffect(() => {
-    // Push-to-talk and voice conversation never run together.
     if (voice.on) setMic('');
   }, [voice.on]);
+  // While the reel plays over the lesson, voice conversation stops listening: it used to hear the reel's own voice
+  // and take it for the student. It listens again when the reel closes, unless the student had muted it themselves.
+  const voiceNow = useRef(voice);
+  voiceNow.current = voice;
+  useEffect(() => {
+    let mutedHere = false;
+    const reel = (e: Event) => {
+      const v = voiceNow.current;
+      if ((e as CustomEvent<boolean>).detail) {
+        if (v.on && !v.muted) {
+          v.mute(true);
+          mutedHere = true;
+        }
+      } else if (mutedHere) {
+        mutedHere = false;
+        if (voiceNow.current.on) voiceNow.current.mute(false);
+      }
+    };
+    window.addEventListener('atlas-reel', reel);
+    return () => window.removeEventListener('atlas-reel', reel);
+  }, []);
   const typedAt = useRef(0);
   const replayLater = useRef(replay);
   replayLater.current = replay;
@@ -841,7 +865,7 @@ export function LiveClassroom(props: PlayerProps) {
                           simulate(false);
                         }}
                         status={mic}
-                        setStatus={setMic}
+                        setStatus={(status) => setMic(voiceOn.current ? '' : status)}
                         direct={direct}
                         done={spoken}
                         warn={warn}

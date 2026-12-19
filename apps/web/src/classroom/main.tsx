@@ -36,11 +36,16 @@ import {
   clearLocal,
   clipText,
   connected,
+  fitForSave,
+  guestLessons,
   keepForRescue,
   loadLocal,
+  mergeLocal,
   openMaterial,
   recoverRescue,
   request,
+  RequestError,
+  rescue,
   saveLocal,
 } from './store';
 import { Boundary } from './Boundary';
@@ -157,6 +162,7 @@ function App() {
   const [personal, setPersonal] = useState(false),
     [returning, setReturning] = useState(false);
   const [loginNotice, notice] = useState('');
+  const [earlier, setEarlier] = useState<Lesson[]>([]);
   const latest = data.lessons[0];
   function change(p: Prefs) {
     store((d) => ({ ...d, prefs: p }));
@@ -164,8 +170,8 @@ function App() {
   async function refreshModels() {
     if (!account) return;
     const caps = await request<{ account: Account | null }>('capabilities?refresh=models');
-    if (!caps.account || caps.account.id !== account.id)
-      throw Error('The account changed. Reload before continuing.');
+    if (!caps.account) throw Error('Your session expired. Sign in again to refresh the models.');
+    if (caps.account.id !== account.id) throw Error('The account changed. Reload before continuing.');
     const fresh = caps.account;
     user(fresh);
     if (fresh.granted && !account.granted) offline(false);
@@ -217,7 +223,8 @@ function App() {
       return;
     }
     route(
-      (dest in names && !['lesson', 'roadmap', 'recap'].includes(dest)) ||
+      // An own entry only: "#constructor" and "#toString" are not pages.
+      (Object.hasOwn(names, dest) && !['lesson', 'roadmap', 'recap'].includes(dest)) ||
         (lib.lessons.some((l) => l.id === lid) && ['lesson', 'roadmap', 'recap'].includes(dest))
         ? dest
         : 'home',
@@ -315,6 +322,8 @@ function App() {
       }
       store(lib);
       memory.current = lib;
+      // Lessons saved on this device before signing in can be brought into this account from My lessons.
+      void guestLessons(lib).then(setEarlier);
       restore(lib, signin);
       load(false);
       if (message && !signin) say(message);
@@ -337,6 +346,7 @@ function App() {
   const revision = useRef(0);
   // Whether the last save attempt failed, so leaving the page should warn even in saving mode.
   const saveFailed = useRef(false);
+  const leaveUnsaved = useRef(false);
   function flush(lib: Library) {
     const v = revision.current,
       hash = JSON.stringify(lib);
@@ -345,17 +355,69 @@ function App() {
       .then(async () => {
         if (v !== revision.current || hash === lastSave.current) return;
         if (!allowedSave.current) throw Error('Please reload to recover existing work before saving.');
-        if (remote)
+        if (remote) {
+          // A library with many photos outgrows what one save may carry; older lessons' photos are stored smaller.
+          const fitted = await fitForSave(lib);
+          if (!fitted.fits)
+            throw Error('Your library is too large to save. Delete a lesson that has a photo attached.');
           remoteVersion.current = (
-            await request<{ version: number }>('library', { library: lib, version: remoteVersion.current })
+            await request<{ version: number }>('library', { library: fitted.library, version: remoteVersion.current })
           ).version;
-        else await saveLocal(lib);
+          if (fitted.shrunk) {
+            const small = new Map(fitted.library.lessons.map((l) => [l.id, l.source?.image]));
+            store((now) => ({
+              ...now,
+              lessons: now.lessons.map((l) =>
+                l.source?.image && small.get(l.id) && small.get(l.id) !== l.source.image
+                  ? { ...l, source: { ...l.source, image: small.get(l.id) } }
+                  : l,
+              ),
+            }));
+            say('To keep saving, photos in ' + fitted.shrunk + ' older ' + (fitted.shrunk === 1 ? 'lesson are' : 'lessons are') + ' now stored smaller.');
+          }
+        } else await saveLocal(lib);
         lastSave.current = hash;
         saveFailed.current = false;
       })
-      .catch((e) => {
+      .catch(async (e) => {
+        // Another tab saved first: keep both tabs' work instead of dropping this one to "this tab only".
+        if (!remote && e instanceof Error && e.message.includes('Another tab')) {
+          try {
+            const base = JSON.parse(lastSave.current) as Library;
+            const { library, copies } = await mergeLocal(lib, base);
+            lastSave.current = JSON.stringify(library);
+            saveFailed.current = false;
+            // Changes made here while the merge ran are laid over the merged library; the next autosave saves them.
+            store((now) => {
+              if (now === lib) return library;
+              const before = new Map(lib.lessons.map((l) => [l.id, JSON.stringify(l)]));
+              const changed = now.lessons.filter((l) => JSON.stringify(l) !== before.get(l.id));
+              const ids = new Set(changed.map((l) => l.id));
+              return {
+                ...library,
+                prefs: now.prefs,
+                lessons: [...changed, ...library.lessons.filter((l) => !ids.has(l.id))].slice(0, 40),
+              };
+            });
+            say(
+              'Another tab saved changes. ' +
+                (copies
+                  ? 'This tab’s version of the same lesson was kept as a copy in My lessons.'
+                  : 'Both tabs’ work is now saved.'),
+            );
+            return;
+          } catch (again) {
+            e = again;
+          }
+        }
         saveFailed.current = true;
-        say('Could not save. ' + e.message);
+        if (remote && e instanceof RequestError && e.status === 401) {
+          // The sign-in ran out. The work is kept for this tab, and comes back after signing in again.
+          rescue();
+          say('Your sign-in expired, so this was not saved. Sign in again from Settings: your work is kept in this tab.');
+          return;
+        }
+        say('Could not save. ' + (e as Error).message);
         if (!remote) persist(false);
       });
   }
@@ -422,7 +484,7 @@ function App() {
     try {
       wait('Reading material');
       warn('');
-      const m = await openMaterial(f);
+      const m = await openMaterial(f, say);
       attach(m);
       allow(false);
       transcribe('');
@@ -708,6 +770,8 @@ function App() {
         setVoiceKeys([]);
         lib.prefs.voice = localDefault(lib.prefs.voice);
       }
+      // The live demo reads aloud with the browser's own voice by default, after a reset too.
+      if (demo) lib.prefs.voice = { ...lib.prefs.voice, provider: 'device' };
       store(lib);
       persist(false);
       lastSave.current = JSON.stringify(lib);
@@ -1296,7 +1360,7 @@ function App() {
               <span>{subjectFor(prompt) ? 'Use this topic' : 'Square roots'} · Guided locally</span>
             </div>
           )}
-          {personal && !account && (
+          {personal && (!account || account.id === 'local-guest') && (
             <a className="outline" data-oai-siwc-button="" href="/auth/openai">
               Continue with ChatGPT <ArrowUpRight />
             </a>
@@ -1351,6 +1415,27 @@ function App() {
               New lesson
             </button>
           </div>
+          {earlier.length > 0 && (
+            <div className="line earlier-lessons" role="status">
+              <span>
+                {earlier.length} {earlier.length === 1 ? 'lesson was' : 'lessons were'} saved on this device before
+                you signed in.
+              </span>
+              <button
+                className="outline"
+                onClick={() => {
+                  const room = 40 - data.lessons.length;
+                  if (room <= 0) return say('Your library has 40 lessons. Delete a lesson first.');
+                  const taken = earlier.slice(0, room);
+                  store((d) => ({ ...d, lessons: [...taken, ...d.lessons] }));
+                  setEarlier(earlier.slice(room));
+                  say(taken.length + (taken.length === 1 ? ' lesson' : ' lessons') + ' added to this account.');
+                }}
+              >
+                Bring {earlier.length === 1 ? 'it' : 'them'} here <Plus />
+              </button>
+            </div>
+          )}
           <div className="line">
             <label className="search">
               <Search />
@@ -1505,6 +1590,12 @@ function App() {
                         if (connectedSave) {
                           flush(data);
                           await serial.current;
+                          // The last changes are not saved: say so once, and leave only if asked again.
+                          if (saveFailed.current && !leaveUnsaved.current) {
+                            leaveUnsaved.current = true;
+                            say('Your latest changes could not be saved. Choose Sign out again to leave without them.');
+                            return;
+                          }
                         }
                         if (personal) clearLocalSpeech();
                         const result = await request<{ revoked?: boolean }>('logout', {});
@@ -1529,7 +1620,7 @@ function App() {
                   </a>
                 </>
               )}
-              {canLogin && !account && (
+              {canLogin && (!account || account.id === 'local-guest') && (
                 <a data-oai-siwc-button="" href="/auth/openai" className="outline">
                   Continue with ChatGPT <ArrowUpRight />
                 </a>

@@ -30,7 +30,13 @@ export async function makeDemoApp(options: {
   const secure = origin.startsWith('https://');
   // Behind the host's proxy the visitor's address is in X-Forwarded-For; rate limits must use it.
   const app = Fastify({ logger: false, bodyLimit: 2 * 1024 * 1024, requestTimeout: 70000, trustProxy: true });
-  await app.register(rateLimit, { max: 160, timeWindow: '1 minute' });
+  // The limit protects the API and sign-in. Pages, fonts and images are not counted: a page load fetches dozens of
+  // them, and a few reloads used to lock the visitor out.
+  await app.register(rateLimit, {
+    max: 160,
+    timeWindow: '1 minute',
+    allowList: (req) => !/^\/api\//.test(req.url),
+  });
   app.setErrorHandler((e, _, reply) => {
     if (e instanceof ClientError)
       return reply.code(e.status).send({ message: e.message, ...(e.code ? { code: e.code } : {}) });

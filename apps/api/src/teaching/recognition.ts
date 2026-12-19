@@ -46,11 +46,37 @@ export async function loadRecognizer(options: { resident?: boolean } = {}): Prom
 
   // Prefer a resident server prepared with `npm run prepare:voice-server`. Its file is pinned in the manifest.
   let server: Resident | undefined;
+  let startResident: (() => Promise<Resident | undefined>) | undefined;
   const serverFile = manifest.engine.server;
   if (options.resident !== false && serverFile) {
     const exe = join(runtime, serverFile.filename);
-    if (await verified(exe, serverFile).catch(() => false))
-      server = await startWhisperServer({ exe, cwd: runtime, model: modelPath, threads }).catch(() => undefined);
+    if (await verified(exe, serverFile).catch(() => false)) {
+      startResident = () =>
+        startWhisperServer({ exe, cwd: runtime, model: modelPath, threads }).catch(() => undefined);
+      server = await startResident();
+    }
+  }
+  // If the resident server stops (a crash), it is started again in the background while the slower per-utterance
+  // path answers: at most once every 30 seconds and 5 times, so a server that cannot run is left alone.
+  let restarting = false,
+    restarts = 0,
+    lastRestart = 0,
+    closed = false;
+  function revive() {
+    if (!startResident || closed || restarting || server?.alive()) return;
+    if (restarts >= 5 || Date.now() - lastRestart < 30000) return;
+    restarting = true;
+    restarts++;
+    lastRestart = Date.now();
+    console.warn('Canvas Atlas: restarting the speech recognizer.');
+    void startResident()
+      .then(async (next) => {
+        if (closed) await next?.close();
+        else if (next) server = next;
+      })
+      .finally(() => {
+        restarting = false;
+      });
   }
 
   // Fallback: one whisper-cli process per utterance, serialized.
@@ -106,6 +132,7 @@ export async function loadRecognizer(options: { resident?: boolean } = {}): Prom
         // The resident server failed. The per-utterance path still works.
       }
     }
+    revive();
     const text = await cli(samples, signal);
     return { text, ms: Math.round(performance.now() - started), resident: false };
   }
@@ -124,6 +151,7 @@ export async function loadRecognizer(options: { resident?: boolean } = {}): Prom
   recognize.pcm = pcm;
   recognize.resident = () => !!server?.alive();
   recognize.close = async () => {
+    closed = true;
     await server?.close();
   };
   return recognize;

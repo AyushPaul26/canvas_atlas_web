@@ -32,11 +32,13 @@ export const blank = (): Library => ({
     syllabus: [],
   },
 });
-let key = 'atlas-classroom.v1';
+const GUEST_KEY = 'atlas-classroom.v1';
+let key = GUEST_KEY;
 let loadedVersion = 0;
-function idb(kind: 'put' | 'get' | 'delete', value?: Library): Promise<Library | undefined> {
+function idb(kind: 'put' | 'get' | 'delete', value?: Library, at = key): Promise<Library | undefined> {
+  const own = at === key;
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open(key, 1);
+    const open = indexedDB.open(at, 1);
     open.onupgradeneeded = () => open.result.createObjectStore('classroom');
     open.onerror = () => reject(open.error);
     open.onblocked = () => reject(new Error('Storage busy'));
@@ -73,7 +75,7 @@ function idb(kind: 'put' | 'get' | 'delete', value?: Library): Promise<Library |
       };
       tx.oncomplete = () => {
         db.close();
-        loadedVersion = kind === 'delete' ? 0 : Number(version.result ?? 0) + (kind === 'get' ? 0 : 1);
+        if (own) loadedVersion = kind === 'delete' ? 0 : Number(version.result ?? 0) + (kind === 'get' ? 0 : 1);
         resolve(snapshot);
       };
       tx.onabort = () => {
@@ -133,6 +135,101 @@ export function recoverRescue(library: Library, fromStorage: boolean): Library |
     prefs: fromStorage ? library.prefs : kept.prefs,
     lessons: [...lessons.values()].sort((a, b) => b.touched - a.touched).slice(0, 40),
   };
+}
+/** The most a hosted save may carry (the server accepts 6 MB), with room for the rest of the request. */
+export const SAVE_BYTES = 5.5 * 1024 * 1024;
+const sizeOf = (library: Library) => new TextEncoder().encode(JSON.stringify(library)).length;
+async function smaller(image: string, side: number, quality: number) {
+  const picture = await createImageBitmap(await (await fetch(image)).blob());
+  const scale = Math.min(1, side / Math.max(picture.width, picture.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(picture.width * scale));
+  c.height = Math.max(1, Math.round(picture.height * scale));
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(picture, 0, 0, c.width, c.height);
+  picture.close();
+  const out = c.toDataURL('image/jpeg', quality);
+  return out.length < image.length ? out : image;
+}
+/**
+ * A library small enough for a hosted save. Photos attached to lessons are the bulk of a large library, so the
+ * photos of the lessons opened longest ago are stored smaller (still readable), oldest first, until it fits.
+ * Returns the same library when it already fits, and `fits: false` when even that is not enough.
+ */
+export async function fitForSave(library: Library, budget = SAVE_BYTES) {
+  if (sizeOf(library) <= budget) return { library, shrunk: 0, fits: true };
+  const lessons = [...library.lessons];
+  let shrunk = 0;
+  const oldest = lessons
+    .map((l, i) => ({ i, touched: l.touched }))
+    .filter(({ i }) => lessons[i].source?.image)
+    .sort((a, b) => a.touched - b.touched);
+  for (const { i } of oldest) {
+    const l = lessons[i];
+    try {
+      const image = await smaller(l.source!.image!, 960, 0.6);
+      if (image !== l.source!.image) {
+        lessons[i] = { ...l, source: { ...l.source!, image } };
+        shrunk++;
+      }
+    } catch {
+      // A photo that cannot be redrawn is left as it is.
+    }
+    if (sizeOf({ ...library, lessons }) <= budget) return { library: { ...library, lessons }, shrunk, fits: true };
+  }
+  return { library: { ...library, lessons }, shrunk, fits: false };
+}
+/**
+ * Another tab saved since this one loaded. Both tabs' work is kept: the stored library is read again and joined with
+ * this tab's, lesson by lesson, against `base` (what this tab last loaded or saved).
+ * - Changed in one tab only: that tab's version.
+ * - Changed in both: the stored one stays, and this tab's is added as a copy, so neither is lost.
+ * Returns the joined library, saved, and how many copies were made.
+ */
+export async function mergeLocal(mine: Library, base: Library) {
+  const stored = salvageLibrary((await idb('get')) ?? blank(), blank).library;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const was = new Map(base.lessons.map((l) => [l.id, l]));
+  const theirs = new Map(stored.lessons.map((l) => [l.id, l]));
+  const lessons = new Map(theirs);
+  let copies = 0;
+  for (const m of mine.lessons) {
+    const b = was.get(m.id),
+      t = theirs.get(m.id);
+    if (b && same(m, b)) continue; // Unchanged here: the stored state stands (including a deletion there).
+    if (!t || (b && same(t, b))) lessons.set(m.id, m);
+    else if (!same(m, t)) {
+      copies++;
+      const id = crypto.randomUUID();
+      lessons.set(id, {
+        ...m,
+        id,
+        touched: Date.now(),
+        plan: { ...m.plan, title: (m.plan.title + ' (other tab)').slice(0, 120) },
+      });
+    }
+  }
+  // Deleted here and untouched there: stays deleted.
+  for (const [id, b] of was) if (!mine.lessons.some((l) => l.id === id) && same(theirs.get(id), b)) lessons.delete(id);
+  const joined = [...lessons.values()].sort((a, b) => b.touched - a.touched);
+  if (joined.length > 40)
+    throw Error('Another tab saved changes, and the library is full. Delete a lesson, then save again.');
+  const library = { ...stored, prefs: same(mine.prefs, base.prefs) ? stored.prefs : mine.prefs, lessons: joined };
+  await saveLocal(library);
+  return { library, copies };
+}
+/** Lessons saved on this device before signing in (the signed-out library), that this account does not have. */
+export async function guestLessons(have: Library) {
+  if (key === GUEST_KEY || localStorage.getItem(GUEST_KEY) !== 'yes') return [];
+  try {
+    const guest = salvageLibrary((await idb('get', undefined, GUEST_KEY)) ?? blank(), blank).library;
+    const ids = new Set(have.lessons.map((l) => l.id));
+    return guest.lessons.filter((l) => !ids.has(l.id));
+  } catch {
+    return [];
+  }
 }
 export async function loadLocal() {
   if (localStorage.getItem(key) !== 'yes') {
@@ -264,7 +361,8 @@ export async function access() {
   const caps = await request<Access>('capabilities');
   if (owner && caps.account?.id !== owner) throw Error('Account changed. Reload to continue.');
   owner = caps.account?.id ?? '';
-  key = 'atlas-classroom.v1' + (caps.account?.local ? '.' + owner : '');
+  // Signed out, with or without the free model, is one library on this device; each ChatGPT account has its own.
+  key = GUEST_KEY + (caps.account?.local && owner !== 'local-guest' ? '.' + owner : '');
   return caps;
 }
 export function clipText(file?: Material, query = '', page?: number) {
@@ -292,9 +390,16 @@ export function clipText(file?: Material, query = '', page?: number) {
     .join('\n')
     .slice(0, 8800);
 }
-export async function openMaterial(file: File): Promise<Material> {
+/**
+ * Reads a file the student chose. `note` is told when only part of it could be kept (a long PDF or text file), so
+ * nothing is left out silently.
+ */
+export async function openMaterial(file: File, note?: (message: string) => void): Promise<Material> {
   if (file.size > 10 * 1024 * 1024) throw Error('Choose a file under 10 MB.');
-  const name = file.name.slice(0, 172);
+  // A long name is shortened in the middle of its stem, so its type (.pdf, .txt) is still read correctly.
+  const dot = file.name.lastIndexOf('.');
+  const ending = dot > 0 ? file.name.slice(dot).slice(0, 12) : '';
+  const name = file.name.length > 172 ? file.name.slice(0, 172 - ending.length) + ending : file.name;
   if (/image\/(jpeg|png|webp)/.test(file.type)) {
     const image = await createImageBitmap(file);
     const scale = Math.min(1, 1440 / Math.max(image.width, image.height));
@@ -314,22 +419,26 @@ export async function openMaterial(file: File): Promise<Material> {
     const task = pdf.getDocument({ data: new Uint8Array(await file.arrayBuffer()), useSystemFonts: true });
     try {
       const document = await task.promise;
-      if (document.numPages > 40) throw Error('Choose up to 40 pages at a time.');
+      // A long document is read up to its first 40 pages, and the student is told.
+      const count = Math.min(40, document.numPages);
+      let cut = false;
       const pages = [];
-      for (let i = 1; i <= document.numPages; i++) {
+      for (let i = 1; i <= count; i++) {
         const page = await document.getPage(i);
         const text = await page.getTextContent();
-        pages.push(
-          text.items
-            .map((a) => ('str' in a ? a.str + (a.hasEOL ? '\n' : ' ') : ''))
-            .join('')
-            .trim()
-            .slice(0, 7000),
-        );
+        const words = text.items
+          .map((a) => ('str' in a ? a.str + (a.hasEOL ? '\n' : ' ') : ''))
+          .join('')
+          .trim();
+        cut ||= words.length > 7000;
+        pages.push(words.slice(0, 7000));
         page.cleanup();
       }
       if (!pages.some(Boolean))
         throw Error('This PDF contains scans. Use a photo of the page and type the question.');
+      if (document.numPages > count)
+        note?.('This PDF has ' + document.numPages + ' pages. Atlas read the first 40. Split the file to use the rest.');
+      else if (cut) note?.('Some pages are very long. Atlas read the first part of each.');
       return { name, pages };
     } finally {
       await task.destroy();
@@ -338,7 +447,10 @@ export async function openMaterial(file: File): Promise<Material> {
   if (!/\.(?:md|txt)$/i.test(name)) throw Error('Use a PDF, image, Markdown or text file.');
   const text = (await file.text()).trim();
   if (!text) throw Error('This file is empty.');
-  return { name, pages: text.match(/[\s\S]{1,7000}/g)?.slice(0, 40) ?? [] };
+  const parts = text.match(/[\s\S]{1,7000}/g) ?? [];
+  if (parts.length > 40)
+    note?.('This file is long. Atlas read about the first ' + Math.round((40 * 7000) / 1000) + ',000 characters.');
+  return { name, pages: parts.slice(0, 40) };
 }
 export function deviceVoices() {
   return window.speechSynthesis?.getVoices().filter((v) => v.localService) ?? [];

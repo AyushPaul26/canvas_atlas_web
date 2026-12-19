@@ -17,7 +17,7 @@
     "build:classroom": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site",
     "build:classroom-dev": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site-dev",
     "build:demo": "vite build --config apps/web/vite.config.ts --mode connected --outDir ../api/site-demo --emptyOutDir",
-    "start:demo": "node apps/api/src/demo-server.ts",
+    "start:demo": "node --use-system-ca apps/api/src/demo-server.ts",
     "start:personal": "node --use-system-ca apps/api/src/local-server.ts",
     "prepare:voice-server": "node scripts/prepare-whisper-server.ts",
     "start:classroom": "npm run start --workspace @atlas/classroom-api",

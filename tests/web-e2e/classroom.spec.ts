@@ -224,3 +224,10 @@ test('a text PDF produces a source-backed exercise without a service', async ({ 
   await btn(page, 'View source').click();
   await expect(page.locator('.copy')).toContainText('Chlorophyll');
 });
+
+test('an address that names no page opens the start page, not a blank one', async ({ page }) => {
+  for (const hash of ['#constructor', '#toString', '#nowhere']) {
+    await page.goto('/teach/' + hash);
+    await expect(page.getByRole('textbox', { name: 'What do you want to learn?' })).toBeVisible();
+  }
+});
