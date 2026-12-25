@@ -13,7 +13,7 @@ import type { Report } from '../teaching/stream.ts';
 import { OUTLINE_RULES, TURN_FORMAT_RULES, tidyOutline, tidyStudy, tidyTurn } from './tidy.ts';
 
 export const DEMO_MODEL = { id: 'groq', name: 'Groq · Fast tutor', image: false };
-export const SUPER = { id: SUPER_ID, name: 'Nemotron 3 Super · NVIDIA', image: false };
+export const SUPER = { id: SUPER_ID, name: 'Nemotron 3.5 Super VL · NVIDIA', image: false };
 export const NEMOTRON = { id: NEMOTRON_ID, name: 'Nemotron 3 Ultra · NVIDIA', image: false };
 const nvidiaEndpoint = 'https://integrate.api.nvidia.com/v1/chat/completions';
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
