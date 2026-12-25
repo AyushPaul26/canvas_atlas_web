@@ -23,6 +23,44 @@ export type Tutor = {
 };
 type Fault = { busyFor: number } | { invalid: true };
 
+// NVIDIA returns reasoning and the answer on separate channels. Accumulate only the answer,
+// then let the usual lesson validators check it before any student sees the result.
+async function readNvidia(r: Response, signal: AbortSignal) {
+  if (!r.body) throw new ClientError('NVIDIA returned no answer. Please retry.', 502);
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = '', content = '', reason = '', total = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      total += part.value.length;
+      if (total > 2000000) throw Error('Response too large');
+      pending += part.value;
+      const lines = pending.split('\n');
+      pending = lines.pop()!;
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') {
+          if (reason !== 'stop') throw Error('Unfinished response');
+          return { choices: [{ message: { content }, finish_reason: reason }] };
+        }
+        if (!data) continue;
+        const event = JSON.parse(data);
+        if (event.error) throw Error('Upstream failure');
+        const choice = event.choices?.[0];
+        if (typeof choice?.delta?.content === 'string') content += choice.delta.content;
+        if (choice?.finish_reason) reason = choice.finish_reason;
+      }
+    }
+  } catch {
+    signal.throwIfAborted();
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  throw new ClientError('Nemotron stopped before the answer was complete. Retry or select Groq.', 502);
+}
+
 // Reasoning models think briefly, and none of that thinking is sent back: it costs tokens the minute allowance needs.
 function tuning(model: string, drawing: boolean) {
   // A picture drawn from nothing needs a little planning.
@@ -103,7 +141,7 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
                 max_tokens: 16384,
                 temperature: 1,
                 top_p: 0.95,
-                stream: false,
+                stream: true,
                 chat_template_kwargs: { enable_thinking: true },
               }
             : {
@@ -120,7 +158,9 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
       return { busyFor: 15 };
     }
     if (r.ok) {
-      const body = (await r.json().catch(() => null)) as {
+      const body = (nvidia && r.headers.get('content-type')?.includes('text/event-stream')
+        ? await readNvidia(r, signal)
+        : await r.json().catch(() => null)) as {
         model?: string;
         choices?: { message?: { content?: string }; finish_reason?: string }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
@@ -143,13 +183,17 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
     }
     if (nvidia) {
       // Never let raw provider errors, request data or reasoning enter a classroom response or log.
+      log('NVIDIA HTTP ' + r.status);
+      await r.body?.cancel().catch(() => {});
+      if (r.status === 404) throw new ClientError('NVIDIA could not find Nemotron 3 Ultra for this endpoint.', 502);
+      if (r.status === 402) throw new ClientError('NVIDIA has no available credits for this model.', 422);
       if (r.status === 401 || r.status === 403)
         throw new ClientError('NVIDIA rejected this key. Check your access to Nemotron 3 Ultra in Settings.', 422);
       if (r.status === 429)
         throw new ClientError('Nemotron is busy. Try again later or switch to Groq.', 429, 'busy-ai');
       if (r.status === 400 || r.status === 413 || r.status === 422)
         throw new ClientError('Nemotron rejected this request. Try a shorter lesson or switch to Groq.', 422);
-      throw new ClientError('Nemotron is unavailable. Retry or switch to Groq.', 502);
+      throw new ClientError('Nemotron is unavailable (NVIDIA ' + r.status + '). Retry or switch to Groq.', 502);
     }
     const fault = (await r.json().catch(() => null)) as { error?: { code?: string; type?: string } } | null;
     const code = fault?.error?.code ?? fault?.error?.type ?? '';

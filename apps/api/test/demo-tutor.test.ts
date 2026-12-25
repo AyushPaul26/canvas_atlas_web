@@ -63,7 +63,7 @@ test('Nemotron uses its own endpoint and keeps private reasoning out of lesson d
       assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture-secret');
       assert.equal(body.model, NEMOTRON.id);
       assert.equal(init?.redirect, 'error');
-      assert.equal(body.stream, false);
+      assert.equal(body.stream, true);
       assert.equal(body.chat_template_kwargs.enable_thinking, true);
       assert.equal(body.max_tokens, 16384);
       assert.equal(body.reasoning_effort, undefined);
@@ -77,6 +77,25 @@ test('Nemotron uses its own endpoint and keeps private reasoning out of lesson d
   assert.deepEqual(requests, ['https://integrate.api.nvidia.com/v1/chat/completions']);
   assert.deepEqual((result as { modelUse: unknown }).modelUse, { requested: NEMOTRON.id, reported: NEMOTRON.id });
   assert.doesNotMatch(JSON.stringify(result), /private scratch|fixture-secret/);
+});
+
+test('NVIDIA streaming keeps only final content across split records and refuses incomplete turns', async () => {
+  const chunks = [
+    'data: {"choices":[{"delta":{"reasoning_content":"private scratch"}}]}\r\n\r\n',
+    'data: {"choices":[{"delta":{"con',
+    'tent":"Hel"}}]}\n\ndata: {"choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}]}\n\n',
+    'data: [DONE]\n\n',
+  ];
+  const send = (parts: string[]) => nemotronTutor('fixture', {
+    request: async () => new Response(new ReadableStream({
+      start(c) {
+        for (const chunk of parts) c.enqueue(new TextEncoder().encode(chunk));
+        c.close();
+      },
+    }), { headers: { 'content-type': 'text/event-stream; charset=utf-8' } }),
+  }).generate(ask('ask', { model: NEMOTRON.id }) as never, new AbortController().signal);
+  assert.deepEqual(await send(chunks), { text: 'Hello' });
+  await assert.rejects(send(chunks.slice(0, -1)), /stopped before/);
 });
 
 test('Nemotron rejects bad credentials or busy responses without spending Groq credits', async () => {
