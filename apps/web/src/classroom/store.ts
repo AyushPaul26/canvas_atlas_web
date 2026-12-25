@@ -304,6 +304,7 @@ async function readTurn<T>(res: Response, progress: (p: TurnPhase) => void, sign
         const event = JSON.parse(line);
         if (event.error) {
           if ([401, 403].includes(event.error.status)) window.dispatchEvent(new Event('atlas-expired'));
+          if (event.error.code === 'plan-limit') window.dispatchEvent(new Event('atlas-plan-limit'));
           throw new RequestError(
             String(event.error.message || 'Could not finish this turn.'),
             Number(event.error.status) || undefined,
@@ -341,6 +342,9 @@ export async function request<T>(
   if ([401, 403].includes(res.status) && url === 'ai') window.dispatchEvent(new Event('atlas-expired'));
   if (!res.ok) {
     const problem = await res.json().catch(() => null);
+    // The reel and notes are made from the lesson itself when the plan is used up, so they need no explanation.
+    if (problem?.code === 'plan-limit' && (body as { task?: string } | undefined)?.task !== 'study')
+      window.dispatchEvent(new Event('atlas-plan-limit'));
     throw new RequestError(
       problem?.message || 'The classroom could not connect. Try again.',
       res.status,

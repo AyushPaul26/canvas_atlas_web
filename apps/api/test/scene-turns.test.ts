@@ -111,3 +111,16 @@ test('a refused turn format falls back to plain JSON, once and for the rest of t
   await run('{"richBoard":true}');
   assert.equal((bodies[2] as { text?: unknown }).text, undefined);
 });
+
+test('a used-up ChatGPT plan is told apart from a busy service, before and during an answer', async (t) => {
+  const code = 'subscription_sharing_usage_limit_exceeded';
+  serve(t, [
+    () => Response.json({ error: { code } }, { status: 429 }),
+    () => new Response('data: ' + JSON.stringify({ type: 'response.failed', response: { error: { code } } }) + '\n\n'),
+    () => Response.json({ error: { code: 'rate_limit_exceeded' } }, { status: 429 }),
+  ]);
+  for (let i = 0; i < 2; i++)
+    await assert.rejects(run('{}'), (e: { status: number; code?: string; message: string }) => e.status === 429 && e.code === 'plan-limit' && /credits/.test(e.message));
+  // A busy moment does not send the student to their credits.
+  await assert.rejects(run('{}'), (e: { status: number; code?: string }) => e.status === 429 && e.code === undefined);
+});

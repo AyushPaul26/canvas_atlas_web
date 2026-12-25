@@ -173,11 +173,16 @@ export function providers(env: NodeJS.ProcessEnv) {
 }
 
 function responseError(code: string | undefined, status: number): ClientError {
-  if (status === 429 || code === 'subscription_sharing_usage_limit_exceeded')
+  // The plan's limit, or the limit set for this app: ChatGPT does not say which. Whether credits are used after it is
+  // the account owner's own choice in ChatGPT settings; no request can ask for it. The classroom explains how.
+  if (code === 'subscription_sharing_usage_limit_exceeded')
     return new ClientError(
-      'ChatGPT usage limit reached. Manage usage in ChatGPT settings or continue with a sample.',
+      'ChatGPT usage limit reached. To go on with your credits, allow it in ChatGPT settings, then try again.',
       429,
+      'plan-limit',
     );
+  if (status === 429)
+    return new ClientError('ChatGPT is taking too many requests just now. Wait a minute, then try again.', 429);
   if (code === 'subscription_sharing_usage_unavailable')
     return new ClientError('ChatGPT usage is temporarily unavailable. Try again later.', 503);
   if (code === 'subscription_sharing_user_not_eligible')

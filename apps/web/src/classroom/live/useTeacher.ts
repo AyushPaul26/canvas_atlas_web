@@ -451,6 +451,16 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
     const event = latest.current?.event;
     if (event) void send(event.kind, event.text, event.method, true);
   }
+  // The student has allowed credits in ChatGPT settings: the turn that was refused is sent again.
+  const resend = useRef(() => {});
+  resend.current = () => {
+    if (retry) repeat();
+  };
+  useEffect(() => {
+    const again = () => resend.current();
+    window.addEventListener('atlas-plan-retry', again);
+    return () => window.removeEventListener('atlas-plan-retry', again);
+  }, []);
   useEffect(() => {
     const pending = current.current.tutor?.pending;
     if (pending && pending.step === current.current.plan.steps[current.current.index].id) {

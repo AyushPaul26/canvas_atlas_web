@@ -2410,3 +2410,18 @@ button.voiceShortcut {
   padding: 24px;
   text-align: center;
 }
+
+/* The ChatGPT plan is used up: where to allow credits. */
+.limitSteps {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding-left: 1.3em;
+  line-height: 1.5;
+}
+.limitLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}

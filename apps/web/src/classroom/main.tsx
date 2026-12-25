@@ -344,11 +344,14 @@ function App() {
       user((a) => (a ? { ...a, granted: false, planAvailable: true, models: [] } : null));
       say('Reconnect your ChatGPT plan in Settings. Your work is still available.');
     };
+    const onLimit = () => open('limit');
     window.addEventListener('atlas-expired', onExpiry);
+    window.addEventListener('atlas-plan-limit', onLimit);
     window.addEventListener('popstate', pop);
     return () => {
       window.removeEventListener('popstate', pop);
       window.removeEventListener('atlas-expired', onExpiry);
+      window.removeEventListener('atlas-plan-limit', onLimit);
     };
   }, []);
   const revision = useRef(0);
@@ -835,7 +838,8 @@ function App() {
     <Modal title="You’re using your ChatGPT plan" close={welcomeDone}>
       <p>
         Creating lessons, reading handwriting and asking the AI tutor use your ChatGPT plan or available credits.
-        You can check limits in ChatGPT settings.
+        You can check limits in ChatGPT settings, and choose there whether apps may use credits after your plan runs
+        out.
       </p>
       <p>Lessons stay in this tab until you choose to save them in this browser.</p>
       <div className="actionRow">
@@ -863,10 +867,43 @@ function App() {
             clear: 'Clear all progress?',
             remove: 'Delete this lesson?',
             topic: 'Choose a syllabus topic',
+            limit: 'Your ChatGPT plan limit is reached',
           }[modal as 'source']
         }
       >
         {modal === 'voice' && voiceControls}
+        {modal === 'limit' && (
+          <>
+            <p>Your lesson is safe. If you have ChatGPT credits, you can go on with them. ChatGPT keeps this off until you allow it:</p>
+            <ol className="limitSteps">
+              <li>
+                Open <strong>Settings → Usage</strong> in ChatGPT.
+              </li>
+              <li>
+                Turn on the option that lets <strong>apps use credits</strong> after your included usage runs out.
+              </li>
+              <li>
+                Under <strong>App limits</strong>, find Canvas Atlas, choose <strong>Manage limits</strong>, set it to{' '}
+                <strong>100%</strong> and save. Below 100%, ChatGPT does not use credits.
+              </li>
+            </ol>
+            <div className="actionRow">
+              <a className="limitLink" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+                Open ChatGPT usage settings <ArrowUpRight />
+              </a>
+              <button
+                className="primary"
+                onClick={() => {
+                  open('');
+                  window.dispatchEvent(new Event('atlas-plan-retry'));
+                }}
+              >
+                I’ve done this, continue <ArrowRight />
+              </button>
+            </div>
+            <small>Lessons then spend your credits. Canvas Atlas cannot see your balance or change these settings.</small>
+          </>
+        )}
         {modal === 'catalogue' && (
           <>
             {warning && <p className="warning">{warning}</p>}
