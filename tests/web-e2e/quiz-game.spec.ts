@@ -24,8 +24,14 @@ const game = (target?: string) => ({
   title: 'Save the plant', world: 'plant', mission: 'Keep the plant alive until it flowers.', win: 'Your plant is in full flower!',
   rounds: [
     gas(target),
-    { kind: 'choose', concept: 'Energy', question: 'What powers a leaf?', why: 'Light gives the energy.', options: [{ text: 'Sunlight', icon: '☀️', happens: 'It glows.' }, { text: 'Soil', icon: '🟤', happens: 'It droops.', belief: 'Plants eat soil.' }], answer: 0 },
+    { kind: 'choose', concept: 'Energy', question: 'What powers a leaf?', why: 'Light gives the energy.', options: [{ text: 'Sunlight', icon: '☀️', happens: 'It glows.' }, { text: 'Soil', icon: '🟤', happens: 'It droops.', belief: 'Plants eat soil.' }, { text: 'Moonlight', icon: '🌙', happens: 'It droops.', belief: 'Plants feed at night.' }], answer: 0 },
     { kind: 'order', concept: 'The path to sugar', question: 'Put the path to sugar in order.', items: [{ text: 'Light arrives', icon: '☀️' }, { text: 'Water splits', icon: '💧' }, { text: 'Sugar forms', icon: '🍬' }], why: 'Light first splits water, then sugar is built.' },
+  ],
+  flash: [
+    { text: 'Leaves take in carbon dioxide.', fact: true },
+    { text: 'Plants eat soil.', fact: false },
+    { text: 'Light powers a leaf.', fact: true },
+    { text: 'Leaves take in only oxygen.', fact: false },
   ],
 });
 
@@ -100,6 +106,7 @@ test('a wrong answer wilts the plant, is remembered, shapes the next lesson and 
     // The world shows what the answer does, and the belief is put beside what is true.
     await expect(quiz.getByText('It wilts.', { exact: false })).toBeVisible();
     await expect(quiz.locator('.world.down')).toBeVisible();
+    await expect(quiz.locator('.muddle.laugh')).toBeVisible();
     await expect(quiz.getByText(belief)).toBeVisible();
     await expect(quiz.getByText('Carbon dioxide carries the carbon that becomes sugar.')).toBeVisible();
     await shot(page, 'quiz-3-wilted');
@@ -109,7 +116,24 @@ test('a wrong answer wilts the plant, is remembered, shapes the next lesson and 
     expect(JSON.parse(asked.at(-1)!.context)).toMatchObject({ studentAnswered: 'Oxygen', studentWasRight: false });
     await quiz.getByRole('button', { name: 'Bring the plant back' }).click();
     await expect(quiz.locator('.world.idle[role=img]')).toBeVisible();
-    await quiz.getByRole('button', { name: 'Sunlight' }).click();
+    // A clue takes one wrong card away. Then the answer is dragged into the world; let go elsewhere, it goes back.
+    await quiz.getByRole('button', { name: 'Use a clue (1 left)' }).click();
+    await expect(quiz.locator('.gameCards button:disabled')).toHaveCount(1);
+    await shot(page, 'quiz-3b-bubbles');
+    const sun = (await quiz.getByRole('button', { name: 'Sunlight' }).boundingBox())!,
+      world = (await quiz.locator('.gameStage').boundingBox())!;
+    const from = [sun.x + sun.width / 2, sun.y + sun.height / 2] as const;
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(from[0] + 30, from[1] + 12, { steps: 4 });
+    await page.mouse.up();
+    await expect(quiz.getByRole('heading', { name: 'What powers a leaf?' })).toBeVisible();
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(world.x + world.width / 2, world.y + world.height / 2, { steps: 8 });
+    await expect(quiz.getByText('Drop it here')).toBeVisible();
+    await shot(page, 'quiz-3c-drag');
+    await page.mouse.up();
     await quiz.getByRole('button', { name: 'Next' }).click();
     for (const step of ['Light arrives', 'Water splits', 'Sugar forms']) await quiz.locator('.gameCards').getByRole('button', { name: step }).click();
     await expect(quiz.getByText('2 in a row!')).toBeVisible();
@@ -117,13 +141,34 @@ test('a wrong answer wilts the plant, is remembered, shapes the next lesson and 
     // The missed question comes back before the end. Right straight after being told is not yet mastery.
     await expect(quiz.getByText('Second chance')).toBeVisible();
     await quiz.getByRole('button', { name: 'Carbon dioxide' }).click();
-    await quiz.getByRole('button', { name: 'Finish' }).click();
+    await expect(quiz.getByText('Muddle beaten!')).toBeVisible();
+    await shot(page, 'quiz-3d-beaten');
+    // The bonus round: three right, one slip, which is shown but not added to the mistakes.
+    await quiz.getByRole('button', { name: 'Bonus round' }).click();
+    await quiz.getByRole('button', { name: /Start the clock/ }).click();
+    const facts = game().flash.filter((card) => card.fact).map((card) => card.text);
+    for (let i = 0; i < 4; i++) {
+      await expect(quiz.getByText(i + 1 + ' of 4')).toBeVisible();
+      const fact = facts.includes((await quiz.locator('.bonusCard p').textContent())!);
+      if (i === 0) await shot(page, 'quiz-3e-bonus');
+      if (i === 1) await page.keyboard.press(fact ? 'ArrowRight' : 'ArrowLeft');
+      else await quiz.getByRole('button', { name: fact === (i !== 2) ? 'Fact' : 'Myth' }).click();
+      if (i === 2) await expect(quiz.getByText('Not quite.', { exact: false })).toBeVisible();
+    }
+    await expect(quiz.getByText('Bonus round: 3 right, +75 points.')).toBeVisible();
+    await expect(quiz.getByRole('img', { name: '1 of 10 world stickers collected' })).toBeVisible();
     await expect(quiz.getByText('Your plant is in full flower!')).toBeVisible();
     await expect(quiz.getByText('2 of 3 right first time')).toBeVisible();
     await shot(page, 'quiz-4-end');
 
     // The map: the topic, its ideas, and both mistakes waiting.
-    await quiz.getByRole('button', { name: 'My mistake map' }).click();
+    await expect(quiz.getByRole('button', { name: 'My mistake map' })).toBeVisible();
+    // A new game of the same lesson has a score to beat: 60 with a clue, 125 for two in a row, 50 on the second
+    // chance and 75 in the bonus round.
+    await quiz.getByRole('button', { name: 'New questions' }).click();
+    await expect(quiz.getByText('Your best: 310 points')).toBeVisible();
+    await quiz.getByRole('button', { name: 'Leave the game' }).click();
+    await page.goto(page.url().replace(/#.*/, '#mistakes'));
     await expect(page.getByRole('heading', { name: 'My mistake map.' })).toBeVisible();
     await expect(page.locator('.mistakeCounts')).toContainText('2 to fix');
     await expect(page.locator('.mistakeCard')).toHaveCount(2);
@@ -163,6 +208,7 @@ test('a wrong answer wilts the plant, is remembered, shapes the next lesson and 
     await page.getByRole('button', { name: /Play the quiz game/ }).click();
     const last = page.getByRole('dialog', { name: 'Quiz game: Save the plant' });
     await last.getByRole('button', { name: 'Play' }).click();
+    await expect(last.locator('.muddle.fight')).toBeVisible();
     await expect(last.getByText('From your past mistakes')).toBeVisible();
     await page.keyboard.press(((await last.locator('.gameCards button').first().textContent()) ?? '').includes('Carbon') ? '1' : '2');
     await expect(last.getByText('Mistake mastered! “What plants take in” will stop coming up.')).toBeVisible();

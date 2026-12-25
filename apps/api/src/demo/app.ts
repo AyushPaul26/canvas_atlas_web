@@ -2,6 +2,7 @@
 // open model on Groq (see tutor.ts). No ChatGPT sign-in, no local voice, no saved library on the server: every
 // visitor gets a demo class of their own, and the Geniffy and Groq keys stay on this server.
 import Fastify from 'fastify';
+import { tabSpeech } from '../tab-speech.ts';
 import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';
@@ -71,6 +72,8 @@ export async function makeDemoApp(options: {
     if (today !== day) [day, writes] = [today, 0];
     return ++writes <= options.dailyWrites;
   };
+  // The existing origin check and API rate limit also cover personal narration.
+  await app.register(async (voice) => tabSpeech(voice), { prefix: '/api/speech' });
   app.get('/health', async () => ({ ok: true }));
   app.get('/teach', async (_, reply) => reply.redirect('/teach/'));
   const { tutor } = options;

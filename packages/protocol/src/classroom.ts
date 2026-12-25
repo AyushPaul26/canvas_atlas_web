@@ -1,3 +1,4 @@
+import { elevenLanguages, type ElevenCode } from './eleven.ts';
 import { z } from 'zod';
 import { areas } from './visual-library.ts';
 import { goalSchema, commandSchema, tutorSchema } from './live-classroom.ts';
@@ -149,6 +150,7 @@ export const voiceSchema = z.object({
   language: z.string().max(16),
   voice: z.string().max(45),
   elevenVoice: z.string().regex(/^[a-zA-Z0-9_-]{0,80}$/),
+  elevenLanguage: z.enum(Object.keys(elevenLanguages) as ElevenCode[]).optional(),
   payer: z.enum(['own', 'atlas']),
 });
 export type Voice = z.infer<typeof voiceSchema>;

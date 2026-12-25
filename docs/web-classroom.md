@@ -75,6 +75,12 @@ Open [the local classroom](http://127.0.0.1:5174/teach/). For a production previ
 
 **Connected pilot.** Use one Node service for both the website and the API. Set the service root to `living-canvas`, install with the lockfile including build dependencies, run `npm run build:classroom` and start with `npm run start:classroom`. The connected website is built into `apps/api/site`. The Fastify server serves these assets and the same-origin API. Set the health check to `/health`. Locally, these commands serve [port 4190](http://127.0.0.1:4190/teach/) in sample mode without a database. For a hosted service set `HOST=0.0.0.0`, let the host supply `PORT`, and set `ATLAS_ORIGIN` to the exact public HTTPS origin with no trailing slash. Keep the previous build and a database backup for rollback.
 
+### Docker and Render
+
+The default container runs the visitor classroom with its existing guided lessons, class memory and optional Groq tutor. Each tab can connect its own ElevenLabs or Gnani key under Teacher voice. The server keeps these keys in process memory for up to one hour of inactivity. Reloading or changing instances requires reconnection. Use HTTPS and leave request bodies and voice headers out of proxy logs.
+
+For a separately approved ChatGPT website, this same image can run the connected classroom. Complete the database, identity and teaching access steps below, set the exact HTTPS origin and set `ATLAS_WEB_MODE=connected` on the host. Verify the registered `/auth/callback`, sign-in, plan consent and model availability in staging. Connected mode uses the private account library and its encrypted provider connections. The visitor classroom has separate student records and quotas. Use the default `demo` mode to keep providing guest access at the original domain.
+
 ### Enable services independently
 
 Copy [the example](../apps/api/.env.example) to `apps/api/.env` for a private local pilot or use server-side environment variables in the host. Keep actual values out of browser builds, logs and source control.

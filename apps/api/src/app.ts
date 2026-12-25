@@ -15,7 +15,7 @@ import {
   speechRequest,
   aiRequest,
 } from '../../../packages/protocol/src/classroom.ts';
-import { providers, synthesize } from './providers.ts';
+import { elevenVoices, providers, synthesize } from './providers.ts';
 import { type Repository, ClientError, random } from './repository.ts';
 import { randomBytes } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
@@ -233,6 +233,14 @@ export async function makeApp({
       const { provider: p, key } = voiceConnection.parse(req.body);
       await repo!.setSecret(owner, p, key);
       return { ok: true };
+    });
+    app.post('/api/eleven-voices', async (req, reply) => {
+      const { owner } = await session(req);
+      const key = await repo!.secret(owner, 'elevenlabs');
+      if (!key) throw new ClientError('Connect your ElevenLabs key in Settings.', 403);
+      const ctl = new AbortController();
+      reply.raw.once('close', () => ctl.abort());
+      return elevenVoices(key, ctl.signal);
     });
     const runTurn = turnQueue();
     eventRoutes(app, runTurn, async (req) => {

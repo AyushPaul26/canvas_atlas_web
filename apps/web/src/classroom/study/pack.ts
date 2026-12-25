@@ -28,8 +28,8 @@ export function reached(l: Lesson) {
 }
 
 /** The lesson as the AI reads it: what was taught, asked and answered, and what memory knew beforehand. */
-export function studyContext(l: Lesson) {
-  return JSON.stringify(studyRecord(l)).slice(0, 15000);
+export function studyContext(l: Lesson, language?: string) {
+  return JSON.stringify({ language, ...studyRecord(l) }).slice(0, 15000);
 }
 export function studyRecord(l: Lesson) {
   const steps = reached(l);

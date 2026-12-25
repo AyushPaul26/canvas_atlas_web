@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Brain,
   ChevronLeft,
   CircleHelp,
+  Flame,
   HeartPulse,
+  Lightbulb,
   LoaderCircle,
   Network,
   RotateCcw,
@@ -16,12 +18,15 @@ import {
   VolumeX,
   Wand2,
 } from 'lucide-react';
-import type { Game, Round } from '../../../../../packages/protocol/src/game';
+import { WORLDS, type Game, type Round, type WorldName } from '../../../../../packages/protocol/src/game';
 import type { Mistake } from '../../../../../packages/protocol/src/mistakes';
 import { MASTERY_STREAK } from '../../../../../packages/teacher/src/live/mistakes';
 import { savePractice, type Remembered } from '../memory/book';
-import { checkOf, mixItems, WORLD_WORDS } from './game';
+import { Bonus, BONUS_POINTS } from './Bonus';
+import { checkOf, flashOf, mixItems, WORLD_WORDS } from './game';
 import { chime } from './chime';
+import { Muddle } from './Muddle';
+import { buzz, confetti, float, fly, squash } from './party';
 import { World, type Mood } from './World';
 import './game.css';
 
@@ -36,11 +41,14 @@ type Told = {
   memory?: Remembered;
 };
 /** What the student asks about: the round on screen and how they answered it. */
+/** One sticker for each world, kept when a game in it is finished. */
+const STICKERS: Record<WorldName, string> = { plant: '🌻', heart: '❤️', rocket: '🚀', circuit: '💡', flask: '🧪', bridge: '🌉', castle: '🏰', ship: '⛵', planet: '🌍', quest: '🏆' };
 export type AskAbout = { question: string; round: Round; said: string; right: boolean };
 
 /**
  * The quiz game. Right answers make the world grow; a wrong one hurts it, shows the belief behind the answer and what
- * is true, and the question comes back at the end of the round. Every answer goes to the learner's mistake memory.
+ * is true, and wakes the Muddle, which holds the question until it is answered right. Every answer goes to the
+ * learner's mistake memory; the bonus round at the end is only for points.
  */
 export function Quiz({
   game,
@@ -48,6 +56,8 @@ export function Quiz({
   made,
   note,
   mistakes,
+  best,
+  won = [],
   close,
   finished,
   again,
@@ -60,6 +70,9 @@ export function Quiz({
   made: string;
   note?: string;
   mistakes: Mistake[];
+  /** The points to beat from earlier games of this lesson, and the worlds finished in any lesson. */
+  best?: number;
+  won?: WorldName[];
   close: () => void;
   finished?: (points: number) => void;
   /** Plays again, with new questions when the AI can write them. */
@@ -89,7 +102,16 @@ export function Quiz({
   const leave = useRef(close);
   leave.current = close;
   const turn = queue[at];
-  const over = at >= queue.length;
+  // A warm-up has only a few mistakes, and its cards would repeat what was just asked: it has no bonus round.
+  const [cards] = useState(() => (topic === undefined ? undefined : flashOf(game)));
+  const [played, setPlayed] = useState<{ right: number } | false>();
+  const bonus = at >= queue.length && !!cards && played === undefined;
+  const over = at >= queue.length && !bonus;
+  const [clues, setClues] = useState(1),
+    [gone, setGone] = useState<number[]>([]);
+  const [held, hold] = useState(false),
+    dragged = useRef(false);
+  const [toBeat] = useState(best);
   // The mistakes as they were when the game began: that is what "you believed this before" refers to.
   const [before] = useState(mistakes);
   const target = turn && before.find((m) => m.id === turn.round.target);
@@ -116,44 +138,34 @@ export function Quiz({
     if (told || at < 0 || over) go.current?.focus({ preventScroll: true });
   }, [told, at, over]);
   useEffect(() => {
-    if (over) finished?.(points);
+    if (!over) return;
+    finished?.(points);
+    if (!mute) chime('win');
+    confetti(stage.current, 70);
     // Told once, when the last question is done.
   }, [over]);
-
-  /** Throws the chosen card's picture into the world, so the student sees what they gave it. */
-  async function fly(icon: string | undefined, from: HTMLElement | null) {
-    const to = stage.current?.getBoundingClientRect(),
-      start = from?.getBoundingClientRect();
-    if (!icon || !to || !start || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const el = document.createElement('span');
-    el.className = 'gameFly';
-    el.textContent = icon;
-    stage.current!.parentElement!.append(el);
-    const x = start.left + start.width / 2,
-      y = start.top + start.height / 2,
-      tx = to.left + to.width / 2,
-      ty = to.top + to.height * 0.62;
-    const flight = el.animate(
-      [
-        { left: x + 'px', top: y + 'px', transform: 'scale(1)' },
-        { left: (x + tx) / 2 + 'px', top: Math.min(y, ty) - 70 + 'px', transform: 'scale(1.7) rotate(160deg)' },
-        { left: tx + 'px', top: ty + 'px', transform: 'scale(.5) rotate(360deg)', opacity: 0.4 },
-      ],
-      { duration: 620, easing: 'ease-in-out' },
-    );
-    await flight.finished.catch(() => {});
-    el.remove();
-  }
 
   async function settle(right: boolean, happens: string, said: string, belief: string | undefined) {
     if (!turn) return;
     const { round, index } = turn;
-    if (!mute) chime(right ? (combo >= 2 ? 'streak' : 'right') : 'wrong');
+    const foe = turn.again || !!target,
+      helped = gone.length > 0;
+    if (!mute) {
+      chime(right ? (foe ? 'beaten' : combo >= 2 ? 'streak' : 'right') : 'wrong');
+      buzz(right);
+    }
     feel(right ? 'happy' : 'down');
     if (right) {
       solve((s) => ({ ...s, [index]: turn.again ? 'later' : 'first' }));
-      score((p) => p + (turn.again ? 50 : 100 + Math.min(combo, 4) * 25));
-      chain((c) => (turn.again ? c : c + 1));
+      const gain = turn.again ? 50 : (helped ? 60 : 100) + Math.min(combo, 4) * 25;
+      score((p) => p + gain);
+      float(stage.current, '+' + gain);
+      confetti(stage.current, foe ? 40 : 14 + Math.min(combo, 4) * 5);
+      if (!turn.again) {
+        chain(combo + 1);
+        // Three in a row earns another clue.
+        if ((combo + 1) % 3 === 0) setClues((n) => Math.min(3, n + 1));
+      }
     } else {
       chain(0);
       // It comes back at the end, until it is right.
@@ -167,8 +179,8 @@ export function Quiz({
       question: round.question,
       said,
       correct: right,
-      // The answer was shown a moment ago: right now is good practice, not yet proof.
-      assisted: turn.again,
+      // The answer was shown a moment ago, or a clue took a wrong one away: good practice, not yet proof.
+      assisted: turn.again || helped,
       ...(round.target ? { target: round.target } : {}),
       ...(right
         ? {}
@@ -189,18 +201,83 @@ export function Quiz({
       learn((l) => ({ fixed: l.fixed.filter((x) => x.id !== m.id), open: [...l.open.filter((x) => x.id !== m.id), m] }));
   }
   async function choose(i: number, card: HTMLElement) {
-    if (turn?.round.kind !== 'choose' || busy || told) return;
+    if (turn?.round.kind !== 'choose' || busy || told || gone.includes(i)) return;
     const o = turn.round.options[i];
     wait(true);
-    await fly(o.icon, card);
+    if (!mute) chime('pop');
+    await fly(stage.current, o.icon ?? '✨', card.getBoundingClientRect());
     if (!alive.current) return;
     wait(false);
     const right = i === turn.round.answer;
     void settle(right, o.happens ?? (right ? words.right : words.wrong), o.text, o.belief);
   }
+  /** A card can be dragged into the world as well as tapped. Let go anywhere else and it goes back. */
+  function grab(e: React.PointerEvent<HTMLButtonElement>, i: number) {
+    if (!e.isPrimary || e.button || busy || told) return;
+    const card = e.currentTarget,
+      { clientX: x, clientY: y, pointerId } = e;
+    let moving = false;
+    const inside = (p: PointerEvent) => {
+      const box = stage.current?.getBoundingClientRect();
+      return !!box && p.clientX > box.left && p.clientX < box.right && p.clientY > box.top && p.clientY < box.bottom;
+    };
+    const move = (p: PointerEvent) => {
+      if (p.pointerId !== pointerId) return;
+      if (!moving && Math.hypot(p.clientX - x, p.clientY - y) < 10) return;
+      if (!moving) {
+        moving = true;
+        card.classList.add('held');
+        hold(true);
+      }
+      card.style.transform = `translate(${p.clientX - x}px, ${p.clientY - y}px) scale(.8) rotate(-4deg)`;
+    };
+    const end = (p: PointerEvent) => {
+      if (p.pointerId !== pointerId) return;
+      card.removeEventListener('pointermove', move);
+      card.removeEventListener('pointerup', end);
+      card.removeEventListener('pointercancel', end);
+      card.removeEventListener('lostpointercapture', end);
+      if (!moving) return;
+      // The browser also sends a click when the card is let go.
+      dragged.current = true;
+      setTimeout(() => (dragged.current = false), 60);
+      hold(false);
+      const given = p.type === 'pointerup' && inside(p);
+      if (given) void choose(i, card);
+      card.classList.remove('held');
+      card.style.transform = '';
+    };
+    card.setPointerCapture(pointerId);
+    card.addEventListener('lostpointercapture', end);
+    card.addEventListener('pointermove', move);
+    card.addEventListener('pointerup', end);
+    card.addEventListener('pointercancel', end);
+  }
+  /** Takes one wrong card away. */
+  function clue() {
+    if (turn?.round.kind !== 'choose' || !clues || busy) return;
+    const { answer, options } = turn.round;
+    const wrong = options.map((_, i) => i).filter((i) => i !== answer && !gone.includes(i));
+    if (wrong.length < 2) return;
+    setGone([...gone, wrong[Math.floor(Math.random() * wrong.length)]]);
+    setClues(clues - 1);
+    if (!mute) chime('clue');
+  }
+  /** The world's eyes follow the finger or the mouse. */
+  function look(e: React.PointerEvent) {
+    const el = stage.current,
+      box = el?.getBoundingClientRect();
+    if (!el || !box) return;
+    const dx = e.clientX - (box.left + box.width / 2),
+      dy = e.clientY - (box.top + box.height / 2),
+      far = Math.max(60, Math.hypot(dx, dy));
+    el.style.setProperty('--lx', ((dx / far) * 2.4).toFixed(2) + 'px');
+    el.style.setProperty('--ly', ((dy / far) * 2.4).toFixed(2) + 'px');
+  }
   function place(text: string) {
     if (turn?.round.kind !== 'order' || told) return;
     const next = [...picked, text];
+    if (!mute) chime('pop');
     pick(next);
     if (next.length < turn.round.items.length) return;
     const right = turn.round.items.every((o, k) => o.text === next[k]);
@@ -212,6 +289,7 @@ export function Quiz({
     answer(undefined);
     write('');
     pick([]);
+    setGone([]);
     feel('idle');
     setAt((i) => i + 1);
   }
@@ -232,6 +310,23 @@ export function Quiz({
       if (!ctl.signal.aborted) answer({ text: (error as Error).message });
     }
   }
+  const bonusAnswer = useCallback(
+    (right: boolean) => {
+      if (!mute) {
+        chime(right ? 'right' : 'wrong');
+        buzz(right);
+      }
+      if (right) {
+        float(stage.current, '+' + BONUS_POINTS);
+        squash(stage.current);
+      }
+    },
+    [mute],
+  );
+  const bonusDone = useCallback((right: number, tried: boolean) => {
+    score((p) => p + right * BONUS_POINTS);
+    setPlayed(tried ? { right } : false);
+  }, []);
   // 1 to 4 pick a card, as in any quiz game.
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -247,8 +342,15 @@ export function Quiz({
   const stars = first >= game.rounds.length ? 3 : first >= game.rounds.length * 0.6 ? 2 : 1;
   const m = told?.memory?.mistake;
   const tag = at < 0 ? game.mission : over ? game.win : told ? told.happens : undefined;
+  // What the Muddle still holds: missed questions waiting to come back, and past mistakes not yet asked.
+  const foe = !!turn && (turn.again || !!target);
+  const holding =
+    at < 0 ? 0 : queue.filter((t, i) => i >= at && !(i === at && told) && (t.again || before.some((x) => x.id === t.round.target))).length;
+  const beaten = foe && !!told?.right;
+  const stickers = [...new Set([...won, ...(over ? [game.world] : [])])];
+  const bubbles = turn?.round.kind === 'choose' && at % 2 === 1 && turn.round.options.every((o) => o.text.length <= 26);
   return createPortal(
-    <div className="game" role="dialog" aria-modal="true" aria-label={'Quiz game: ' + game.title}>
+    <div className={'game' + (combo > 2 ? ' fire' : '')} role="dialog" aria-modal="true" aria-label={'Quiz game: ' + game.title} onPointerMove={look}>
       <div className="gameBar">
         <button ref={back} onClick={close} aria-label="Leave the game">
           <ChevronLeft />
@@ -262,6 +364,11 @@ export function Quiz({
             <i key={i} className={solved[i] ? (solved[i] === 'first' ? 'good' : 'back') : turn?.index === i ? 'now' : ''} />
           ))}
         </div>
+        {combo > 1 && (
+          <span className="gameHot" role="img" aria-label={combo + ' right in a row'}>
+            <Flame /> {combo}
+          </span>
+        )}
         <span className="gamePoints">
           <Star /> {points}
         </span>
@@ -269,7 +376,14 @@ export function Quiz({
           {mute ? <VolumeX /> : <Volume2 />}
         </button>
       </div>
-      <div className="gameStage" ref={stage}>
+      <div
+        className={'gameStage' + (held ? ' hungry' : '') + (mood === 'down' ? ' hurt' : '')}
+        ref={stage}
+        onClick={() => {
+          squash(stage.current);
+          if (!mute) chime('pop');
+        }}
+      >
         <div className="gameBackdrop">
           <World name={game.world} stage={0} mood="idle" />
         </div>
@@ -281,9 +395,13 @@ export function Quiz({
           prize={game.prize}
           label={mood === 'down' ? words.down : over ? game.win : game.mission}
         />
-        {combo > 1 && told?.right && (
-          <span className="gameCombo" key={combo}>
-            {combo} in a row!
+        {(holding > 0 || beaten) && (
+          <Muddle is={beaten ? 'beaten' : told && !told.right ? 'laugh' : foe && !told ? 'fight' : 'lurk'} count={holding} />
+        )}
+        {held && <span className="gameDrop">Drop it here</span>}
+        {told?.right && (beaten || combo > 1) && (
+          <span className="gameCombo" key={at}>
+            {beaten ? 'Muddle beaten!' : combo + ' in a row!'}
           </span>
         )}
       </div>
@@ -297,6 +415,14 @@ export function Quiz({
           <div className="gameEnd">
             <h2>{game.title}</h2>
             {note && <p>{note}</p>}
+            <p className="gameHow">
+              Tap a card, or drag it into the picture. A wrong answer wakes the Muddle, the mix-up monster. Beat it with the right idea.
+            </p>
+            {!!toBeat && (
+              <span className="gameBadge">
+                <Star /> Your best: {toBeat} points
+              </span>
+            )}
             <div className="gameGo">
               <button ref={go} className="primary large" onClick={next}>
                 Play <ArrowRight />
@@ -308,7 +434,7 @@ export function Quiz({
           <>
             {turn.again ? (
               <span className="gameBadge">
-                <RotateCcw /> Second chance
+                <RotateCcw /> Second chance: beat the Muddle
               </span>
             ) : (
               target && (
@@ -319,14 +445,29 @@ export function Quiz({
             )}
             <h2>{turn.round.question}</h2>
             {turn.round.kind === 'choose' ? (
-              <div className={'gameCards' + (turn.round.options.some((o) => o.text.length > 48) ? ' long' : '')}>
-                {turn.round.options.map((o, i) => (
-                  <button key={o.text} disabled={busy} onClick={(e) => void choose(i, e.currentTarget)}>
-                    {o.icon && <span className="icon" aria-hidden="true">{o.icon}</span>}
-                    {o.text}
+              <>
+                <div className={'gameCards give' + (bubbles ? ' bubbles' : turn.round.options.some((o) => o.text.length > 48) ? ' long' : '')} key={at}>
+                  {turn.round.options.map((o, i) => (
+                    <button
+                      key={o.text}
+                      className={gone.includes(i) ? 'done' : ''}
+                      disabled={busy || gone.includes(i)}
+                      onPointerDown={(e) => grab(e, i)}
+                      onClick={(e) => {
+                        if (!dragged.current) void choose(i, e.currentTarget);
+                      }}
+                    >
+                      {o.icon && <span className="icon" aria-hidden="true">{o.icon}</span>}
+                      {o.text}
+                    </button>
+                  ))}
+                </div>
+                {clues > 0 && turn.round.options.length - gone.length > 2 && (
+                  <button className="gameClue" disabled={busy} onClick={clue}>
+                    <Lightbulb /> Use a clue ({clues} left)
                   </button>
-                ))}
-              </div>
+                )}
+              </>
             ) : (
               <>
                 <div className="gameSlots" aria-label="Your order">
@@ -405,7 +546,7 @@ export function Quiz({
               <button ref={go} className="primary" onClick={next}>
                 {told.right ? (
                   <>
-                    {at + 1 < queue.length ? 'Next' : 'Finish'} <ArrowRight />
+                    {at + 1 < queue.length ? 'Next' : cards ? 'Bonus round' : 'Finish'} <ArrowRight />
                   </>
                 ) : (
                   <>
@@ -415,6 +556,13 @@ export function Quiz({
               </button>
             </div>
           </div>
+        )}
+        {bonus && (
+          <Bonus
+            cards={cards}
+            react={bonusAnswer}
+            done={bonusDone}
+          />
         )}
         {over && (
           <div className="gameEnd">
@@ -426,6 +574,25 @@ export function Quiz({
             <h2>
               {points} points · {first} of {game.rounds.length} right first time
             </h2>
+            {!!toBeat && (
+              <span className="gameBadge">
+                <Star /> {points > toBeat ? 'New best! You beat ' + toBeat + '.' : 'Your best is still ' + toBeat + '. Play again to beat it.'}
+              </span>
+            )}
+            {played && (
+              <p className="gameHow">
+                Bonus round: {played.right} right, +{played.right * BONUS_POINTS} points.
+              </p>
+            )}
+            {topic !== undefined && (
+              <div className="gameStickers" role="img" aria-label={stickers.length + ' of ' + WORLDS.length + ' world stickers collected'}>
+                {WORLDS.map((w) => (
+                  <span key={w} className={(stickers.includes(w) ? 'on' : '') + (w === game.world ? ' now' : '')}>
+                    {STICKERS[w]}
+                  </span>
+                ))}
+              </div>
+            )}
             {(learned.fixed.length > 0 || learned.open.length > 0) && (
               <div className="gameLists">
                 {learned.fixed.length > 0 && (

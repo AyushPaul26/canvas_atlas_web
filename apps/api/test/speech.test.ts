@@ -90,6 +90,47 @@ test('continuous voice sends raw PCM to the resident recognizer, from the classr
   assert.equal(closed, true);
 });
 
+test('ElevenLabs library and Bengali narration use only the connected tab and selected voice', async (t) => {
+  const app = await speechServer(origin);
+  t.after(async () => app.close());
+  const base = await app.listen({ host: '127.0.0.1', port: 0 });
+  const tab = randomUUID();
+  const post = (path: string, body: unknown, id = tab) =>
+    nativeFetch(base + '/' + path, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json', 'X-Atlas-Voice': id },
+      body: JSON.stringify(body),
+    });
+  const generated: unknown[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    const url = new URL(input);
+    assert.equal(url.origin, 'https://api.elevenlabs.io');
+    assert.equal(new Headers(init.headers).get('xi-api-key'), 'sample-elevenlabs');
+    assert.equal(init.redirect, 'error');
+    if (url.pathname === '/v2/voices') {
+      if (url.searchParams.get('next_page_token') === 'next')
+        return Response.json({ voices: [{ voice_id: 'mine', name: 'Teacher', category: 'cloned', samples: ['private'] }] });
+      return Response.json({ voices: [{ voice_id: 'first', name: 'Default' }], has_more: true, next_page_token: 'next' });
+    }
+    assert.equal(url.pathname, '/v1/text-to-dialogue');
+    generated.push(JSON.parse(String(init.body)));
+    return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'audio/mpeg' } });
+  });
+  assert.equal((await post('connections', { provider: 'elevenlabs', key: 'sample-elevenlabs' })).status, 200);
+  assert.equal((await post('eleven-voices', {}, randomUUID())).status, 403);
+  assert.deepEqual(await (await post('eleven-voices', {})).json(), [
+    { id: 'first', name: 'Default', category: '' },
+    { id: 'mine', name: 'Teacher', category: 'cloned' },
+  ]);
+  const voice = { ...blank().prefs.voice, provider: 'elevenlabs', elevenVoice: 'mine', elevenLanguage: 'bn' };
+  const text = 'আজ আমরা আলো নিয়ে শিখব।';
+  assert.equal((await post('voice', { voice: { ...voice, elevenLanguage: 'xyz' }, text })).status, 400);
+  assert.equal((await post('voice', { voice, text })).status, 200);
+  assert.deepEqual(generated, [{ model_id: 'eleven_v4', language_code: 'bn', inputs: [{ text, voice_id: 'mine' }] }]);
+  await post('connections', { provider: 'elevenlabs', key: '' });
+  assert.equal((await post('eleven-voices', {})).status, 403);
+});
+
 test('personal keys are isolated per tab, never returned, removable, and only sent to the selected provider', async (t) => {
   const app = await speechServer(origin);
   t.after(async () => app.close());
@@ -110,6 +151,10 @@ test('personal keys are isolated per tab, never returned, removable, and only se
     assert.equal(h.get(gnani ? 'X-API-Key-ID' : 'xi-api-key'), gnani ? 'sample-gnani' : 'sample-elevenlabs');
     assert.equal(h.has(gnani ? 'xi-api-key' : 'X-API-Key-ID'), false);
     assert.equal(init.redirect, 'error');
+    if (gnani && JSON.parse(String(init.body)).language === 'bn-IN') {
+      assert.deepEqual(JSON.parse(String(init.body)).voice, 'Kalpana');
+      return new Response('Private error', { status: 401 });
+    }
     return new Response(new Uint8Array(wave));
   });
   assert.equal((await post('connections', { provider: 'gnani', key: 'bad' })).status, 400);
@@ -123,12 +168,17 @@ test('personal keys are isolated per tab, never returned, removable, and only se
     assert.deepEqual(await saved.json(), { keys: [provider] });
     assert.equal((await post('voice', payload, randomUUID())).status, 403);
     assert.equal((await post('voice', payload)).status, 200);
-    if (provider === 'gnani')
+    if (provider === 'gnani') {
+      const voice = { ...payload.voice, language: 'bn-IN', voice: 'Kalpana' };
+      assert.equal((await post('voice', { ...payload, voice: { ...voice, voice: 'Unknown' } })).status, 400);
+      const denied = await post('voice', { ...payload, voice });
+      assert.equal(denied.status, 403);
+      assert.match((await denied.json()).message, /Gnani API key/);
       assert.deepEqual(await (await post('connections', { provider, key: '' })).json(), { keys: [] });
-    else assert.equal((await post('clear', {})).status, 200);
+    } else assert.equal((await post('clear', {})).status, 200);
     assert.equal((await post('voice', payload)).status, 403);
   }
-  assert.deepEqual(calls, ['api.vachana.ai', 'api.elevenlabs.io']);
+  assert.deepEqual(calls, ['api.vachana.ai', 'api.vachana.ai', 'api.elevenlabs.io']);
   assert.equal(
     (await post('voice', { voice: { ...blank().prefs.voice, provider: 'kokoro' }, text: 'Hello' })).status,
     503,

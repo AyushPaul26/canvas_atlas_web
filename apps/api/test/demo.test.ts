@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import type { Pool } from 'pg';
 import { makeDemoApp } from '../src/demo/app.ts';
@@ -55,6 +55,31 @@ async function demo(stores: ClassStores, dailyWrites = 600, secret = randomBytes
   };
   return { app, fake, classes, visitor };
 }
+
+test('live voice connections require the classroom origin and isolate visitor keys', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'atlas-speech-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { app } = await demo(await fileStores(dir));
+  t.after(() => app.close());
+  const tab = randomUUID();
+  const post = (path: string, payload: object, token: string = tab, from = origin) =>
+    app.inject({
+      method: 'POST', url: '/api/speech/' + path, payload,
+      headers: { origin: from, 'x-atlas': 'classroom', 'x-atlas-voice': token },
+    });
+  const key = 'test-only-key';
+  const input = { provider: 'elevenlabs', key };
+  assert.equal((await post('connections', input, tab, 'https://other.example')).statusCode, 403);
+  assert.equal((await post('connections', input, 'demo')).statusCode, 403);
+  const saved = await post('connections', input);
+  assert.deepEqual(saved.json(), { keys: ['elevenlabs'] });
+  assert.match(saved.headers['cache-control'] as string, /no-store/);
+  assert.equal((await post('eleven-voices', {}, randomUUID())).statusCode, 403);
+  assert.deepEqual((await post('connections', { provider: 'gnani', key }, randomUUID())).json(), { keys: ['gnani'] });
+  assert.deepEqual((await post('connections', { provider: 'gnani', key: '' })).json(), { keys: ['elevenlabs'] });
+  assert.equal((await post('clear', {})).statusCode, 200);
+  assert.equal((await post('eleven-voices', {})).statusCode, 403);
+});
 
 test('every visitor gets a class of their own, and cookies cannot cross classes', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'atlas-demo-'));

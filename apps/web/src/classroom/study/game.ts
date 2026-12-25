@@ -76,6 +76,41 @@ export function mixItems<T extends { text: string }>(items: T[], salt = ''): T[]
 export const checkOf = (r: Round): Check | undefined =>
   r.kind === 'choose' ? { question: r.question, options: r.options.map((o) => o.text), answer: r.answer, why: r.why } : undefined;
 
+/** One card of the bonus round: true, or a wrong idea students really have. */
+export type Statement = { text: string; fact: boolean };
+/**
+ * Prefer standalone cards. Older and offline games reuse explanations and common misconceptions.
+ */
+export function flashOf(game: Game): Statement[] | undefined {
+  const seen = new Set<string>();
+  const fresh = (text: string | undefined) => {
+    const key = text?.trim().toLowerCase();
+    return !!key && key.length <= 140 && !seen.has(key) && !!seen.add(key);
+  };
+  const facts: Statement[] = [],
+    myths: Statement[] = [];
+  function deck() {
+    const most = Math.min(4, Math.min(facts.length, myths.length) + 1);
+    const cards = [...facts.slice(0, most), ...myths.slice(0, most)];
+    return cards.length >= 4 ? cards.sort((a, b) => hash(a.text) - hash(b.text)) : undefined;
+  }
+  for (const card of game.flash ?? []) {
+    if (fresh(card.text)) (card.fact ? facts : myths).push(card);
+  }
+  const standalone = deck();
+  if (standalone) return standalone;
+  seen.clear();
+  facts.length = myths.length = 0;
+  for (const r of game.rounds) {
+    if (r.kind !== 'choose') continue;
+    if (fresh(r.why)) facts.push({ text: r.why, fact: true });
+    r.options.forEach((o, i) => {
+      if (i !== r.answer && fresh(o.belief)) myths.push({ text: o.belief!, fact: false });
+    });
+  }
+  return deck();
+}
+
 type Say = Told;
 type Option = { text: string; belief?: string; icon?: string };
 function choose(say: Say, concept: string, question: string, right: Option, wrong: Option[], why: string, target?: string): Choose | undefined {
@@ -217,8 +252,8 @@ export function warmUp(mistakes: Mistake[], title = 'Warm-up'): Game | undefined
 }
 
 /** What the AI reads to write the game: the learner's mistakes first, then the lesson. */
-export function gameContext(l: Lesson, mistakes: Mistake[], avoid: string[] = []) {
+export function gameContext(l: Lesson, mistakes: Mistake[], avoid: string[] = [], language?: string) {
   const about = l.plan.title + ' ' + l.prompt + ' ' + l.plan.steps.map((s) => s.goal?.title ?? s.title).join(' ');
-  return JSON.stringify({ mistakes: forTutor(relevant(mistakes, about, 4)), ...(avoid.length ? { alreadyAsked: avoid.slice(0, 12) } : {}), ...studyRecord(l) }).slice(0, 15000);
+  return JSON.stringify({ language, mistakes: forTutor(relevant(mistakes, about, 4)), ...(avoid.length ? { alreadyAsked: avoid.slice(0, 12) } : {}), ...studyRecord(l) }).slice(0, 15000);
 }
 export const gameKey = studyKey;

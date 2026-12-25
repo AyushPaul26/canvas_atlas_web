@@ -1,3 +1,4 @@
+import type { ElevenVoice } from '../../../packages/protocol/src/eleven.ts';
 import type { Report } from './teaching/stream.ts';
 import { planInstructions,
   planVisualsInstructions, studyInstructions, turnInstructions, constraints } from './teaching/session.ts';
@@ -233,7 +234,9 @@ export function lessonInstructions(task: z.infer<typeof aiRequest>['task'], memo
       memory.slice(0, 4000) +
       '\n</memory>'
     : '';
-  return instruct + remembered;
+  const language = task === 'read' ? '' :
+    ' Use the language field in the lesson context for all student-facing text, including narration, examples, questions and hints, even when the topic is in English. Preserve JSON keys, identifiers, formulas and enum values.';
+  return instruct + language + remembered;
 }
 /** The request itself, as the model reads it. */
 export function lessonInput(input: z.infer<typeof aiRequest>) {
@@ -411,13 +414,59 @@ export function finishLesson(
     throw new ClientError('The lesson could not be verified. Try a shorter question or a prepared topic.', 502);
   }
 }
+export async function elevenVoices(key: string, signal: AbortSignal): Promise<ElevenVoice[]> {
+  const voices = new Map<string, ElevenVoice>();
+  const url = new URL('https://api.elevenlabs.io/v2/voices?page_size=100');
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+  const page = z.object({
+    voices: z.array(z.object({
+      voice_id: z.string().regex(/^[\w-]{1,80}$/),
+      name: z.string().nullish(),
+      category: z.string().nullish(),
+    })),
+    has_more: z.boolean().optional(),
+    next_page_token: z.string().nullish(),
+  });
+  for (let n = 0; n < 50; n++) {
+    const res = await fetch(url.href, {
+      headers: { 'xi-api-key': key }, redirect: 'error', signal: timeout,
+    }).catch(() => { throw new ClientError('Could not reach ElevenLabs. Try refreshing voices.', 502); });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403)
+        throw new ClientError('Check your ElevenLabs key and enable Voices read access, or enter a voice ID.', 403);
+      throw new ClientError('ElevenLabs could not load voices. Try again shortly.', 502);
+    }
+    const result = page.safeParse(await res.json().catch(() => null));
+    if (!result.success) throw new ClientError('Unexpected voice list from ElevenLabs.', 502);
+    for (const voice of result.data.voices) {
+      const id = voice.voice_id;
+      voices.set(id, { id, name: voice.name?.trim().slice(0, 120) || id, category: voice.category?.slice(0, 40) || '' });
+    }
+    if (!result.data.has_more) return [...voices.values()];
+    const token = result.data.next_page_token;
+    if (!token || token === url.searchParams.get('next_page_token')) break;
+    url.searchParams.set('next_page_token', token);
+  }
+  throw new ClientError('Could not finish loading the library. Enter a voice ID or try again.', 502);
+}
+
 export async function synthesize(v: z.infer<typeof voiceSchema>, text: string, key: string, signal: AbortSignal) {
   const gnani = v.provider === 'gnani';
-  if (gnani) validateGnaniVoice({ modelId: v.model, voiceId: v.voice, language: v.language });
+  if (gnani) {
+    try {
+      validateGnaniVoice({ modelId: v.model, voiceId: v.voice, language: v.language });
+    } catch {
+      throw new ClientError('Select a Gnani voice supported by the chosen model and language.', 400);
+    }
+  }
   if (!gnani && (v.provider !== 'elevenlabs' || !v.elevenVoice))
     throw new ClientError('Choose a supported voice.');
+  // Keep older saved voices on their existing model until a lesson language is selected.
+  const dialogue = !gnani && v.elevenLanguage;
   const url = gnani
     ? 'https://api.vachana.ai/api/v1/tts/inference'
+    : dialogue
+    ? 'https://api.elevenlabs.io/v1/text-to-dialogue'
     : 'https://api.elevenlabs.io/v1/text-to-speech/' + v.elevenVoice;
   const config = gnani
     ? {
@@ -434,6 +483,8 @@ export async function synthesize(v: z.infer<typeof voiceSchema>, text: string, k
           sample_width: 2,
         },
       }
+    : dialogue
+    ? { inputs: [{ text, voice_id: v.elevenVoice }], model_id: 'eleven_v4', language_code: v.elevenLanguage }
     : { text, model_id: 'eleven_multilingual_v2' };
   const r = await fetch(url, {
     method: 'POST',
@@ -446,6 +497,21 @@ export async function synthesize(v: z.infer<typeof voiceSchema>, text: string, k
     },
     body: JSON.stringify(config),
   });
+  if (gnani && !r.ok) {
+    if (r.status === 401 || r.status === 403)
+      throw new ClientError('Check your Gnani API key and speech permissions.', 403);
+    if (r.status === 402) throw new ClientError('Check your Gnani credit balance.', 402);
+    if (r.status === 429) throw new ClientError('Gnani is busy. Try again shortly.', 429);
+    if ([400, 404, 422].includes(r.status))
+      throw new ClientError('Gnani rejected the speech settings. Try another voice or language.', 422);
+    throw new ClientError('Gnani could not generate speech. Try again shortly.', 502);
+  }
+  if (dialogue && !r.ok) {
+    if (r.status === 401 || r.status === 403)
+      throw new ClientError('Check your key and ElevenLabs speech generation permissions for Eleven v4.', 403);
+    if (r.status === 429) throw new ClientError('ElevenLabs is busy or out of credits. Check your usage and retry.', 429);
+    throw new ClientError('ElevenLabs could not play this voice. Check the voice ID, language and Eleven v4 access.', 502);
+  }
   if (!r.ok || !r.body)
     throw new ClientError(
       'Voice unavailable. Check your voice settings and credits. Captions are available.',

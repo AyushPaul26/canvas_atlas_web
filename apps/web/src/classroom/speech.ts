@@ -15,6 +15,12 @@ export const residentRecognizer = () => resident;
 const phrases = new Map<string, Promise<Blob>>();
 const options = { credentials: 'omit', redirect: 'error', cache: 'no-store' } as const;
 
+const visitorEndpoint = '/api/speech';
+export function connectDemoVoice() {
+  endpoint = visitorEndpoint;
+  window.addEventListener('pagehide', clearLocalSpeech);
+}
+
 export async function connectLocalVoice() {
   if (location.hostname !== '127.0.0.1' || !location.port) return;
   try {
@@ -39,6 +45,7 @@ export async function connectLocalVoice() {
 }
 
 export const hasLocalSpeech = () => !!endpoint;
+export const isDemoSpeech = () => endpoint === visitorEndpoint;
 export const hasKokoro = () => kokoro;
 export function localDefault(voice: Voice): Voice {
   return { ...voice, provider: kokoro ? 'kokoro' : 'off', speaker: voice.speaker ?? 'af_heart', payer: 'own' };
@@ -59,7 +66,7 @@ export function voiceTitle(v: Voice) {
   }
 }
 
-async function call(path: 'connections' | 'voice' | 'clear' | 'transcribe', body: unknown, signal?: AbortSignal) {
+async function call(path: 'connections' | 'eleven-voices' | 'voice' | 'clear' | 'transcribe', body: unknown, signal?: AbortSignal) {
   if (!endpoint) throw Error('Local speech is offline. Restart the personal server and reload this page.');
   if (!token) token = crypto.randomUUID();
   const response = await fetch(endpoint + '/' + path, {
@@ -67,11 +74,15 @@ async function call(path: 'connections' | 'voice' | 'clear' | 'transcribe', body
     method: 'POST',
     signal,
     keepalive: path === 'clear',
-    headers: { 'Content-Type': 'application/json', 'X-Atlas-Voice': token },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Atlas-Voice': token,
+      ...(isDemoSpeech() ? { 'X-Atlas': 'classroom' } : {}),
+    },
     body: JSON.stringify(body),
   }).catch((error) => {
     if (signal?.aborted) throw error;
-    throw Error('Local speech is unavailable. Reload the classroom to reconnect.');
+    throw Error('Speech is unavailable. Reload the classroom to reconnect.');
   });
   if (!response.ok)
     throw Error((await response.json().catch(() => null))?.message || 'Speech unavailable. Try another voice.');
@@ -100,6 +111,10 @@ export async function transcribePcm(samples: Int16Array, signal: AbortSignal) {
   if (!response.ok)
     throw Error((await response.json().catch(() => null))?.message || 'Speech recognition is unavailable.');
   return (await response.json()) as { text: string; ms: number; resident: boolean };
+}
+
+export async function localElevenVoices(signal: AbortSignal): Promise<import('../../../../packages/protocol/src/eleven').ElevenVoice[]> {
+  return (await call('eleven-voices', {}, signal)).json();
 }
 
 export async function setLocalKey(provider: VoiceKey, key: string): Promise<VoiceKey[]> {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { lessonSchema, salvageLibrary, type Lesson } from '../../packages/protocol/src/classroom';
-import { gameSchema, WORLDS } from '../../packages/protocol/src/game';
+import { gameSchema, WORLDS, type Game, type Round } from '../../packages/protocol/src/game';
 import { MOST_MISTAKES, mistakeSchema, type Mistake, type Practice } from '../../packages/protocol/src/mistakes';
 import { FRACTION_PROBLEMS, problemFor, show, sumOf } from '../../packages/teacher/src/live/fractions';
 import { joinMistakes, practise, relevant, repairsMistake, RULE_MISTAKES } from '../../packages/teacher/src/live/mistakes';
 import { MISCONCEPTIONS } from '../../packages/teacher/src/live/misconceptions';
 import { knowledgeGraph } from '../../apps/web/src/classroom/memory/graph';
-import { gameContext, lessonGame, mixGame, mixItems, warmUp, WORLD_WORDS, worldFor } from '../../apps/web/src/classroom/study/game';
+import { flashOf, gameContext, lessonGame, mixGame, mixItems, warmUp, WORLD_WORDS, worldFor } from '../../apps/web/src/classroom/study/game';
 import { catalogue, getSample, newLesson } from '../../apps/web/src/classroom/lessons';
 import { blank } from '../../apps/web/src/classroom/store';
 import { asPlan, emptyTutor } from '../../packages/teacher/src/live/reducer';
@@ -70,6 +70,18 @@ describe('the mistake memory', () => {
     expect(repairsMistake(one, asked, 'It takes in oxygen')).toBe(false);
     expect(repairsMistake(one, asked, 'I think so, yes')).toBe(false);
     expect(repairsMistake(one, 'When did the Bastille fall?', 'Carbon dioxide')).toBe(false);
+  });
+  it('makes the bonus round from what the rounds taught, with facts and myths nearly even', () => {
+    const round = (n: number): Round => ({ kind: 'choose', concept: 'C' + n, question: 'Q' + n, why: 'Fact ' + n + '.', answer: 0, options: [{ text: 'a' }, { text: 'b', belief: 'Myth ' + n + '.' }, { text: 'c', belief: 'Myth ' + n + ' again.' }] });
+    const game: Game = { title: 'T', world: 'plant', mission: 'm', win: 'w', rounds: [round(1), round(2), round(3)] };
+    const cards = flashOf(game)!;
+    expect(cards).toHaveLength(7);
+    expect(cards.filter((c) => c.fact)).toHaveLength(3);
+    expect(cards.every((c) => c.fact === c.text.startsWith('Fact'))).toBe(true);
+    expect(flashOf({ ...game, rounds: [round(1)] })).toBeUndefined();
+    const own = [1, 2, 3, 4].map((n) => ({ text: 'Own ' + n, fact: n < 3 }));
+    expect(flashOf({ ...game, flash: own })).toEqual(expect.arrayContaining(own));
+    expect(flashOf({ ...game, flash: own.map((c) => ({ ...c, fact: true })) })).toEqual(cards);
   });
   it('claims nothing about the student without a belief, and never grows without end', () => {
     expect(practise([], { ...wrong, belief: undefined }, '2026-12-20', id)).toMatchObject({ outcome: 'none', list: [] });

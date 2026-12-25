@@ -117,6 +117,8 @@ test('a nearly right game is repaired, a bad round is dropped and an empty game 
     tidyGame({
       game: {
         title: 'Save the leaf', world: 'garden', mission: 'Keep it alive.', win: 'It flowers!',
+        flash: [{ text: 'Leaves make sugar.', fact: true }, { statement: 'Plants eat soil.', fact: false },
+          { text: 'No verdict.' }, { text: 'x'.repeat(141), fact: true }, 'loose'],
         rounds: [
           round(0, { target: 'm1' }), round('B', { target: 'NOT AN ID!' }), round('Carbon dioxide'), round(7), { question: 'Broken' },
           { kind: 'order', concept: 'Steps', question: 'Put them in order.', items: ['Light', 'Water', 'Sugar'], why: 'That is the path.' },
@@ -125,6 +127,7 @@ test('a nearly right game is repaired, a bad round is dropped and an empty game 
     }),
   );
   assert.equal(game.world, 'quest');
+  assert.deepEqual(game.flash, [{ text: 'Leaves make sugar.', fact: true }, { text: 'Plants eat soil.', fact: false }]);
   assert.deepEqual(game.rounds.map((r) => (r.kind === 'choose' ? r.answer : r.kind)), [0, 1, 0, 'order']);
   assert.deepEqual(game.rounds.map((r) => r.target), ['m1', undefined, undefined, undefined]);
   const [first] = game.rounds;

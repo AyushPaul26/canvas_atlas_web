@@ -72,6 +72,13 @@ export function tidyGame(raw: unknown): unknown {
   }
   if (rounds.length < LEAST) return { rounds: [] };
   const title = text(raw.title, 120) ?? 'Quiz game';
+  // Never truncate a statement as that could change its truth value.
+  const flash = (Array.isArray(raw.flash) ? raw.flash.filter(isObject) : []).flatMap((card) => {
+    const line = card.text ?? card.statement;
+    const say = typeof line === 'string' ? line.trim() : '';
+    const fact = [card.fact, card.true, card.isTrue].find((value) => typeof value === 'boolean');
+    return say && say.length <= 140 && fact !== undefined ? [{ text: say, fact }] : [];
+  });
   return some({
     title,
     world: (WORLDS as readonly unknown[]).includes(raw.world) ? raw.world : 'quest',
@@ -80,5 +87,6 @@ export function tidyGame(raw: unknown): unknown {
     mission: text(raw.mission, 240) ?? 'Answer well to reach the end.',
     win: text(raw.win, 240) ?? 'You made it!',
     rounds,
+    flash: flash.length ? flash.slice(0, 10) : undefined,
   });
 }

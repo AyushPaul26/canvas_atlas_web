@@ -8,9 +8,11 @@ import type {
   Voice,
   VoiceKey,
 } from '../../../../packages/protocol/src/classroom';
-import { GNANI_LANGUAGES, gnaniVoices } from '../../../../packages/protocol/src/gnani-speech';
+import { GNANI_LANGUAGES, gnaniVoices, preferredGnaniVoices, type GnaniVoiceSettings } from '../../../../packages/protocol/src/gnani-speech';
+import { elevenCode, samples } from '../../../../packages/protocol/src/eleven';
+import { ElevenOptions } from './ElevenOptions';
 import { deviceVoices, speak } from './store';
-import { hasKokoro, hasLocalSpeech } from './speech';
+import { hasKokoro, hasLocalSpeech, isDemoSpeech } from './speech';
 export function Brand() {
   return (
     <a className="brand" href="/" aria-label="Back to Canvas Atlas">
@@ -130,7 +132,7 @@ function VoiceKeys({ personal, keys, connect }: KeyProps) {
       update((d) => ({ ...d, [provider]: '' }));
       report(
         value
-          ? providers[provider] + ' key saved. Choose it under Voice provider and preview to test.'
+          ? providers[provider] + ' key saved. Choose a voice above and preview it.'
           : providers[provider] + ' key removed.',
       );
     } catch (e) {
@@ -145,7 +147,9 @@ function VoiceKeys({ personal, keys, connect }: KeyProps) {
         <div className="kicker rule">Voice API keys</div>
         <small>
           {personal
-            ? 'Optional. Keys stay in memory for this tab and expire on reload or after one hour of inactivity.'
+            ? isDemoSpeech()
+              ? 'The classroom server holds your key in memory for this tab and sends it to your chosen provider. Reconnect after reloading or an hour of inactivity.'
+              : 'Optional. Keys stay in memory for this tab and expire on reload or after one hour of inactivity.'
             : 'Optional. Your connected account stores these keys encrypted.'}
         </small>
       </div>
@@ -232,6 +236,15 @@ export function VoiceOptions({
   account: Account | null;
 }) {
   const v = prefs.voice;
+  const remote = v.provider === 'elevenlabs' || v.provider === 'gnani';
+  const [revision, refresh] = useState(0);
+  const [custom, edit] = useState<string>();
+  const code = elevenCode(prefs.language);
+  const example = prefs.language === 'Hinglish' ? 'Hello! आज हम एक नया topic सीखेंगे।' : code && samples[code];
+  const sample = custom ?? example ?? '';
+  const gnani = { language: v.language as GnaniVoiceSettings['language'], modelId: v.model };
+  const recommended = preferredGnaniVoices(gnani);
+  const others = gnaniVoices(gnani).filter((name) => !recommended.includes(name));
   const [all, voices] = useState<SpeechSynthesisVoice[]>(deviceVoices);
   const [warning, setWarning] = useState('');
   const [testing, test] = useState(false);
@@ -245,15 +258,32 @@ export function VoiceOptions({
       ctl.current?.abort();
     };
   }, []);
-  function set(d: Partial<Voice>) {
+  function set(d: Partial<Voice>, language = prefs.language) {
     ctl.current?.abort();
     test(false);
-    const value = { speaker: 'af_heart' as const, ...v, ...d };
-    if (value.model === 'timbre-v3.0' && value.language === 'hi-en') value.language = 'auto';
-    const options = gnaniVoices({ language: value.language as 'auto', modelId: value.model });
-    if (!options.includes(value.voice)) value.voice = options[0];
-    change({ ...prefs, voice: value });
     setWarning('');
+    const value = { speaker: 'af_heart' as const, ...v, ...d };
+    if (value.provider === 'gnani') {
+      // A single teaching language controls the AI's lesson and its narration.
+      const supported = GNANI_LANGUAGES.find((l) => l.name === language);
+      if (d.provider && !supported) {
+        language = 'English';
+        setWarning('Your previous language is unavailable on Gnani. Select a teaching language below.');
+      }
+      if (d.provider && (!supported || v.language !== 'auto' || v.provider !== 'gnani'))
+        value.language = supported?.id ?? 'en-IN';
+      if (value.model === 'timbre-v3.0' && value.language === 'hi-en') value.language = 'auto';
+      const selected = GNANI_LANGUAGES.find((l) => l.id === value.language);
+      if (selected && selected.id !== 'auto') language = selected.name;
+      const settings = { language: value.language as GnaniVoiceSettings['language'], modelId: value.model };
+      const options = gnaniVoices(settings);
+      const preferred = preferredGnaniVoices(settings);
+      if (!options.includes(value.voice) || (d.language && preferred.length && !preferred.includes(value.voice)))
+        value.voice = preferred[0] ?? options[0];
+    }
+    if (value.provider !== v.provider || language !== prefs.language) edit(undefined);
+    if (value.provider === 'elevenlabs') value.elevenLanguage = elevenCode(language);
+    change({ ...prefs, language, voice: value });
   }
   async function preview() {
     if (testing) {
@@ -269,7 +299,7 @@ export function VoiceOptions({
     try {
       await speak(
         v,
-        'Imagine a square with five tiles on each side. How many tiles would fill it?',
+        remote ? sample.trim() : 'Imagine a square with five tiles on each side. How many tiles would fill it?',
         prefs.pace,
         c.signal,
         () => prepare(false),
@@ -280,7 +310,6 @@ export function VoiceOptions({
       if (ctl.current === c) test(false);
     }
   }
-  const remote = v.provider === 'elevenlabs' || v.provider === 'gnani';
   return (
     <div className="stack voiceOptions">
       {hasKokoro() && (
@@ -312,7 +341,7 @@ export function VoiceOptions({
           <small className="localNote">Kokoro runs on this computer for free. No API key needed.</small>
         </>
       )}
-      {personal && hasLocalSpeech() && !hasKokoro() && (
+      {personal && !isDemoSpeech() && hasLocalSpeech() && !hasKokoro() && (
         <small>
           Kokoro is not installed. Install the English voices on this computer or choose a device voice.
         </small>
@@ -353,6 +382,7 @@ export function VoiceOptions({
       )}
       {v.provider === 'gnani' && (
         <>
+          <strong>Gnani · Teacher narration</strong>
           <label>
             Speech model
             <select value={v.model} onChange={(e) => set({ model: e.target.value as Voice['model'] })}>
@@ -361,8 +391,8 @@ export function VoiceOptions({
             </select>
           </label>
           <label>
-            Language
-            <select value={v.language} onChange={(e) => set({ language: e.target.value })}>
+            Teaching language
+            <select aria-label="Teaching language" value={v.language} onChange={(e) => set({ language: e.target.value })}>
               {GNANI_LANGUAGES.filter((l) => l.id !== 'hi-en' || v.model === 'timbre-v2.5').map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -371,25 +401,47 @@ export function VoiceOptions({
             </select>
           </label>
           <label>
-            Voice
-            <select value={v.voice} onChange={(e) => set({ voice: e.target.value })}>
-              {gnaniVoices({ language: v.language as 'auto', modelId: v.model }).map((a) => (
-                <option key={a}>{a}</option>
-              ))}
+            Gnani voice
+            <select aria-label="Gnani voice" value={v.voice} onChange={(e) => set({ voice: e.target.value })}>
+              {recommended.length > 0 && (
+                <optgroup label={'Recommended for ' + prefs.language}>
+                  {recommended.map((name) => <option key={name}>{name}</option>)}
+                </optgroup>
+              )}
+              {others.length > 0 && (
+                <optgroup label={recommended.length ? 'Other multilingual voices' : 'All voices'}>
+                  {others.map((name) => <option key={name}>{name}</option>)}
+                </optgroup>
+              )}
             </select>
           </label>
+          <small>New AI lessons use this language. Saved lessons keep their original text.</small>
+          {v.language === 'auto' && (
+            <small>Gnani detects the spoken language from the text. New AI lessons use {prefs.language}.</small>
+          )}
+          <label>
+            Preview text
+            <input value={sample} maxLength={300} dir="auto" lang={code}
+              onChange={(e) => edit(e.target.value)} placeholder="Type a short sentence to preview" />
+          </label>
+          <small role="status">Lesson default · {v.voice} · {prefs.language}</small>
+          {personal && <small>Reconnect your key after a reload to resume Gnani.</small>}
         </>
       )}
       {v.provider === 'elevenlabs' && (
-        <label>
-          ElevenLabs voice ID
-          <input
-            value={v.elevenVoice}
-            placeholder="Paste the voice ID from your voice library"
-            maxLength={75}
-            onChange={(e) => set({ elevenVoice: e.target.value.replace(/[^\w-]/g, '') })}
-          />
-        </label>
+        <ElevenOptions
+          key={revision}
+          personal={personal}
+          language={prefs.language}
+          choose={(language) => {
+            edit(undefined);
+            set({}, language);
+          }}
+          id={v.elevenVoice}
+          select={(elevenVoice) => set({ elevenVoice })}
+          sample={sample}
+          edit={edit}
+        />
       )}
       <label>
         Playback speed
@@ -409,15 +461,15 @@ export function VoiceOptions({
       </label>
       {remote && (
         <small>
-          Previews and narration use {v.payer === 'own' ? 'your provider credits' : 'the Atlas allowance'}. Only
-          the spoken text goes to the provider.
+          Previews and narration use {v.payer === 'own' ? 'your provider credits' : 'the Atlas allowance'}.
+          The provider receives the spoken text and voice settings.
         </small>
       )}
       {v.provider !== 'off' && (
         <button
           className="outline previewVoice"
           onClick={preview}
-          disabled={v.provider === 'elevenlabs' && !v.elevenVoice}
+          disabled={!testing && ((v.provider === 'elevenlabs' && !v.elevenVoice) || (remote && !sample.trim()))}
         >
           {testing ? <Square /> : <Play />}
           {testing ? (loading ? 'Preparing voice… · Stop' : 'Stop preview') : 'Preview voice'}
@@ -428,7 +480,15 @@ export function VoiceOptions({
           {warning}
         </p>
       )}
-      {(personal || account) && <VoiceKeys personal={personal} keys={keys} connect={connect} />}
+      {(personal || account) && (
+        <VoiceKeys personal={personal} keys={keys} connect={async (provider, key) => {
+          await connect(provider, key);
+          if (key) {
+            refresh((n) => n + 1);
+            set({ provider, payer: 'own' });
+          }
+        }} />
+      )}
       <button className="outline" onClick={() => change({ ...prefs, paper: !prefs.paper })}>
         {prefs.paper && <Check />}Paper view
       </button>

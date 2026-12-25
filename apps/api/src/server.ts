@@ -15,7 +15,7 @@ if (env.DATABASE_URL) {
 const files =
   env.SUPABASE_URL && env.SUPABASE_SECRET_KEY ? bucket(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY) : undefined;
 const repo = pool ? createRepository(pool, env.ATLAS_ENCRYPTION_KEY || '', files) : undefined;
-const app = await makeApp({ env, repo });
+const app = await makeApp({ env, repo, site: env.ATLAS_SITE_DIR });
 const cleanup = repo?.files
   ? setInterval(() => {
       void repo.collect().catch(() => console.warn('Private file cleanup pending'));

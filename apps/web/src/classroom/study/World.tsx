@@ -37,7 +37,39 @@ const Cloud = ({ x, y, k = 1, slow = 0 }: { x: number; y: number; k?: number; sl
   </g>
 );
 
-function Plant({ stage, id }: Look) {
+/** A face for the thing the student looks after. Its eyes follow the finger, and its mouth opens for a card held above it. */
+const Face = ({ x = 0, y = 0, k = 1, mood, ink = '#2b2140' }: { x?: number; y?: number; k?: number; mood: Mood; ink?: string }) => (
+  <g className="w-face" transform={`translate(${x} ${y}) scale(${k})`} fill="none" stroke={ink} strokeWidth="2.6" strokeLinecap="round">
+    <g fill="#ff7f9f" stroke="none" opacity=".55">
+      <circle cx="-15" cy="6" r="3.6" />
+      <circle cx="15" cy="6" r="3.6" />
+    </g>
+    {mood === 'happy' ? (
+      <path d="M-13 -2Q-8.5 -9 -4 -2M4 -2Q8.5 -9 13 -2" />
+    ) : mood === 'down' ? (
+      <path d="M-12 -7l7 7m0 -7l-7 7M5 -7l7 7m0 -7l-7 7" />
+    ) : (
+      <g className="w-eyes" stroke="none">
+        <circle cx="-8.5" cy="-3" r="5.5" fill="#fff" />
+        <circle cx="8.5" cy="-3" r="5.5" fill="#fff" />
+        <circle className="w-pupil" cx="-8.5" cy="-3" r="3" fill={ink} />
+        <circle className="w-pupil" cx="8.5" cy="-3" r="3" fill={ink} />
+      </g>
+    )}
+    {mood === 'down' ? (
+      <path d="M-6 13Q0 6 6 13" />
+    ) : mood === 'happy' ? (
+      <path d="M-8 6H8Q6 16 0 16T-8 6Z" fill="#8c2440" />
+    ) : (
+      <>
+        <path className="w-smile" d="M-6 7Q0 13 6 7" />
+        <ellipse className="w-gape" cy="11" rx="6" ry="7" fill="#8c2440" />
+      </>
+    )}
+  </g>
+);
+
+function Plant({ stage, mood, id }: Look) {
   const tall = 60 + stage * 165;
   const leaf = 'M0 0C18 -34 62 -40 92 -22C66 4 28 14 0 0Z';
   return (
@@ -71,13 +103,14 @@ function Plant({ stage, id }: Look) {
               </g>
             );
           })}
-          <g className="w-pop" style={{ ...move(400, 362 - tall), opacity: stage > 0.75 ? 1 : 0 }}>
-            <g className="w-flower" transform={`scale(${stage > 0.95 ? 1.25 : 0.7})`}>
+          <g className="w-pop" style={move(400, 352 - tall)}>
+            <g className="w-pop" style={{ opacity: stage > 0.75 ? 1 : 0 }}>
               {range(8).map((i) => (
-                <ellipse key={i} cy="-27" rx="12" ry="22" fill={i % 2 ? '#ff7fb0' : '#ff9cc4'} transform={`rotate(${i * 45})`} />
+                <ellipse key={i} cy={stage > 0.95 ? -46 : -34} rx="17" ry={stage > 0.95 ? 30 : 20} fill={i % 2 ? '#ff7fb0' : '#ff9cc4'} transform={`rotate(${i * 45})`} />
               ))}
-              <circle r="14" fill="#ffd65c" />
             </g>
+            <circle r="29" fill={stage > 0.75 ? '#ffd65c' : '#7ddc82'} stroke={stage > 0.75 ? '#eeb83a' : '#43b75d'} strokeWidth="3" style={{ transition: 'fill 1s' }} />
+            <Face y={-1} k={1.25} mood={mood} />
           </g>
         </g>
       </g>
@@ -90,7 +123,7 @@ function Plant({ stage, id }: Look) {
   );
 }
 
-function Heart({ stage, id }: Look) {
+function Heart({ stage, mood, id }: Look) {
   return (
     <>
       <Sky id={id} top="#3a1030" low="#7c1f45" />
@@ -103,7 +136,7 @@ function Heart({ stage, id }: Look) {
           <path d="M22 -98C28 -140 66 -138 74 -112L50 -80" fill="#6d8fe8" />
           <path className="w-body" d="M0 -62C28 -112 118 -96 112 -22C106 38 42 78 -6 108C-54 74 -112 32 -112 -26C-112 -98 -28 -108 0 -62Z" fill="#ef3f5f" />
           <path d="M-84 -36C-82 -66 -58 -80 -36 -74" stroke="#ffb3c0" strokeWidth="11" strokeLinecap="round" fill="none" />
-          <path d="M6 -50C22 -10 0 24 -14 66M6 -8C34 0 52 14 58 34" stroke="#b81f42" strokeWidth="6" strokeLinecap="round" fill="none" />
+          <Face y={4} k={2.7} mood={mood} ink="#4a0f24" />
         </g>
       </g>
       <g className="w-cells">
@@ -121,7 +154,7 @@ function Heart({ stage, id }: Look) {
   );
 }
 
-function Rocket({ stage, id }: Look) {
+function Rocket({ stage, mood, id }: Look) {
   const x = 130 + stage * 452,
     y = 296 - stage * 176;
   return (
@@ -145,7 +178,10 @@ function Rocket({ stage, id }: Look) {
             <path d="M-20 26L-44 60L-18 50ZM20 26L44 60L18 50Z" fill="#e2455c" />
             <path d="M0 -74C28 -46 28 12 20 52H-20C-28 12 -28 -46 0 -74Z" fill="#f4f6ff" />
             <path d="M0 -74C15 -60 21 -44 23 -28H-23C-21 -44 -15 -60 0 -74Z" fill="#e2455c" />
-            <circle cy="-6" r="12" fill="#58b7f2" stroke="#b9c3dd" strokeWidth="5" />
+            <circle cy="-4" r="21" fill="#a9dcff" stroke="#b9c3dd" strokeWidth="5" />
+            <g transform={`translate(0 -4) rotate(${stage > 0.98 ? 0 : -52})`}>
+              <Face y={-1} k={0.86} mood={mood} />
+            </g>
           </g>
         </g>
         <g className="w-smoke" fill="#8d8aa5">
@@ -158,7 +194,7 @@ function Rocket({ stage, id }: Look) {
   );
 }
 
-function Circuit({ stage, id }: Look) {
+function Circuit({ stage, mood, id }: Look) {
   const wire = 'M150 236V126H400M400 126H650V318H150V268';
   return (
     <>
@@ -186,7 +222,8 @@ function Circuit({ stage, id }: Look) {
         <path d="M-20 0H20V26Q0 40 -20 26Z" fill="#9aa8c8" />
         <path d="M-20 8H20M-19 17H19" stroke="#6f7c9c" strokeWidth="3" />
         <path className="w-glass" d="M-20 0C-22 -22 -48 -38 -48 -70A48 48 0 1 1 48 -70C48 -38 22 -22 20 0Z" fill={stage > 0.05 ? '#ffeb9a' : '#cfd8ee'} fillOpacity={0.4 + stage * 0.6} stroke="#f3f6ff" strokeWidth="4" />
-        <path d="M-12 0L-16 -46L-6 -62L0 -46L6 -62L16 -46L12 0" fill="none" stroke="#ff9b3d" strokeWidth="4" strokeLinejoin="round" />
+        <path d="M-10 0L-13 -24L-5 -36L0 -24L5 -36L13 -24L10 0" fill="none" stroke="#ff9b3d" strokeWidth="4" strokeLinejoin="round" />
+        <Face y={-74} k={1.5} mood={mood} />
       </g>
       <g className="w-spark" transform="translate(650 214)">
         <path d="M0 -52L12 -14L50 -20L20 4L42 38L6 22L-10 56L-12 18L-50 18L-20 -4L-38 -36L-8 -20Z" fill="#ffd84d" stroke="#ff7b3d" strokeWidth="5" />
@@ -195,7 +232,7 @@ function Circuit({ stage, id }: Look) {
   );
 }
 
-function Flask({ stage, id }: Look) {
+function Flask({ stage, mood, id }: Look) {
   const level = 330 - stage * 158;
   const hue = 190 + stage * 130;
   return (
@@ -234,6 +271,7 @@ function Flask({ stage, id }: Look) {
         <path d="M366 70H434V168L528 326Q538 350 510 350H290Q262 350 272 326L366 168Z" fill="none" stroke="#6d83b8" strokeWidth="6" />
         <rect x="354" y="58" width="92" height="17" rx="8" fill="#c6d3f2" stroke="#6d83b8" strokeWidth="4" />
         <path d="M380 96V160L330 246" stroke="#fff" strokeWidth="9" strokeLinecap="round" fill="none" opacity=".75" />
+        <Face x={400} y={282} k={2.4} mood={mood} ink={mood === 'down' ? '#f3f0ff' : undefined} />
       </g>
       <g className="w-smoke" transform="translate(400 46)" fill="#4a4560">
         {range(7).map((i) => (
@@ -290,7 +328,7 @@ function Bridge({ stage, hero, id }: Look) {
   );
 }
 
-function Castle({ stage, id }: Look) {
+function Castle({ stage, mood, id }: Look) {
   const tower = (x: number, w: number, h: number, i: number, roof: string) => {
     const tall = 34 + h * Math.min(1, Math.max(0, stage * 2.4 - i * 0.32));
     return (
@@ -316,7 +354,8 @@ function Castle({ stage, id }: Look) {
   return (
     <>
       <Sky id={id} top="#6f63c9" low="#ffc9b0" />
-      <circle cx="150" cy="106" r="38" fill="#fff0c4" />
+      <circle cx="150" cy="112" r="50" fill="#fff0c4" />
+      <Face x={150} y={110} k={1.8} mood={mood} />
       <Cloud x={560} y={48} k={0.9} slow={6} />
       <Cloud x={300} y={26} k={0.6} slow={14} />
       <path d="M0 326Q200 262 420 312T800 300V420H0Z" fill="#7a9c63" />
@@ -340,7 +379,7 @@ function Castle({ stage, id }: Look) {
   );
 }
 
-function Ship({ stage, id }: Look) {
+function Ship({ stage, mood, id }: Look) {
   return (
     <>
       <Sky id={id} top="#56b4ec" low="#fdf0cf" />
@@ -369,9 +408,7 @@ function Ship({ stage, id }: Look) {
           <path d="M-6 -150l36 10l-36 12z" fill="#e2455c" />
           <path d="M-88 -10H90Q74 44 40 46H-48Q-78 42 -88 -10Z" fill="#a5643a" />
           <path d="M-88 -10H90L86 6H-84Z" fill="#c98250" />
-          {[-44, -4, 36].map((x) => (
-            <circle key={x} cx={x} cy="20" r="7" fill="#ffe8a3" stroke="#6b4327" strokeWidth="3" />
-          ))}
+          <Face y={7} k={1.25} mood={mood} />
         </g>
       </g>
       <path className="w-sea" d="M-160 336q40 -20 80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0t80 0V420H-160Z" fill="#2a7db8" />
@@ -379,7 +416,7 @@ function Ship({ stage, id }: Look) {
   );
 }
 
-function Planet({ stage, id }: Look) {
+function Planet({ stage, mood, id }: Look) {
   const lands = [
     'M-92 -58Q-50 -96 -14 -76T4 -30Q-24 -12 -44 -28T-92 -58Z',
     'M20 -14Q62 -36 92 -6T72 58Q44 78 30 44T20 -14Z',
@@ -424,6 +461,7 @@ function Planet({ stage, id }: Look) {
             </g>
           </g>
           <circle r="126" fill={`url(#${id}shade)`} />
+          <Face y={4} k={3} mood={mood} ink="#10203f" />
         </g>
       </g>
       <g className="w-smoke" transform="translate(400 110)" fill="#6a5560">

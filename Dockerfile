@@ -23,4 +23,4 @@ COPY packages/teacher/src packages/teacher/src
 COPY --from=build /app/apps/api/site-demo apps/api/site-demo
 USER node
 EXPOSE 8080
-CMD ["node", "apps/api/src/demo-server.ts"]
+CMD ["node", "apps/api/src/web-entry.ts"]

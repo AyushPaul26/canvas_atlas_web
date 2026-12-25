@@ -79,6 +79,7 @@ export const gameSchema = z
     mission: line,
     win: line,
     rounds: z.array(roundSchema).min(1).max(8),
+    flash: z.array(z.object({ text: z.string().trim().min(1).max(140), fact: z.boolean() }).strict()).max(10).optional(),
   })
   .strict();
 export type Game = z.infer<typeof gameSchema>;

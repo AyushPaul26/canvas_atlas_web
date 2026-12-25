@@ -6,13 +6,13 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { speechRequest, voiceConnection, type VoiceKey } from '../../../packages/protocol/src/classroom.ts';
+import { tabSpeech } from './tab-speech.ts';
 import { ClientError } from './repository.ts';
-import { synthesize } from './providers.ts';
+
 import { loadKokoro } from './kokoro.ts';
 
 type Engine = Awaited<ReturnType<typeof loadKokoro>>;
-type Connection = { keys: Partial<Record<VoiceKey, string>>; until: number };
+
 
 // The companion never receives a ChatGPT token, browser cookie or lesson history.
 // Personal provider keys are held in RAM and scoped to one random browser tab.
@@ -25,16 +25,7 @@ export async function speechServer(
 ) {
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error('Loopback origin required');
   const app = Fastify({ logger: false, bodyLimit: 8192 });
-  const connections = new Map<string, Connection>();
-  const ttl = 60 * 60 * 1000;
-  const expire = () => {
-    for (const [tab, c] of connections) if (c.until < Date.now()) connections.delete(tab);
-  };
-  const check = setInterval(expire, 60000);
-  check.unref();
   app.addHook('onClose', async () => {
-    clearInterval(check);
-    connections.clear();
     engine?.close();
     await recognize?.close?.();
   });
@@ -72,7 +63,7 @@ export async function speechServer(
         .send();
     if (req.method === 'POST' && !z.uuid().safeParse(req.headers['x-atlas-voice']).success)
       throw new ClientError('Open voice settings again.', 403);
-    expire();
+
   });
   app.options('/*', async () => {});
   // Raw 16 kHz mono 16-bit PCM for continuous voice. No WAV encoding in the browser.
@@ -120,39 +111,7 @@ export async function speechServer(
       return recognize(Buffer.from(wav, 'base64'), ctl.signal);
     },
   );
-  app.post('/connections', async (req) => {
-    const { provider, key } = voiceConnection.parse(req.body);
-    const tab = String(req.headers['x-atlas-voice']);
-    const saved = connections.get(tab) ?? { keys: {}, until: 0 };
-    if (key) saved.keys[provider] = key;
-    else delete saved.keys[provider];
-    saved.until = Date.now() + ttl;
-    if (Object.keys(saved.keys).length) connections.set(tab, saved);
-    else connections.delete(tab);
-    return { keys: Object.keys(saved.keys) };
-  });
-  app.post('/clear', async (req) => {
-    connections.delete(String(req.headers['x-atlas-voice']));
-    return { ok: true };
-  });
-  app.post('/voice', async (req, reply) => {
-    const { voice, text } = speechRequest.parse(req.body);
-    const control = new AbortController();
-    reply.raw.once('close', () => control.abort());
-    if (voice.provider === 'kokoro') {
-      if (!engine) throw new ClientError('The Kokoro English model is not installed.', 503);
-      const data = await engine.audio(text, voice.speaker, control.signal);
-      return reply.type('audio/wav').send(data);
-    }
-    if (voice.payer !== 'own' || !['gnani', 'elevenlabs'].includes(voice.provider))
-      throw new ClientError('Select a supported voice.');
-    const client = connections.get(String(req.headers['x-atlas-voice']));
-    const secret = client?.keys[voice.provider as VoiceKey];
-    if (!client || !secret) throw new ClientError('Connect a personal voice key in Settings.', 403);
-    client.until = Date.now() + ttl;
-    const audio = await synthesize(voice, text, secret, control.signal);
-    return reply.type(audio.type).send(Buffer.from(audio.audio, 'base64'));
-  });
+  await app.register(async (scope) => tabSpeech(scope, engine));
   return app;
 }
 

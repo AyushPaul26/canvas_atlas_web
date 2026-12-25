@@ -65,7 +65,7 @@ import { Planning } from './visuals/RoadVisual';
 import { questions } from './visuals/questions';
 import { areaFor, type Area } from '../../../../packages/protocol/src/visual-library';
 import { PhotoCrop } from './PhotoCrop';
-import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
+import { clearLocalSpeech, connectDemoVoice, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
 import { ClassPage } from './memory/ClassPage';
 import { LearnerChip } from './memory/MemoryCard';
 import { learner, loadClass, newLessonNotes, ownLessons, recallFor, showSession, useMemory } from './memory/classApi';
@@ -77,6 +77,7 @@ import type { Mistake } from '../../../../packages/protocol/src/mistakes';
 import { forTutor, relevant } from '../../../../packages/teacher/src/live/mistakes';
 import { bindLibrary, mistakesAbout } from './memory/book';
 import { MistakeChip, MistakeMap, PastMistakes } from './memory/MistakeMap';
+import { LessonLanguage } from './ElevenOptions';
 import { gameContext, gameKey, lessonGame, mixGame, warmUp } from './study/game';
 import { Quiz, type AskAbout } from './study/Quiz';
 import { Reel } from './study/Reel';
@@ -285,6 +286,7 @@ function App() {
         const caps = connected ? await access() : { account: null, login: false, local: false, returning: false };
         setPersonal(!!caps.local);
         setDemo(!!caps.demo);
+        if (caps.demo) connectDemoVoice();
         // Student memory lives on the personal server and the live demo: who is learning, and the class's mistakes.
         if (caps.local || caps.demo) void loadClass();
         setReturning(!!caps.returning);
@@ -335,7 +337,10 @@ function App() {
               lib.prefs.voice = localDefault(v);
             }
           }
-          // The live demo has no hosted voice, so the browser's own voice reads the lesson until the visitor
+          // Personal keys expire on reload. Keep the chosen IDs for reconnection.
+          if (caps.demo && ['gnani', 'elevenlabs', 'kokoro'].includes(lib.prefs.voice.provider))
+            lib.prefs.voice = { ...lib.prefs.voice, provider: 'device' };
+          // The browser's own voice reads the lesson until the visitor
           // chooses captions only (a choice made in settings always carries a speaker).
           if (caps.demo && lib.prefs.voice.provider === 'off' && !lib.prefs.voice.speaker)
             lib.prefs.voice = { ...lib.prefs.voice, provider: 'device' };
@@ -587,8 +592,9 @@ function App() {
       if (memoryHere) wait('Remembering');
       const remembered = memoryHere ? await recallFor(subject, question || topic) : undefined;
       if (memoryHere) wait('');
-      // The live demo keeps its tested guided lessons for the topics they cover; the AI writes the others.
-      if (guided || (memoryHere && (!live || demo) && !doc && subject && !forceSample)) {
+      // Prepared samples are in English. When live teaching is available, honour the learner's language.
+      const useGuided = !live || (demo && prefs.language === 'English');
+      if (guided || (memoryHere && useGuided && !doc && subject && !forceSample)) {
         const outline = guidedOutline(
           earthView ? 'Earth · ' + question : question || topic,
           mine,
@@ -739,7 +745,7 @@ function App() {
       try {
         const result = await request<{ study: unknown; modelUse?: { reported?: string } }>(
           'ai',
-          { task: 'study', model: modelId(account, prefs.ai), prompt: l.plan.title, context: studyContext(l) },
+          { task: 'study', model: modelId(account, prefs.ai), prompt: l.plan.title, context: studyContext(l, prefs.language) },
           ctl.signal,
         );
         kept = {
@@ -783,7 +789,7 @@ function App() {
         const asked = fresh ? (l.game?.game.rounds.map((r) => r.question) ?? []) : [];
         const result = await request<{ game: unknown; modelUse?: { reported?: string } }>(
           'ai',
-          { task: 'game', model: modelId(account, prefs.ai), prompt: l.plan.title, context: gameContext(l, mistakes, asked) },
+          { task: 'game', model: modelId(account, prefs.ai), prompt: l.plan.title, context: gameContext(l, mistakes, asked, prefs.language) },
           ctl.signal,
         );
         kept = { key, by: 'ai', model: result.modelUse?.reported?.slice(0, 160), game: mixGame(gameSchema.parse(result.game)) };
@@ -878,7 +884,7 @@ function App() {
         ).version;
       else await clearLocal();
       const lib = blank();
-      if (personal) {
+      if (personal || demo) {
         clearLocalSpeech();
         setVoiceKeys([]);
         lib.prefs.voice = localDefault(lib.prefs.voice);
@@ -898,7 +904,7 @@ function App() {
     }
   }
   async function connectKey(provider: VoiceKey, key: string) {
-    if (personal) setVoiceKeys(await setLocalKey(provider, key));
+    if (personal || demo) setVoiceKeys(await setLocalKey(provider, key));
     else {
       await request('connections', { provider, key });
       user((await access()).account);
@@ -907,7 +913,8 @@ function App() {
       store((d) => {
         const v = d.prefs.voice;
         if (v.provider !== provider || v.payer !== 'own') return d;
-        return { ...d, prefs: { ...d.prefs, voice: localDefault(v) } };
+        const voice = demo ? { ...v, provider: 'device' as const } : localDefault(v);
+        return { ...d, prefs: { ...d.prefs, voice } };
       });
   }
   const voiceControls = (
@@ -915,8 +922,8 @@ function App() {
       prefs={prefs}
       account={account}
       change={change}
-      personal={personal}
-      keys={personal ? voiceKeys : (account?.keys ?? [])}
+      personal={personal || demo}
+      keys={personal || demo ? voiceKeys : (account?.keys ?? [])}
       connect={connectKey}
     />
   );
@@ -1220,6 +1227,8 @@ function App() {
           made={quiz.made}
           note={quiz.note}
           mistakes={mistakes}
+          best={quiz.lesson && memory.current.lessons.find((x) => x.id === quiz.lesson!.id)?.game?.best}
+          won={memory.current.lessons.flatMap((x) => (x.game?.plays ? [x.game.game.world] : []))}
           close={leaveStudy}
           finished={(points) => {
             const l = quiz.lesson && memory.current.lessons.find((x) => x.id === quiz.lesson!.id);
@@ -1562,7 +1571,7 @@ function App() {
               <span>{subjectFor(prompt) ? 'Use this topic' : 'Square roots'} · Guided locally</span>
             </div>
           )}
-          {personal && (!account || account.id === 'local-guest') && (
+          {canLogin && (!account || account.id === 'local-guest') && (
             <a className="outline" data-oai-siwc-button="" href="/auth/openai">
               Continue with ChatGPT <ArrowUpRight />
             </a>
@@ -1870,15 +1879,8 @@ function App() {
                   ))}
                 </select>
               </label>
-              {account?.granted && (
-                <label>
-                  Teaching language
-                  <select value={prefs.language} onChange={(e) => change({ ...prefs, language: e.target.value })}>
-                    {['English', 'Hindi', 'Hinglish', 'Bengali', 'Tamil', 'Telugu', 'Marathi'].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
+              {account?.granted && !['elevenlabs', 'gnani'].includes(prefs.voice.provider) && (
+                <LessonLanguage language={prefs.language} choose={(language) => change({ ...prefs, language })} />
               )}
               <div className="kicker rule">Learning records</div>
               <p>
