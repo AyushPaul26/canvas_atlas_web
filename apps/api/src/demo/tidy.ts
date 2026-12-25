@@ -1,6 +1,8 @@
 // The free open models write teaching turns and roadmaps that are nearly right: an empty caption, a focus of "right",
 // a diagram mark with no label, a step "value" of null. ChatGPT models follow the format exactly. These repairs only
 // fix the form, never the teaching: what cannot be repaired is dropped, and the classroom's own checks still decide.
+import { spoken, tidyScene } from './scenes.ts';
+
 type Json = Record<string, unknown>;
 
 const FOCUS = ['top', 'left', 'both', 'total', 'none'];
@@ -9,6 +11,10 @@ const VERDICTS = ['unassessed', 'unclear', 'retry', 'correct'];
 const SHAPES = ['box', 'circle', 'text'];
 const KINDS = ['line', 'arrow', 'box', 'ellipse', 'path', 'label'];
 const TONES = ['sky', 'gold', 'mint', 'ink'];
+
+/** What the free models forget when they plan: every step needs a picture this classroom can show. */
+export const OUTLINE_RULES =
+  ' Every goal of kind open has a "visual", never null; prefer a ready-made model, map, graph, chart or physics over sketch. A graph with sliders also suits supply and demand, growth and savings. The student has only this board and their own words: never plan a video, a worksheet, homework or group work. Write titles a child wants to open, such as "Why the rocket goes up" instead of "Identify forces".';
 
 /** Extra format rules for open models, added to the turn instructions. */
 export const TURN_FORMAT_RULES =
@@ -136,8 +142,11 @@ export function tidyStudy(raw: unknown): unknown {
   };
 }
 
-export function tidyTurn(raw: unknown): unknown {
+/** `planned` is the visual the roadmap chose for this step, when it is taught on the living board. */
+export function tidyTurn(raw: unknown, planned?: string | null): unknown {
   if (!isObject(raw)) return raw;
+  const stage = isObject(raw.scene) && isObject(raw.scene.model) ? String(raw.scene.model.name ?? '') : planned;
+  const say_ = (v: unknown) => (typeof v === 'string' ? spoken(v, stage) : v);
   const marks: Json[] = Array.isArray(raw.marks) ? raw.marks.filter(isObject) : [];
   const drawing: Json[] = Array.isArray(raw.drawing) ? raw.drawing.filter(isObject) : [];
   const cues: Json[] = [];
@@ -149,8 +158,8 @@ export function tidyTurn(raw: unknown): unknown {
       [c.drawing, drawing],
     ] as const)
       if (Array.isArray(list)) for (const m of list.filter(isObject)) into.push({ ...m, cue: cues.length });
-    const write = text(c.write, 120);
-    const say = text(c.say, 300) ?? write;
+    const write = text(say_(c.write), 120);
+    const say = text(say_(c.say), 300) ?? write;
     if (!say) continue;
     cues.push({
       say,
@@ -217,9 +226,9 @@ export function tidyTurn(raw: unknown): unknown {
     marks: board,
     ...(shapes.length ? { drawing: shapes } : {}),
     // The scene has a repair of its own, which keeps what is valid (scene-repair.ts).
-    ...(isObject(raw.scene) ? { scene: raw.scene } : {}),
+    ...(isObject(raw.scene) ? { scene: tidyScene(raw.scene, planned, cues.map((c) => String(c.say))) } : {}),
     ...(board_ && Object.keys(board_).length ? { board: board_ } : {}),
-    question: text(raw.question, 240) ?? raw.question,
+    question: text(say_(raw.question), 240) ?? raw.question,
     verdict: VERDICTS.includes(raw.verdict as string) ? raw.verdict : 'unassessed',
     why: text(raw.why, 300) ?? raw.why,
     assisted: raw.assisted === true,

@@ -6,7 +6,8 @@ import { chosenArea, planVisuals } from '../../packages/teacher/src/live/plan-vi
 import { repairReply } from '../../packages/teacher/src/live/scene-repair.ts';
 import { directScene } from '../../packages/scene/src/board-director.ts';
 import { sceneInstructions } from '../../apps/api/src/teaching/scene-instructions.ts';
-import { plannedVisualInstructions, planVisualsInstructions } from '../../apps/api/src/teaching/session.ts';
+import { planVisualsInstructions } from '../../apps/api/src/teaching/session.ts';
+import { plannedVisualInstructions } from '../../apps/api/src/demo/scenes.ts';
 import { tidyOutline, tidyTurn } from '../../apps/api/src/demo/tidy.ts';
 import { viewFor } from '../../apps/web/src/classroom/visuals/models/map.ts';
 import { examples } from '../../apps/web/src/classroom/visuals/examples.ts';
@@ -84,7 +85,7 @@ describe('planning by subject', () => {
     expect(plannedVisualInstructions('heart')).toContain('left-ventricle');
     expect(plannedVisualInstructions('map')).toContain('"places"');
     expect(plannedVisualInstructions('timeline')).toContain('"places"');
-    expect(plannedVisualInstructions('sketch')).toBe('');
+    expect(plannedVisualInstructions('sketch')).toContain('"objects"');
     expect(plannedVisualInstructions('constructor')).toBe('');
   });
 });

@@ -5,12 +5,12 @@ import type { z } from 'zod';
 import type { aiRequest } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { finishLesson, lessonInput, lessonInstructions } from '../providers.ts';
-import { plannedVisualInstructions } from '../teaching/session.ts';
+import { delivers, sceneTurn, shorter } from './scenes.ts';
 import { scenesRequested } from '../teaching/scene-instructions.ts';
+import { visualModel } from '../../../../packages/protocol/src/visual-library.ts';
 import { chosenArea } from '../../../../packages/teacher/src/live/plan-visuals.ts';
 import type { Report } from '../teaching/stream.ts';
-import { hasStage } from '../../../../packages/protocol/src/board-scene.ts';
-import { TURN_FORMAT_RULES, tidyOutline, tidyStudy, tidyTurn } from './tidy.ts';
+import { OUTLINE_RULES, TURN_FORMAT_RULES, tidyOutline, tidyStudy, tidyTurn } from './tidy.ts';
 
 /** What the classroom shows as its one teaching model. The model that answered is reported with each lesson. */
 export const DEMO_MODEL = { id: 'groq', name: 'Free open model (Groq)', image: false };
@@ -23,8 +23,9 @@ export type Tutor = {
 type Fault = { busyFor: number } | { invalid: true };
 
 // Reasoning models think briefly, and none of that thinking is sent back: it costs tokens the minute allowance needs.
-function tuning(model: string) {
-  if (model.startsWith('openai/gpt-oss')) return { reasoning_effort: 'low', include_reasoning: false };
+function tuning(model: string, drawing: boolean) {
+  // A picture drawn from nothing needs a little planning.
+  if (model.startsWith('openai/gpt-oss')) return { reasoning_effort: drawing ? 'medium' : 'low', include_reasoning: false };
   if (/qwen3/.test(model)) return { reasoning_effort: 'none' };
   return {};
 }
@@ -35,12 +36,14 @@ function seconds(header: string | null) {
 
 // A turn's or roadmap's form is repaired before the classroom checks it (see tidy.ts). Text that is not JSON is left
 // to fail there.
-function tidy(task: string, text: string) {
+function tidy(task: string, text: string, planned?: string | null) {
   const repair =
-    task === 'turn' ? tidyTurn : task === 'outline' ? tidyOutline : task === 'study' ? tidyStudy : undefined;
+    task === 'turn' ? (raw: unknown) => tidyTurn(raw, planned) : task === 'outline' ? tidyOutline : task === 'study' ? tidyStudy : undefined;
   if (!repair) return text;
   try {
-    return JSON.stringify(repair(JSON.parse(text.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ''))));
+    // Special spaces and hyphens would keep a spoken name from matching its label.
+    const plain = text.replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u2010\u2011]/g, '-');
+    return JSON.stringify(repair(JSON.parse(plain.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, ''))));
   } catch {
     return text;
   }
@@ -70,6 +73,7 @@ export function groqTutor(
     system: string,
     user: string,
     json: boolean,
+    drawing: boolean,
     signal: AbortSignal,
   ): Promise<Fault | { text: string; reported: string }> {
     let r: Response;
@@ -88,7 +92,7 @@ export function groqTutor(
           ],
           max_completion_tokens: 4000,
           ...(json ? { response_format: { type: 'json_object' } } : {}),
-          ...tuning(model),
+          ...tuning(model, drawing),
         }),
       });
     } catch (e) {
@@ -135,24 +139,20 @@ export function groqTutor(
       if (input.task === 'read' || input.image)
         throw new ClientError('Reading handwriting is not part of the live demo. Type the work instead.', 422);
       report?.('thinking');
-      const system =
-        lessonInstructions(input.task, memory, chosenArea(input.context)) +
-        (input.task === 'turn' ? TURN_FORMAT_RULES : '') +
-        (input.task === 'turn' && scenesRequested(input.context) ? plannedVisualInstructions(input.command?.goal.visual) : '');
-      const user = lessonInput(input);
+      const area = chosenArea(input.context);
+      // Steps on the living board get a brief of their own, with what this step's visual needs.
+      const living = input.task === 'turn' && scenesRequested(input.context) ? sceneTurn(input.command, area) : undefined;
+      const system = lessonInstructions(input.task, memory, area, living) + (input.task === 'turn' ? TURN_FORMAT_RULES : input.task === 'outline' ? OUTLINE_RULES : '');
+      const user = lessonInput(input.command ? { ...input, command: shorter(input.command) } : input);
       const json = input.task !== 'ask';
       // Each model tries at most once, so an unusable reply moves on to the next one (about a second each).
       let last: ClientError | undefined;
-      // A step planned around a map or chart that came back without one is worth one more model.
-      const promised =
-        input.task === 'turn' &&
-        input.command?.event.kind === 'start' &&
-        scenesRequested(input.context) &&
-        ['map', 'timeline', 'chart'].includes(input.command.goal.visual ?? '');
+      // A step that opens without the picture it was planned around is worth one more model.
+      const promised = !!living && input.command?.event.kind === 'start';
       let plain: ReturnType<typeof finishLesson> | undefined;
       for (const model of models) {
         if ((resting.get(model) ?? 0) > now()) continue;
-        const answer = await ask(model, system, user, json, signal);
+        const answer = await ask(model, system, user, json, !!living && !visualModel(input.command?.goal.visual), signal);
         if ('busyFor' in answer) {
           resting.set(model, now() + answer.busyFor * 1000);
           continue;
@@ -165,11 +165,11 @@ export function groqTutor(
         try {
           const lesson = finishLesson(
             input,
-            tidy(input.task, answer.text),
+            tidy(input.task, answer.text, living ? input.command?.goal.visual : undefined),
             { requested: DEMO_MODEL.id, reported: answer.reported },
             report,
           );
-          if (!promised || plain || ('reply' in lesson && lesson.reply?.scene && hasStage(lesson.reply.scene))) return lesson;
+          if (!promised || plain || ('reply' in lesson && delivers(lesson.reply?.scene, input.command?.goal.visual))) return lesson;
           plain = lesson;
         } catch (e) {
           if (!(e instanceof ClientError) || e.status !== 502) throw e;

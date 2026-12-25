@@ -10,6 +10,7 @@ import { DEMO_MODEL, GROQ_MODELS, groqTutor, type Tutor } from '../src/demo/tuto
 import { ClientError } from '../src/repository.ts';
 import { tidyOutline, tidyStudy, tidyTurn } from '../src/demo/tidy.ts';
 import { outlineSchema, responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
+import { repairReply } from '../../../packages/teacher/src/live/scene-repair.ts';
 import { studySchema } from '../../../packages/protocol/src/study.ts';
 import { fileStores } from '../src/memory/store.ts';
 import { fakeMemory } from './fake-memory.ts';
@@ -454,4 +455,57 @@ test('a map step that comes back without its map is asked of one more model, and
   const plain = (await groqTutor('k', { request: never.request }).generate(input, new AbortController().signal)) as Turn;
   assert.equal(plain.reply.scene, undefined);
   assert.equal(never.calls.length, 2);
+});
+
+test('a diagram the free model only describes is laid out as a whole, valid scene that fits the board', () => {
+  const cues = ['Heat lifts water as Vapour.', 'It cools into a Cloud.', 'Then Rain falls.'].map((say) => ({ say }));
+  const it = (label: string) => ({ label, icon: '☁️ and words', note: 'a fairly long note that has to be cut into lines' });
+  const turn = (diagram: object) => {
+    const raw = tidyTurn({ action: 'explain', cues, question: 'Why?', why: 'Because.', verdict: 'unassessed', scene: { diagram } }, 'sketch') as { scene?: { objects?: unknown[]; actions?: unknown[] } };
+    const kept = responseSchema.parse(repairReply(raw)).scene!;
+    assert.ok(kept, JSON.stringify(diagram).slice(0, 60));
+    assert.equal(kept.objects.length, raw.scene?.objects?.length, 'every object is valid');
+    assert.equal(kept.actions.length, raw.scene?.actions?.length, 'every action is valid');
+    for (const o of kept.objects) {
+      const xs = [o.x, o.x + (o.kind === 'rect' ? o.w! : 0), ...(o.points ?? []).map((p) => p[0])];
+      const ys = [o.y, o.y + (o.kind === 'rect' ? o.h! : 0), ...(o.points ?? []).map((p) => p[1])];
+      assert.ok(Math.min(...xs) >= 0 && Math.max(...xs) <= 900 && Math.min(...ys) >= 0 && Math.max(...ys) <= 450, o.id);
+    }
+    return kept;
+  };
+  const names = ['Heat', 'Vapour', 'Cloud', 'Rain', 'River of a very long name', 'Sea'];
+  for (const n of [3, 4, 5]) {
+    const flow = turn({ kind: 'flow', items: names.slice(0, n).map(it) });
+    // Each step arrives with the sentence that names it.
+    assert.deepEqual(flow.objects.filter((o) => o.kind === 'rect').slice(0, 3).map((o) => o.cue), [0, 0, 1]);
+  }
+  for (const n of [3, 4, 5, 6]) {
+    turn({ kind: 'cycle', items: names.slice(0, n).map(it) });
+    turn({ kind: 'hub', centre: it('Water'), items: names.slice(0, n).map(it) });
+  }
+  turn({ kind: 'compare', items: ['Cloud', 'Rain'].map((l) => ({ ...it(l), points: ['One point that is rather long to read', 'Two', 'Three', 'Four'] })) });
+  const forces = turn({ kind: 'forces', centre: it('Rocket'), forces: [{ label: 'Thrust', direction: 'up', size: 3 }, { label: 'Gravity', direction: 'down', size: 1 }] });
+  assert.ok(forces.actions.some((a) => a.do === 'move' && a.target === 'body' && a.to![1] < 225), 'the stronger push wins');
+  const still = turn({ kind: 'forces', centre: it('Book'), forces: [{ label: 'Weight', direction: 'down', size: 2 }, { label: 'Table', direction: 'up', size: 2 }] });
+  assert.ok(!still.actions.some((a) => a.do === 'move'), 'balanced forces leave it still');
+});
+
+test('near misses of the free models are repaired: part names, slider names, colours and special hyphens', async () => {
+  const scene = { model: { name: 'heart' }, actions: [{ do: 'set', target: 'rate-slider', value: 120, cue: 0 }, { do: 'highlight', target: 'tricuspid-valve', cue: 0 }] };
+  const text = JSON.stringify({ action: 'explain', cues: [{ say: 'The right\u2011atrium fills\u202ffirst.' }], question: 'What does the left-ventricle do?', why: 'To see.', verdict: 'unassessed', scene });
+  const [first] = GROQ_MODELS;
+  const groq = fakeGroq({ [first]: [reply(text, first)] });
+  const goal = { title: 'The heart', objective: 'Explain it.', evidence: 'Says it.', kind: 'open', value: 1, minutes: 3, visual: 'heart' };
+  const before = { cues: [], scene: { model: { name: 'heart' }, objects: [], actions: Array(40).fill({ do: 'pulse', target: 'aorta', cue: 0 }) } };
+  const frame = { rows: 1, variable: 0, focus: 'top', helped: false, repairs: 0, success: false, reply: before };
+  const input = { ...ask('ask', { context: '{"richBoard":true,"area":"science"}' }), task: 'turn', command: { goal, event: { kind: 'continue', text: '' }, frame } } as never;
+  const out = (await groqTutor('k', { request: groq.request }).generate(input, new AbortController().signal)) as { reply: { cues: { say: string }[]; question: string; scene: { actions: { target: string }[] } } };
+  assert.equal(out.reply.cues[0].say, 'The right atrium fills first.');
+  assert.equal(out.reply.question, 'What does the left ventricle do?');
+  assert.deepEqual(out.reply.scene.actions.map((a) => a.target), ['rate', 'valves']);
+  // The board before this turn is named to the model, not repeated.
+  const sent = (groq.calls[0].body.messages as { content: string }[])[1].content;
+  assert.ok(sent.includes('heart') && !sent.includes('pulse'));
+  const drawn = tidyTurn({ cues: [{ say: 'A box.' }], scene: { objects: [{ id: 'Big Box', kind: 'rectangle', x: 10, y: 10, width: 90, height: 40, color: 'red' }] } }) as { scene: { objects: unknown[] } };
+  assert.deepEqual(drawn.scene.objects, [{ id: 'big-box', kind: 'rect', label: 'Big Box', x: 10, y: 10, w: 90, h: 40, tone: 'rose', fill: false }]);
 });

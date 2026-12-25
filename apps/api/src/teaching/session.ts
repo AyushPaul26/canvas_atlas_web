@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { ClientError } from '../repository.ts';
 import type { Command, Reply } from '../../../../packages/protocol/src/live-classroom.ts';
-import { visualModel, catalogueText, visualLibrary, type Area } from '../../../../packages/protocol/src/visual-library.ts';
+import { visualLibrary, type Area } from '../../../../packages/protocol/src/visual-library.ts';
 import { activity } from '../../../../packages/teacher/src/live/activities.ts';
 export const planInstructions =
   'Plan only. Return JSON without fences {title,subject,reason,goals:[{title,objective,evidence,minutes,kind,value,page}]}. Provide 3 to 5 editable objectives, with no script or answer key. Short titles (120 characters), reason under 300 characters, objective and expected evidence under 180 characters each. minutes 1 to 15, page a supplied page number or null. Start from relevant prior evidence, respect syllabus prerequisites. If ambiguous first ask a clarifying question during teaching. Kinds: open for arbitrary subjects including diagrams, earth for Earth rotation and orbit, square for side of a tiled square (value is its perfect square AREA from 4 to 144), garden for side in metres of a square of a different perfect square area, estimate for bounding a non-square root below 144, equation for x+n=2n+2 with n=value, parabola for y=x²-c, fraction for adding two fractions with fraction strips (value 1 to 8 picks the problem: 1 is 1/2+1/3, 2 is 1/4+1/4, 3 is 1/3+1/6, 4 is 1/2+1/4, 5 is 2/5+1/5, 6 is 1/2+1/2, 7 is 3/8+1/4, 8 is 1/3+1/3). Use an integer value from 1 to 144, 1 for open or earth. Use open for anything that does not exactly fit. For square roots prefer square 36, garden 49 and estimate 50 unless prior evidence or the request suggests another number.';
@@ -23,28 +23,6 @@ export function planVisualsInstructions(area?: Area) {
     '. Otherwise one of: ' +
     'map (places, routes and regions on real terrain, with its own timeline of events: the best choice for history and geography), timeline (events in order when places do not matter), chart (only for a step about real figures), graph (functions and coordinates), physics (forces and motion), sketch (anything else drawn on the board)' +
     '. Neighbouring steps may share a model and look at different parts of it.'
-  );
-}
-/** The living map, timeline and chart in as few words as the free models' allowance needs. */
-const drawnLive: Record<string, string> = {
-  map: '"map":{"region":"world | india | south-asia | asia | middle-east | europe | mediterranean | africa | north-america | south-america | oceania","places":[{"id":"delhi","label":"Delhi","at":[longitude,latitude],"kind":"city | capital | port | battle | monument | event | nature","note":"one fact"}],"routes":[{"id":"march","label":"Salt March","points":[[longitude,latitude],[longitude,latitude]],"tone":"gold"}],"areas":[]},"timeline":{"events":[{"id":"e1930","label":"Salt March","when":"March 1930","year":1930,"place":"id of a place or left out","note":"one fact"}]}. Use 2 to 6 places with true coordinates, and 2 to 6 events in order. Leave timeline out when time does not matter',
-  chart: '"chart":{"kind":"bar | line | share","title":"...","unit":"...","labels":["..."],"series":[{"id":"a","label":"...","values":[1,2]}],"source":"..."}. Only figures you are sure of, rounded',
-};
-/** For the free models: the step's model is already on the board, and the tutor only has to speak about it. */
-export function plannedVisualInstructions(visual: string | null | undefined) {
-  // History happens somewhere: a timeline comes with its map.
-  if (visual === 'timeline') visual = 'map';
-  if (visual && Object.hasOwn(drawnLive, visual))
-    return (
-      ' The board of this step is a living picture, so the rule about a drawing or marks does not apply: marks and drawing must be [] and "scene" is required, or the student sees an empty board. "scene":{' +
-      drawnLive[visual] +
-      '. ids are lowercase letters, digits and hyphens. Everything appears as you say its label, so cues must have 3 or 4 entries: each say names the next thing by its label, as a story with people, causes and consequences.'
-    );
-  if (!visual || !visualModel(visual)) return '';
-  return (
-    ' The board already shows this ready-made moving model, so leave marks and drawing empty and teach from it:\n' +
-    catalogueText(undefined, visual) +
-    '\nEach part lights up when you say its name, so cues must have 3 or 4 entries, each saying what one or two parts do, by name, in plain words. To move a slider while you speak, add "scene":{"actions":[{"do":"set","target":"slider id","value":number,"cue":index of the sentence}]}. The student can move the sliders too: invite them to try one and predict what will happen.'
   );
 }
 /** A study pack from a finished lesson: the reel and the colourful notes are both made from it. */
