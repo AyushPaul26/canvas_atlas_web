@@ -326,6 +326,17 @@ async function readTurn<T>(res: Response, progress: (p: TurnPhase) => void, sign
     await stream.cancel().catch(() => {});
   }
 }
+// A visitor's short-lived opaque handle never goes into preferences, prompts or lesson history.
+let tutorTab = '';
+export async function setNvidiaKey(key: string) {
+  if (!tutorTab) tutorTab = crypto.randomUUID();
+  await request('nvidia', { key });
+  if (!key) tutorTab = '';
+}
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => {
+  if (tutorTab) void setNvidiaKey('').catch(() => {});
+});
+
 export async function request<T>(
   url: string,
   body?: unknown,
@@ -333,12 +344,15 @@ export async function request<T>(
   progress?: (phase: TurnPhase) => void,
 ): Promise<T> {
   if (!connected) throw new Error('This feature requires the connected classroom.');
+  const tutorRequest = tutorTab && (url === 'nvidia' || url === 'ai' || url.startsWith('capabilities'));
   const res = await fetch('/api/' + url, {
+    ...(tutorRequest ? { redirect: 'error', cache: 'no-store', keepalive: url === 'nvidia' } as const : {}),
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     signal,
     headers: {
       'X-Atlas': 'classroom',
+      ...(tutorRequest ? { 'X-Atlas-Tutor': tutorTab } : {}),
       ...(progress ? { Accept: 'application/x-ndjson' } : {}),
       ...(owner ? { 'X-Atlas-Account': owner } : {}),
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),

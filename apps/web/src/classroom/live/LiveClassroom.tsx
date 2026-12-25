@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { NEMOTRON_ID } from '../../../../../packages/protocol/src/classroom';
 import {
   ArrowRight,
   BookOpen,
@@ -495,7 +496,7 @@ export function LiveClassroom(props: PlayerProps) {
         <main className="stage">
           <div className="stageTitle">
             <div>
-              <span className="kicker glow">{live ? 'Live teacher · ' + (account?.provider ?? 'ChatGPT') : 'Guided practice'}</span>
+              <span className="kicker glow">{live ? 'Live teacher · ' + (prefs.ai === NEMOTRON_ID ? 'NVIDIA Nemotron' : account?.provider ?? 'ChatGPT') : 'Guided practice'}</span>
               <h1>{step.title}</h1>
             </div>
             <div className="viewtools">

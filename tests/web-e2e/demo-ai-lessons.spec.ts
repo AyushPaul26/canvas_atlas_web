@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { NEMOTRON_ID } from '../../packages/protocol/src/classroom';
 import { expect, test } from '@playwright/test';
 import { createServer } from 'vite';
 
@@ -89,6 +90,38 @@ test('the live demo plans other topics with the free model and keeps fractions g
     await expect(page.getByText(/a free open model on Groq writes new AI lessons/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
     await expect(page.getByLabel('Voice provider')).toHaveValue('device');
+
+    let connected = false;
+    await page.route('**/api/capabilities*', (r) => r.fulfill({ json: {
+      login: false, local: false, demo: true,
+      account: {
+        ...account, nvidia: connected ? 'personal' : 'connect',
+        models: connected ? [model, { id: NEMOTRON_ID, name: 'Nemotron 3 Ultra · NVIDIA', image: false }] : [model],
+      },
+    } }));
+    await page.route('**/api/nvidia', async (r) => {
+      connected = !!r.request().postDataJSON().key;
+      await r.fulfill({ json: { connected } });
+    });
+    await page.goto(url + 'teach/#home');
+    await page.reload();
+    const picker = page.getByRole('combobox', { name: 'Teaching model' });
+    await picker.selectOption('connect-nvidia');
+    const dialog = page.getByRole('dialog', { name: 'Nemotron 3 Ultra' });
+    await dialog.getByLabel('NVIDIA API key').fill('nvapi-' + 'x'.repeat(25));
+    await dialog.getByRole('button', { name: 'Select Nemotron 3 Ultra' }).click();
+    await expect(picker).toHaveValue(NEMOTRON_ID);
+    await picker.selectOption('groq');
+    await expect(picker).toHaveValue('groq');
+    await picker.selectOption(NEMOTRON_ID);
+    await page.getByRole('textbox', { name: 'What do you want to learn?' }).fill('Photosynthesis');
+    await page.getByRole('button', { name: 'Create roadmap' }).click();
+    await expect.poll(() => asked.length).toBe(2);
+    expect(asked[1].model).toBe(NEMOTRON_ID);
+    expect(JSON.stringify(asked)).not.toContain('nvapi-');
+    await page.goto(url + 'teach/#settings');
+    await page.getByRole('button', { name: 'Disconnect NVIDIA' }).click();
+    await expect(picker).toHaveValue('groq');
   } finally {
     await server.close();
   }

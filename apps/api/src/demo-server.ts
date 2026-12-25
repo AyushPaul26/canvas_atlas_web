@@ -19,7 +19,7 @@ import { geniffyBackend } from './memory/backend.ts';
 import { fileStores, pgStores } from './memory/store.ts';
 import { demoClasses } from './demo/classes.ts';
 import { makeDemoApp } from './demo/app.ts';
-import { groqTutor } from './demo/tutor.ts';
+import { groqTutor, nemotronTutor } from './demo/tutor.ts';
 
 // Keys may come from .env in the project folder; settings already in the environment win.
 try {
@@ -78,6 +78,8 @@ const classes = demoClasses(backend, stores, secret, {
   idleDays: 14,
 });
 const groqKey = process.env.GROQ_API_KEY?.trim();
+const nvidiaKey = process.env.NVIDIA_API_KEY?.trim();
+const nemotron = nvidiaKey ? nemotronTutor(nvidiaKey, { usage: (line) => console.log(line) }) : undefined;
 const tutor = groqKey
   ? groqTutor(groqKey, {
       models: process.env.ATLAS_GROQ_MODELS?.split(',')
@@ -94,6 +96,7 @@ const app = await makeDemoApp({
   site,
   dailyWrites: Number(process.env.ATLAS_DEMO_DAILY_WRITES) || 600,
   tutor,
+  nemotron,
   dailyAi: Number(process.env.ATLAS_DEMO_DAILY_AI) || 250,
   visitorAi: Number(process.env.ATLAS_DEMO_VISITOR_AI) || 60,
 });
@@ -108,6 +111,6 @@ console.log(
     '/teach/ (student memory: Geniffy, records: ' +
     (pool ? 'Postgres' : 'files') +
     ', AI lessons: ' +
-    (tutor ? 'Groq' : 'off') +
+    ([tutor && 'Groq', nemotron && 'NVIDIA'].filter(Boolean).join(', ') || 'off') +
     ')',
 );

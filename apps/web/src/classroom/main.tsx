@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   salvageLibrary,
+  NEMOTRON_ID,
   type Account,
   type Library,
   type Lesson,
@@ -45,6 +46,7 @@ import {
   openMaterial,
   recoverRescue,
   request,
+  setNvidiaKey,
   RequestError,
   rescue,
   saveLocal,
@@ -66,6 +68,7 @@ import { questions } from './visuals/questions';
 import { areaFor, type Area } from '../../../../packages/protocol/src/visual-library';
 import { PhotoCrop } from './PhotoCrop';
 import { clearLocalSpeech, connectDemoVoice, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
+import { NvidiaKey } from './NvidiaKey';
 import { ClassPage } from './memory/ClassPage';
 import { LearnerChip } from './memory/MemoryCard';
 import { learner, loadClass, newLessonNotes, ownLessons, recallFor, showSession, useMemory } from './memory/classApi';
@@ -205,6 +208,19 @@ function App() {
   function change(p: Prefs) {
     store((d) => ({ ...d, prefs: p }));
   }
+  const [nvidiaOpen, showNvidia] = useState(false);
+  async function connectNvidia(key: string) {
+    await setNvidiaKey(key);
+    const { account: fresh } = await request<{ account: Account | null }>('capabilities?refresh=models');
+    if (!fresh || fresh.id !== account?.id || (key && fresh.nvidia !== 'personal'))
+      throw Error('Could not refresh the teaching models. Reload to reconnect.');
+    user(fresh);
+    if (key || prefs.ai === NEMOTRON_ID)
+      store((d) => ({ ...d, prefs: { ...d.prefs, ai: key ? NEMOTRON_ID : 'auto' } }));
+    if (key) offline(false);
+    showNvidia(false);
+    say(key ? 'Nemotron 3 Ultra selected.' : 'NVIDIA disconnected.');
+  }
   async function refreshModels() {
     if (!account) return;
     const caps = await request<{ account: Account | null }>('capabilities?refresh=models');
@@ -222,6 +238,10 @@ function App() {
       say('Your previous model is unavailable. Select another model to continue.');
   }
   function chooseModel(ai: string) {
+    if (ai === 'connect-nvidia' && account?.nvidia === 'connect') {
+      showNvidia(true);
+      return;
+    }
     const selected = account?.models.find((m) => m.id === ai);
     if (!selected) return;
     change({ ...prefs, ai });
@@ -593,7 +613,7 @@ function App() {
       const remembered = memoryHere ? await recallFor(subject, question || topic) : undefined;
       if (memoryHere) wait('');
       // Prepared samples are in English. When live teaching is available, honour the learner's language.
-      const useGuided = !live || (demo && prefs.language === 'English');
+      const useGuided = !live || (demo && prefs.ai !== NEMOTRON_ID && prefs.language === 'English');
       if (guided || (memoryHere && useGuided && !doc && subject && !forceSample)) {
         const outline = guidedOutline(
           earthView ? 'Earth · ' + question : question || topic,
@@ -940,7 +960,9 @@ function App() {
     user((a) => (a ? { ...a, welcome: false } : a));
     void request('welcome', {}).catch(() => say('Could not save this preference.'));
   }
-  const dialogs = account?.welcome ? (
+  const dialogs = nvidiaOpen ? (
+    <NvidiaKey connect={connectNvidia} close={() => showNvidia(false)} />
+  ) : account?.welcome ? (
     <Modal title="You’re using your ChatGPT plan" close={welcomeDone}>
       <p>
         Creating lessons, reading handwriting and asking the AI tutor use your ChatGPT plan or available credits.
@@ -1382,7 +1404,8 @@ function App() {
               Live demo of student memory with Geniffy. In <button onClick={() => route('class')}>My class</button>,
               add a test student, then type <b>Fractions</b> below. Answer wrong once, come back later, and Atlas
               starts from that mistake.
-              {account?.provider && ' Any other topic gets a lesson written by a free AI model.'}
+              {prefs.ai === NEMOTRON_ID ? ' Nemotron plans new AI lessons, including these topics.' :
+                account?.provider && ' Any other topic gets a lesson written by a free AI model.'}
             </p>
           )}
           <form
@@ -1447,7 +1470,7 @@ function App() {
                 <input type="checkbox" checked={permit} onChange={(e) => allow(e.target.checked)} />{' '}
                 {remote
                   ? 'Save this material privately with my lesson' + (live ? ' and share it with my tutor' : '')
-                  : 'Share this material with ' + (account?.provider ?? 'ChatGPT') + ' for this lesson'}
+                  : 'Share this material with ' + (prefs.ai === NEMOTRON_ID ? 'NVIDIA' : account?.provider ?? 'ChatGPT') + ' for this lesson'}
               </label>
             )}
             {material?.image && live && (
@@ -1521,7 +1544,9 @@ function App() {
               <CircleCheck />
               {live
                 ? account?.provider
-                  ? 'AI lessons · Free ' + account.provider + ' model'
+                  ? (prefs.ai === NEMOTRON_ID || account.provider === 'NVIDIA')
+                    ? 'AI lessons · NVIDIA Nemotron'
+                    : 'AI lessons · Free ' + account.provider + ' model'
                   : 'Using ChatGPT plan'
                 : account
                   ? 'Prepared examples'
@@ -1805,9 +1830,11 @@ function App() {
               <h2>{account ? account.name : 'Sample classroom'}</h2>
               <p>
                 {account?.provider
-                  ? 'In this live demo a free open model on ' +
-                    account.provider +
-                    ' writes new AI lessons. Its daily allowance is shared by every visitor.'
+                  ? account.nvidia && account.nvidia !== 'connect'
+                    ? 'Choose a model for new lessons and the next live turn. Nemotron 3 Ultra sends the lesson context to NVIDIA and may take longer on complex questions.'
+                    : 'In this live demo a free open model on ' +
+                      account.provider +
+                      ' writes new AI lessons. Its daily allowance is shared by every visitor.'
                   : account?.granted
                     ? 'Your authorized ChatGPT plan powers new AI lessons.'
                     : account
@@ -1861,6 +1888,17 @@ function App() {
                 </a>
               )}
               {picker(!!busy)}
+              {account?.nvidia === 'connect' && (
+                <button className="outline" onClick={() => showNvidia(true)} disabled={!!busy}>Connect NVIDIA · Nemotron 3 Ultra</button>
+              )}
+              {account?.nvidia === 'personal' && (
+                <div className="line">
+                  <button className="outline" disabled={!!busy} onClick={() => showNvidia(true)}>Replace NVIDIA key</button>
+                  <button className="outline" disabled={!!busy} onClick={() => void connectNvidia('').catch((e) => say(e.message))}>
+                    Disconnect NVIDIA
+                  </button>
+                </div>
+              )}
               <label>
                 Class level
                 <select value={prefs.level} onChange={(e) => change({ ...prefs, level: e.target.value })}>

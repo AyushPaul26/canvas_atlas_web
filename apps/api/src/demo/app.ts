@@ -12,7 +12,7 @@ import { ClientError } from '../repository.ts';
 import { classRoutes, type ClassSource } from '../memory/routes.ts';
 import { deliver } from '../teaching/stream.ts';
 import { eventRoutes, turnQueue } from '../teaching/session.ts';
-import { DEMO_MODEL, type Tutor } from './tutor.ts';
+import { DEMO_MODEL, NEMOTRON, nemotronTutor, type Tutor } from './tutor.ts';
 
 export async function makeDemoApp(options: {
   origin: string;
@@ -23,6 +23,7 @@ export async function makeDemoApp(options: {
   dailyWrites: number;
   /** AI lessons on any topic. Without it the demo offers the guided lessons only. */
   tutor?: Tutor;
+  nemotron?: Tutor;
   /** AI requests per day across the whole demo, and for one visitor. */
   dailyAi?: number;
   visitorAi?: number;
@@ -76,33 +77,67 @@ export async function makeDemoApp(options: {
   await app.register(async (voice) => tabSpeech(voice), { prefix: '/api/speech' });
   app.get('/health', async () => ({ ok: true }));
   app.get('/teach', async (_, reply) => reply.redirect('/teach/'));
-  const { tutor } = options;
-  // With AI lessons on, every visitor is the same open "account": its lessons stay in their own browser.
-  const account: Account | null = tutor
-    ? {
-        id: 'demo',
-        name: 'Live demo',
-        provider: 'Groq',
-        granted: true,
-        planAvailable: false,
-        tutor: true,
-        eventReplay: true,
-        liveEvents: true,
-        models: [DEMO_MODEL],
-        local: true,
-        hostedVoice: false,
-        keys: [],
-        storage: false,
+  const { tutor, nemotron } = options;
+  // This ID is shared by all demo users. Never attach personal credentials to the account.
+  const personal = new Map<string, { tutor: Tutor; until: number }>();
+  const ttl = 60 * 60 * 1000;
+  function expire() {
+    for (const [id, item] of personal) if (item.until <= Date.now()) personal.delete(id);
+  }
+  const timer = setInterval(expire, 60000);
+  timer.unref();
+  app.addHook('onClose', async () => {
+    clearInterval(timer);
+    personal.clear();
+  });
+  function visitorModel(req: FastifyRequest) {
+    const tab = req.headers['x-atlas-tutor'];
+    if (typeof tab !== 'string') return;
+    const current = personal.get(tab);
+    if (current && current.until > Date.now()) return current;
+  }
+  if (tutor && !nemotron) {
+    app.post('/api/nvidia', { bodyLimit: 1024, config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (req) => {
+      const tab = z.uuid().parse(req.headers['x-atlas-tutor']);
+      const { key } = z.object({ key: z.union([z.literal(''), z.string().regex(/^nvapi-[A-Za-z0-9_-]{16,480}$/)]) }).strict().parse(req.body);
+      expire();
+      if (!key) personal.delete(tab);
+      else {
+        if (!personal.has(tab) && personal.size >= 2000)
+          throw new ClientError('The classroom is busy. Reconnect later.', 429);
+        personal.set(tab, { tutor: nemotronTutor(key), until: Date.now() + ttl });
       }
-    : null;
-  app.get('/api/capabilities', async () => ({ login: false, local: false, demo: true, account }));
+      return { connected: !!key };
+    });
+  }
+  function accountFor(req: FastifyRequest): Account | null {
+    const own = visitorModel(req);
+    if (!tutor && !nemotron) return null;
+    return {
+      id: 'demo',
+      name: 'Live demo',
+      provider: tutor ? 'Groq' : 'NVIDIA',
+      nvidia: nemotron ? 'hosted' : own ? 'personal' : 'connect',
+      granted: true,
+      planAvailable: false,
+      tutor: true,
+      eventReplay: true,
+      liveEvents: true,
+      models: [...(tutor ? [DEMO_MODEL] : []), ...(nemotron || own ? [NEMOTRON] : [])],
+      local: true,
+      hostedVoice: false,
+      keys: [],
+      storage: false,
+    };
+  }
+  app.get('/api/capabilities', async (req) => ({ login: false, local: false, demo: true, account: accountFor(req) }));
   const recall = classRoutes(app, options.classes, options.secret, {
     cookiePrefix: secure ? '__Host-atlas-' : 'atlas-demo-',
     secure,
     syllabusBytes: 1024 * 1024,
     allowWrite,
   });
-  if (tutor) {
+  if (tutor || nemotron) {
     const dailyAi = options.dailyAi ?? 250,
       visitorAi = options.visitorAi ?? 60;
     let aiDay = '',
@@ -133,6 +168,12 @@ export async function makeDemoApp(options: {
     eventRoutes(app, runTurn, visitor);
     app.post('/api/ai', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
       const input = aiRequest.parse(req.body);
+      const own = input.model === NEMOTRON.id ? visitorModel(req) : undefined;
+      const selected = input.model === NEMOTRON.id ? nemotron ?? own?.tutor : input.model === DEMO_MODEL.id ? tutor : undefined;
+      if (!selected) throw new ClientError(
+        input.model === NEMOTRON.id ? 'Reconnect NVIDIA in Settings or select Groq.' : 'Choose an available teaching model.',
+        422,
+      );
       const who = await visitor(req);
       const ctl = new AbortController();
       reply.raw.once('close', () => ctl.abort());
@@ -143,7 +184,8 @@ export async function makeDemoApp(options: {
           const notes = ['turn', 'outline', 'study', 'game'].includes(input.task)
             ? await recall(req, [input.command?.goal.title, input.prompt].filter(Boolean).join(': '))
             : undefined;
-          return tutor.generate(input, ctl.signal, report, notes);
+          if (own) own.until = Date.now() + ttl;
+          return selected.generate(input, ctl.signal, report, notes);
         }),
       );
     });

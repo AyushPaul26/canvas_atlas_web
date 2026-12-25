@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { makeDemoApp } from '../src/demo/app.ts';
 import { demoClasses } from '../src/demo/classes.ts';
-import { DEMO_MODEL, GROQ_MODELS, groqTutor, type Tutor } from '../src/demo/tutor.ts';
+import { DEMO_MODEL, GROQ_MODELS, groqTutor, NEMOTRON, nemotronTutor, type Tutor } from '../src/demo/tutor.ts';
 import { ClientError } from '../src/repository.ts';
 import { tidyOutline, tidyStudy, tidyTurn } from '../src/demo/tidy.ts';
 import { outlineSchema, responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
@@ -53,6 +53,41 @@ const reply = (content: string, model: string) => () =>
   Response.json({ model, choices: [{ message: { content }, finish_reason: 'stop' }] });
 const busy = (retryAfter: string) => () =>
   Response.json({ error: { code: 'rate_limit_exceeded' } }, { status: 429, headers: { 'retry-after': retryAfter } });
+
+test('Nemotron uses its own endpoint and keeps private reasoning out of lesson data', async () => {
+  const requests: string[] = [];
+  const tutor = nemotronTutor('fixture-secret', {
+    request: async (url, init) => {
+      requests.push(String(url));
+      const body = JSON.parse(String(init?.body));
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture-secret');
+      assert.equal(body.model, NEMOTRON.id);
+      assert.equal(init?.redirect, 'error');
+      assert.equal(body.stream, false);
+      assert.equal(body.chat_template_kwargs.enable_thinking, true);
+      assert.equal(body.max_tokens, 16384);
+      assert.equal(body.reasoning_effort, undefined);
+      return Response.json({
+        model: NEMOTRON.id,
+        choices: [{ message: { reasoning_content: 'private scratch', content: JSON.stringify(outline) }, finish_reason: 'stop' }],
+      });
+    },
+  });
+  const result = await tutor.generate(ask('outline', { model: NEMOTRON.id }) as never, new AbortController().signal);
+  assert.deepEqual(requests, ['https://integrate.api.nvidia.com/v1/chat/completions']);
+  assert.deepEqual((result as { modelUse: unknown }).modelUse, { requested: NEMOTRON.id, reported: NEMOTRON.id });
+  assert.doesNotMatch(JSON.stringify(result), /private scratch|fixture-secret/);
+});
+
+test('Nemotron rejects bad credentials or busy responses without spending Groq credits', async () => {
+  for (const status of [401, 429, 503]) {
+    const tutor = nemotronTutor('fixture', { request: async () => new Response('private error', { status }) });
+    await assert.rejects(
+      tutor.generate(ask('ask', { model: NEMOTRON.id }) as never, new AbortController().signal),
+      (error: Error) => error instanceof ClientError && /NVIDIA|Nemotron/.test(error.message) && !error.message.includes('private error'),
+    );
+  }
+});
 
 test('a busy model rests and the next one answers', async () => {
   let clock = 1000;
@@ -158,6 +193,23 @@ test('the live demo offers AI lessons to every visitor, within the daily allowan
   const app = await makeDemoApp({ origin, classes, secret, dailyWrites: 600, tutor, dailyAi: 5, visitorAi: 3 });
   t.after(() => app.close());
 
+  const hostedCalls: string[] = [];
+  const shared = await makeDemoApp({
+    origin, classes, secret, dailyWrites: 600, tutor,
+    nemotron: { async generate(input) { hostedCalls.push(input.model); return { text: 'NVIDIA' }; } },
+  });
+  t.after(() => shared.close());
+  const service = (await shared.inject('/api/capabilities')).json().account;
+  assert.equal(service.nvidia, 'hosted');
+  assert.deepEqual(service.models, [DEMO_MODEL, NEMOTRON]);
+  const hosted = await shared.inject({
+    method: 'POST', url: '/api/ai', headers: { origin, 'x-atlas': 'classroom' },
+    payload: ask('ask', { model: NEMOTRON.id }),
+  });
+  assert.equal(hosted.statusCode, 200);
+  assert.deepEqual(hosted.json(), { text: 'NVIDIA' });
+  assert.deepEqual(hostedCalls, [NEMOTRON.id]);
+  assert.equal(seen.length, 0);
   const caps = (await app.inject('/api/capabilities')).json();
   assert.equal(caps.demo, true);
   assert.equal(caps.login, false);
@@ -186,6 +238,19 @@ test('the live demo offers AI lessons to every visitor, within the daily allowan
     }
     return r;
   };
+  // A visitor can attach a model to their own tab. Other visitors still see only Groq.
+  const headers = { 'x-atlas-tutor': crypto.randomUUID() };
+  const mine = ask('outline', { model: NEMOTRON.id });
+  assert.equal((await send('POST', '/api/ai', mine)).statusCode, 422);
+  assert.equal((await send('POST', '/api/nvidia', { key: 'bad' }, headers)).statusCode, 400);
+  const saved = await send('POST', '/api/nvidia', { key: 'nvapi-' + 'x'.repeat(25) }, headers);
+  assert.deepEqual(saved.json(), { connected: true });
+  assert.deepEqual((await send('GET', '/api/capabilities', undefined, headers)).json().account.models, [DEMO_MODEL, NEMOTRON]);
+  assert.deepEqual((await send('GET', '/api/capabilities')).json().account.models, [DEMO_MODEL]);
+  assert.equal((await send('POST', '/api/ai', mine, { 'x-atlas-tutor': crypto.randomUUID() })).statusCode, 422);
+  assert.equal((await send('POST', '/api/nvidia', { key: '' }, headers)).statusCode, 200);
+  assert.equal((await send('POST', '/api/ai', mine, headers)).statusCode, 422);
+  assert.equal(seen.length, 0);
   // Changes still come only from the site's own pages.
   assert.equal(
     (await send('POST', '/api/ai', ask('outline'), { origin: 'https://elsewhere.example' })).statusCode,

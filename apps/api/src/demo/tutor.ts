@@ -1,8 +1,7 @@
-// AI lessons for the public live demo, written by open models on Groq with the demo's own key, so visitors need no
-// account. The free tier allows about 100 requests a day and 8,000 tokens a minute per model, so requests go to the
-// first model with room and move on to the next when one is busy. The key stays on this server.
+// The visitor classroom shares lesson validation, visual repair and memory across providers.
+// Only Groq retries across the configured Groq pool. A selected NVIDIA lesson stays on NVIDIA.
 import type { z } from 'zod';
-import type { aiRequest } from '../../../../packages/protocol/src/classroom.ts';
+import { NEMOTRON_ID, type aiRequest } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { mistakeInstructions } from '../teaching/mistakes.ts';
 import { finishLesson, lessonInput, lessonInstructions } from '../providers.ts';
@@ -13,8 +12,9 @@ import { chosenArea } from '../../../../packages/teacher/src/live/plan-visuals.t
 import type { Report } from '../teaching/stream.ts';
 import { OUTLINE_RULES, TURN_FORMAT_RULES, tidyOutline, tidyStudy, tidyTurn } from './tidy.ts';
 
-/** What the classroom shows as its one teaching model. The model that answered is reported with each lesson. */
-export const DEMO_MODEL = { id: 'groq', name: 'Free open model (Groq)', image: false };
+export const DEMO_MODEL = { id: 'groq', name: 'Groq · Fast tutor', image: false };
+export const NEMOTRON = { id: NEMOTRON_ID, name: 'Nemotron 3 Ultra · NVIDIA', image: false };
+const nvidiaEndpoint = 'https://integrate.api.nvidia.com/v1/chat/completions';
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
 const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
 
@@ -50,18 +50,25 @@ function tidy(task: string, text: string, planned?: string | null) {
   }
 }
 
-export function groqTutor(
-  key: string,
-  options: {
+type TutorOptions = {
     models?: string[];
     request?: typeof fetch;
     now?: () => number;
     log?: (line: string) => void;
     /** One line per answered request: the model, its tokens and time, never the content. */
     usage?: (line: string) => void;
-  } = {},
-): Tutor {
-  const models = options.models?.length ? options.models : GROQ_MODELS;
+};
+
+export function groqTutor(key: string, options: TutorOptions = {}): Tutor {
+  return openTutor(key, DEMO_MODEL.id, options.models?.length ? options.models : GROQ_MODELS, options);
+}
+
+export function nemotronTutor(key: string, options: Omit<TutorOptions, 'models'> = {}): Tutor {
+  return openTutor(key, NEMOTRON.id, [NEMOTRON.id], options);
+}
+
+function openTutor(key: string, selected: string, models: string[], options: TutorOptions): Tutor {
+  const nvidia = selected === NEMOTRON.id;
   const request = options.request ?? fetch;
   const now = options.now ?? Date.now;
   const log = options.log ?? ((line: string) => console.warn(line));
@@ -80,10 +87,10 @@ export function groqTutor(
     let r: Response;
     const started = now();
     try {
-      r = await request(endpoint, {
+      r = await request(nvidia ? nvidiaEndpoint : endpoint, {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(nvidia ? 90000 : 45000)]),
         headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
         body: JSON.stringify({
           model,
@@ -91,13 +98,24 @@ export function groqTutor(
             { role: 'system', content: system },
             { role: 'user', content: user },
           ],
-          max_completion_tokens: 4000,
-          ...(json ? { response_format: { type: 'json_object' } } : {}),
-          ...tuning(model, drawing),
+          ...(nvidia
+            ? {
+                max_tokens: 16384,
+                temperature: 1,
+                top_p: 0.95,
+                stream: false,
+                chat_template_kwargs: { enable_thinking: true },
+              }
+            : {
+                max_completion_tokens: 4000,
+                ...(json ? { response_format: { type: 'json_object' } } : {}),
+                ...tuning(model, drawing),
+              }),
         }),
       });
     } catch (e) {
       signal.throwIfAborted();
+      if (nvidia) throw new ClientError('NVIDIA did not respond in time. Retry or choose Groq.', 504);
       log('Groq could not be reached (' + model + '): ' + (e as Error).message);
       return { busyFor: 15 };
     }
@@ -120,8 +138,18 @@ export function groqTutor(
       );
       const choice = body?.choices?.[0];
       const text = choice?.message?.content;
-      if (!text?.trim() || choice?.finish_reason === 'length') return { invalid: true };
+      if (typeof text !== 'string' || !text.trim() || choice?.finish_reason === 'length') return { invalid: true };
       return { text, reported: typeof body?.model === 'string' ? body.model.slice(0, 160) : model };
+    }
+    if (nvidia) {
+      // Never let raw provider errors, request data or reasoning enter a classroom response or log.
+      if (r.status === 401 || r.status === 403)
+        throw new ClientError('NVIDIA rejected this key. Check your access to Nemotron 3 Ultra in Settings.', 422);
+      if (r.status === 429)
+        throw new ClientError('Nemotron is busy. Try again later or switch to Groq.', 429, 'busy-ai');
+      if (r.status === 400 || r.status === 413 || r.status === 422)
+        throw new ClientError('Nemotron rejected this request. Try a shorter lesson or switch to Groq.', 422);
+      throw new ClientError('Nemotron is unavailable. Retry or switch to Groq.', 502);
     }
     const fault = (await r.json().catch(() => null)) as { error?: { code?: string; type?: string } } | null;
     const code = fault?.error?.code ?? fault?.error?.type ?? '';
@@ -167,7 +195,7 @@ export function groqTutor(
           const lesson = finishLesson(
             input,
             tidy(input.task, answer.text, living ? input.command?.goal.visual : undefined),
-            { requested: DEMO_MODEL.id, reported: answer.reported },
+            { requested: selected, reported: answer.reported },
             report,
           );
           if (!promised || plain || ('reply' in lesson && delivers(lesson.reply?.scene, input.command?.goal.visual))) return lesson;

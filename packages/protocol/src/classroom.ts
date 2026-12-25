@@ -259,11 +259,14 @@ export function salvageLibrary(raw: unknown, fallback: () => Library) {
     newer,
   };
 }
+export const NEMOTRON_ID = 'nvidia/nemotron-3-ultra-550b-a55b';
+
 export type Account = {
   id: string;
   name: string;
   /** The AI service that writes lessons when it is not the learner's own ChatGPT plan, such as Groq in the live demo. */
   provider?: string;
+  nvidia?: 'hosted' | 'personal' | 'connect';
   granted: boolean;
   planAvailable: boolean;
   tutor?: boolean;

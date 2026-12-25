@@ -55,7 +55,9 @@ export function ModelPicker({
       wait(false);
     }
   }
-  const allowance = account.provider ? 'Free shared allowance' : 'Uses your ChatGPT allowance';
+  const allowance = account.nvidia === 'personal' && selected?.id !== 'groq'
+    ? 'Your NVIDIA allowance'
+    : account.provider ? 'Free shared allowance' : 'Uses your ChatGPT allowance';
   return (
     <div className={'atlas-picker' + (compact ? ' compact' : '')}>
       <div className="atlas-model-row">
@@ -84,6 +86,9 @@ export function ModelPicker({
                 {models.some((o) => o.id !== m.id && o.name === m.name) ? ' · ' + m.id : ''}
               </option>
             ))}
+            {account.nvidia === 'connect' && (
+              <option value="connect-nvidia">Nemotron 3 Ultra · Connect NVIDIA…</option>
+            )}
           </select>
         </label>
         <button
@@ -102,7 +107,9 @@ export function ModelPicker({
             ? 'Refreshing models…'
             : !count
               ? 'No models available'
-              : count === 1
+              : account.nvidia === 'connect'
+                ? 'Choose Nemotron to connect NVIDIA'
+                : count === 1
                 ? compact
                   ? 'One model available for this connection'
                   : 'One model available · ' + allowance
