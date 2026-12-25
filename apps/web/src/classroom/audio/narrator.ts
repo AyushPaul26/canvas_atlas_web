@@ -29,6 +29,15 @@ export async function unlockAudio() {
   return context.state === 'running';
 }
 
+/** The page's one audio context, for sounds that play beside the teacher (the reel's music). */
+export const audioContext = () => graph().context;
+/** Also sends the teacher's voice to a recording. Returns how to stop that. */
+export function tapNarration(node: AudioNode) {
+  const { gain } = graph();
+  gain.connect(node);
+  return () => gain.disconnect(node);
+}
+
 export const isNarrating = () => !!current;
 export const isDucked = () => ducked;
 

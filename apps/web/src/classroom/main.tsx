@@ -943,8 +943,8 @@ function App() {
               >
                 <Film />
                 <span>
-                  <strong>Generate an interactive reel</strong>
-                  <small>A short recap with quick questions, read aloud.</small>
+                  <strong>Generate the 60-second reel</strong>
+                  <small>Everything you studied as one moving film. Touch it, answer it, or save it as a video.</small>
                 </span>
                 <ChevronRight />
               </button>

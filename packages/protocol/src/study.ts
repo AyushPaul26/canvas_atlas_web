@@ -9,12 +9,18 @@ export const studySchema = z
   .object({
     title: z.string().trim().min(1).max(120),
     summary: z.string().trim().min(1).max(300),
+    /** The reel's opening line: a question or a surprise that makes the student want to watch. */
+    hook: z.string().trim().min(1).max(160).optional(),
+    /** The reel's closing line: the whole lesson in one breath. */
+    recap: z.string().trim().min(1).max(240).optional(),
     ideas: z
       .array(
         z
           .object({
             title: label,
             points: z.array(line).min(1).max(3),
+            /** How the reel tells this idea aloud, naming the parts the student saw. */
+            say: z.string().trim().min(1).max(260).optional(),
             term: z.string().trim().min(1).max(48).optional(),
             meaning: z.string().trim().min(1).max(160).optional(),
             /** The lesson step this idea comes from, so its board drawing can be shown with it. */
@@ -23,7 +29,7 @@ export const studySchema = z
           .strict(),
       )
       .min(1)
-      .max(5),
+      .max(7),
     /** Only mistakes this student really made: in this lesson or in the memory notes. */
     watch: z
       .array(z.object({ mistake: line, fix: line }).strict())

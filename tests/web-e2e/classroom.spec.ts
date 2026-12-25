@@ -167,10 +167,10 @@ test('storage denied does not block the sample, replay or review', async ({ page
   await page.getByLabel('Choose a reason').selectOption({ label: '7 × 7 = 49' });
   await btn(page, 'Check answer').click();
   await btn(page, 'Finish lesson').click();
-  await btn(page, '60-second recap').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await btn(page, '60-second reel').click();
+  await expect(page.getByRole('dialog', { name: /^Lesson reel/ })).toBeVisible();
   await btn(page, 'Pause').click();
-  await btn(page, 'Close recap').click();
+  await btn(page, 'Close the reel').click();
   await btn(page, 'Save lesson').click();
   await btn(page, 'Save on this device').click();
   await expect(page.getByText(/browser blocked storage/)).toBeVisible();

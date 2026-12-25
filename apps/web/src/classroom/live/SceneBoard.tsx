@@ -56,6 +56,8 @@ type Props = {
   playing: boolean;
   paused: boolean;
   select: (label: string) => void;
+  /** Shows slider values short (the reel). */
+  short?: boolean;
   /** Slider values the student set earlier on this board (kept in the lesson), and where to keep new ones. */
   stored?: Record<string, number>;
   store?: (values: Record<string, number>) => void;
@@ -351,7 +353,7 @@ function posesOf(frame?: SceneFrame) {
   return poses;
 }
 
-export function SceneBoard({ scene, sentences, cue, aside, narration, playing, paused, select, stored, store }: Props) {
+export function SceneBoard({ scene, sentences, cue, aside, narration, playing, paused, select, short, stored, store }: Props) {
   const reduced = useMemo(reducedMotion, []);
   // What stood on the previous board, taken once when the scene changes, so objects that stay glide instead of redrawing.
   const shownFrame = useRef<SceneFrame | undefined>(undefined);
@@ -499,6 +501,7 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
         driven={shown.driven}
         change={change}
         running={!paused}
+        short={short}
         select={select}
       />
     </div>

@@ -87,12 +87,14 @@ export function tidyStudy(raw: unknown): unknown {
         .map((p) => text(p, 240))
         .filter((p): p is string => !!p)
         .slice(0, 3);
-    if (!title || !points.length || ideas.length === 5) continue;
-    const term = text(i.term, 48),
+    if (!title || !points.length || ideas.length === 7) continue;
+    const say = text(i.say, 260),
+      term = text(i.term, 48),
       meaning = text(i.meaning, 160);
     ideas.push({
       title,
       points,
+      ...(say ? { say } : {}),
       ...(term ? { term } : {}),
       ...(term && meaning ? { meaning } : {}),
       ...(typeof i.step === 'string' && /^[a-z0-9-]{1,48}$/.test(i.step) ? { step: i.step } : {}),
@@ -131,10 +133,14 @@ export function tidyStudy(raw: unknown): unknown {
     if (!why) continue;
     quiz.push({ question, options: choices, answer: choices.length ? answer : 0, why });
   }
-  const next = text(raw.next, 240);
+  const next = text(raw.next, 240),
+    hook = text(raw.hook, 160),
+    recap = text(raw.recap, 240);
   return {
     title: text(raw.title, 120) ?? raw.title,
     summary: text(raw.summary, 300) ?? (ideas[0]?.points as string[] | undefined)?.[0] ?? raw.summary,
+    ...(hook ? { hook } : {}),
+    ...(recap ? { recap } : {}),
     ideas,
     watch,
     quiz,

@@ -100,7 +100,7 @@ export class Studio {
     const { canvas } = this;
     canvas.className = 'studio-canvas';
     canvas.setAttribute('aria-hidden', 'true');
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!at.host.closest('.film') });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = at.light ? 1.02 : 1.1;

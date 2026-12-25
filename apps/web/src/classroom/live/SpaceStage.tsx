@@ -58,7 +58,7 @@ export function SpaceStage({ solids, camera, view, description, select, label = 
         const canvas = document.createElement('canvas');
         canvas.setAttribute('aria-hidden', 'true');
         canvas.className = 'space-canvas';
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power', preserveDrawingBuffer: !!el.closest('.film') });
         renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const world = new THREE.Scene();

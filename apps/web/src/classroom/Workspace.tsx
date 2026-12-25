@@ -29,7 +29,6 @@ import type { Lesson, Prefs, Material, Voice } from '../../../../packages/protoc
 import { catalogue, initialModel } from './lessons';
 import { openMaterial } from './store';
 import { Earth } from './Earth';
-import { RecapPlayer } from './RecapPlayer';
 import { prime, voiceTitle } from './speech';
 import { VisualChip, VisualPreview } from './visuals/RoadVisual';
 import { areaNames, visualModel } from '../../../../packages/protocol/src/visual-library';
@@ -503,11 +502,10 @@ export function Recap({
   save: () => void;
   saved: boolean;
   source: () => void;
-  /** Makes the interactive reel or the colourful notes for this lesson. */
+  /** Makes the sixty second reel or the colourful notes for this lesson. */
   study?: (kind: 'reel' | 'notes') => void;
 }) {
   const results = item.plan.steps.map((s) => item.attempts[s.id]?.find((a) => a.correct));
-  const [film, show] = useState(false);
   const [ink, include] = useState(false);
   const [showAnswers, includeAnswers] = useState(true);
   return (
@@ -523,7 +521,7 @@ export function Recap({
           <div className="actionRow">
             <button className="primary" onClick={() => study('reel')}>
               <Film />
-              Interactive reel
+              60-second reel
             </button>
             <button className="primary" onClick={() => study('notes')}>
               <Palette />
@@ -536,18 +534,9 @@ export function Recap({
             <Printer />
             PDF notes
           </button>
-          <button
-            onClick={() => {
-              show(true);
-            }}
-          >
-            <Play />
-            60-second recap
-          </button>
         </div>
         {item.tutor && (
           <>
-            <small>Silent recap of the turns you reached.</small>
             <label className="subline">
               <input type="checkbox" checked={showAnswers} onChange={(e) => includeAnswers(e.target.checked)} />{' '}
               Include my questions and answers in notes
@@ -607,7 +596,6 @@ export function Recap({
           </button>
         ))}
       </div>
-      {film && <RecapPlayer item={item} close={() => show(false)} />}
       <article className="printOnly">
         <b>Canvas Atlas · {item.plan.subject}</b>
         <h1>{item.plan.title}</h1>

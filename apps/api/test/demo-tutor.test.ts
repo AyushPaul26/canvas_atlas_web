@@ -404,6 +404,11 @@ test('a study pack for the reel and notes: nearly right packs are repaired, unus
     ],
   );
   assert.equal(pack.watch.length, 1);
+  // What the reel says aloud is kept, and a lesson of seven steps keeps all seven.
+  const told = studySchema.parse(
+    tidyStudy({ ...raw.study, hook: ' Why cut first? ', recap: 'Same size, then add.', ideas: Array.from({ length: 9 }, (_, i) => ({ title: 'Idea ' + i, points: ['A point.'], say: 'Watch the strip split.' })) }),
+  );
+  assert.deepEqual([told.hook, told.recap, told.ideas.length, told.ideas[0].say], ['Why cut first?', 'Same size, then add.', 7, 'Watch the strip split.']);
   assert.deepEqual(
     pack.quiz.map((q) => [q.question, q.options.length, q.answer, q.why]),
     [

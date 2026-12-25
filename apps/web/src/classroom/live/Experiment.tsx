@@ -20,12 +20,14 @@ type Props = {
   driven?: string[];
   change: (values: Record<string, number>) => void;
   running: boolean;
+  /** Shows a moving slider's value short: the reel, where it is read at a glance. */
+  short?: boolean;
   /** Asks Atlas about something. Left out where there is no lesson (the Visual lab). */
   select?: (label: string) => void;
 };
 const quiet = () => undefined;
 
-export function Experiment({ scene, frame, values, driven = [], change, running, select: ask }: Props) {
+export function Experiment({ scene, frame, values, driven = [], change, running, short, select: ask }: Props) {
   const { graph, physics, space, orbits, model, map, timeline, chart, controls } = scene;
   const select = ask ?? quiet;
   if (!hasStage(scene) && !controls.length) return null;
@@ -62,7 +64,7 @@ export function Experiment({ scene, frame, values, driven = [], change, running,
           {controls.map((c) => (
             <label key={c.id} className={'lab-slider' + (driven.includes(c.id) ? ' driven' : '')}>
               <span>
-                {c.label} = <strong>{+values[c.id].toFixed(3)}</strong>
+                {c.label} = <strong>{+values[c.id].toFixed(short ? (c.max - c.min > 20 ? 0 : 1) : 3)}</strong>
                 {c.unit ? ' ' + c.unit : ''}
               </span>
               <input

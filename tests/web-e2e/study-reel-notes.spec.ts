@@ -86,7 +86,7 @@ async function session(page: Page, study: () => object | number) {
   return { server, asked };
 }
 
-test('save a session as colourful notes and an interactive reel written by the AI', async ({ page }) => {
+test('save a session as colourful notes and a sixty second reel written by the AI', async ({ page }) => {
   test.setTimeout(120000);
   const { server, asked } = await session(page, () => ({
     study: pack,
@@ -106,31 +106,40 @@ test('save a session as colourful notes and an interactive reel written by the A
     await expect(notes.getByText(/^[a-c]\) 5\/6\./)).toBeVisible();
     await expect(notes.getByText('Written by AI (openai/gpt-oss-120b) from your lesson · Canvas Atlas')).toBeVisible();
 
-    // From the notes to the reel: cover, two ideas, the mistake, the quick check, the score.
+    // From the notes to the reel: opening, the step on its own moving board, the mistake, the check, the whole story.
     await notes.getByRole('button', { name: 'Watch the reel' }).click();
     const reel = page.getByRole('dialog', { name: 'Lesson reel: Adding fractions' });
-    await expect(reel.locator('.reelBars i')).toHaveCount(6);
-    await expect(reel.getByText('2 key ideas')).toBeVisible();
-    await page.keyboard.press('ArrowRight');
+    await expect(reel.locator('.reelBars button')).toHaveCount(5);
+    await expect(reel.getByText(/ \/ 1:00/)).toBeVisible();
+    // The clock runs by itself, and the film moves on without a click.
+    await expect(reel.locator('.film')).toHaveAttribute('data-shot', 'teach', { timeout: 20000 });
     await expect(reel.getByRole('heading', { name: 'Same-size pieces' })).toBeVisible();
+    const stage = reel.locator('.filmStage[data-on="yes"]');
+    await expect(stage).toBeVisible();
+    // Taking hold of the picture pauses the film; the student decides when it goes on.
+    await stage.dispatchEvent('pointerdown');
+    await expect(reel.locator('.film')).toHaveClass(/exploring/);
+    const held = await reel.locator('.reelTime').textContent();
+    await page.waitForTimeout(1500);
+    expect(await reel.locator('.reelTime').textContent()).toBe(held);
+    await reel.getByRole('button', { name: 'Continue the reel' }).click();
     await page.keyboard.press('ArrowRight');
+    await expect(reel.getByText('Make the pieces the same size, then add the tops.').first()).toBeVisible();
     await page.keyboard.press('ArrowRight');
-    await expect(reel.getByText('Make the pieces the same size, then add the tops.')).toBeVisible();
-    await page.keyboard.press('ArrowRight');
-    await expect(reel.getByRole('heading', { name: 'What is 1/2 + 1/3?' })).toBeVisible();
-    // A quick check waits for an answer.
-    await page.waitForTimeout(7000);
     await expect(reel.getByRole('heading', { name: 'What is 1/2 + 1/3?' })).toBeVisible();
     await reel.getByRole('button', { name: /5\/6/ }).click();
     await expect(reel.getByText('Correct! Three sixths and two sixths make five sixths.')).toBeVisible();
     await page.keyboard.press('ArrowRight');
+    await expect(reel.locator('.film')).toHaveAttribute('data-shot', 'story');
+    await page.keyboard.press('ArrowRight');
     await expect(reel.getByText('1/1')).toBeVisible();
     await expect(reel.getByText('Try 1/4 + 1/6.')).toBeVisible();
+    await expect(reel.getByRole('button', { name: 'Save as a video' })).toBeVisible();
     await reel.getByRole('button', { name: 'Done' }).click();
 
     // The session ends on its review, where both can be opened again without asking the AI twice.
     await expect(page.getByRole('heading', { name: 'What you worked out.' })).toBeVisible();
-    await page.getByRole('button', { name: 'Interactive reel' }).click();
+    await page.getByRole('button', { name: '60-second reel' }).click();
     await expect(page.getByRole('dialog', { name: 'Lesson reel: Adding fractions' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: 'Lesson reel: Adding fractions' })).toHaveCount(0);
@@ -144,7 +153,7 @@ test('when the AI cannot write them, the reel and notes come from the lesson its
   test.setTimeout(120000);
   const { server, asked } = await session(page, () => 429);
   try {
-    await page.getByRole('button', { name: /Generate an interactive reel/ }).click();
+    await page.getByRole('button', { name: /Generate the 60-second reel/ }).click();
     const reel = page.getByRole('dialog', { name: 'Lesson reel: Adding fractions' });
     await expect(reel).toBeVisible();
     expect(asked.map((a) => a.task)).toEqual(['study']);

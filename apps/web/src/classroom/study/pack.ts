@@ -19,7 +19,7 @@ export function studyKey(l: Lesson) {
 }
 
 /** The steps the student reached, in order. */
-function reached(l: Lesson) {
+export function reached(l: Lesson) {
   const steps = l.plan.steps;
   const seen = l.tutor
     ? steps.filter((s) => l.tutor!.frames[s.id]?.reply || l.tutor!.log.some((e) => e.step === s.id))
@@ -78,7 +78,7 @@ export function studyContext(l: Lesson) {
 export function lessonStudy(l: Lesson): Study {
   const steps = reached(l);
   const t = l.tutor;
-  const ideas = steps.slice(0, 5).map((s) => {
+  const ideas = steps.slice(0, 7).map((s) => {
     if (t) {
       const turns = t.log.filter((e) => e.step === s.id);
       const reply = turns.find((e) => e.event.kind === 'start')?.reply ?? turns[0]?.reply ?? t.frames[s.id]?.reply;
