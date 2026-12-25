@@ -31,6 +31,8 @@ import { openMaterial } from './store';
 import { Earth } from './Earth';
 import { RecapPlayer } from './RecapPlayer';
 import { prime, voiceTitle } from './speech';
+import { VisualChip, VisualPreview } from './visuals/RoadVisual';
+import { areaNames, visualModel } from '../../../../packages/protocol/src/visual-library';
 export function Roadmap({
   voice,
   openVoice,
@@ -51,6 +53,8 @@ export function Roadmap({
   const [editing, toggle] = useState(false);
   const p = item.plan;
   const first = p.steps[item.index].cues[0];
+  // The visual of the step to start with, or of the first step that has a ready-made one.
+  const shown = [p.steps[item.index], ...p.steps].map((s) => s.goal?.visual).find((v) => v && visualModel(v));
   useEffect(() => {
     if (!item.tutor) prime(voice, first);
   }, [voice, first, item.tutor]);
@@ -78,8 +82,11 @@ export function Roadmap({
   return (
     <main className="split homeWidth">
       <div>
-        <div className="kicker rule">Your roadmap · {p.subject}</div>
-        <h1 className="display">{p.title}.</h1>
+        <div className="kicker rule">Your roadmap · {item.area ? areaNames[item.area] : p.subject}</div>
+        {/* A long word shrinks the title a little, so it is never cut in two. */}
+        <h1 className="display" style={{ zoom: Math.min(1, 11.5 / Math.max(...p.title.split(/[\s-]+/).map((w) => w.length + 1))) }}>
+          {p.title}.
+        </h1>
         <p className="reason">{p.reason}</p>
         <div className="meta">
           <Clock3 /> About {p.steps.reduce((total, s) => total + (s.goal?.minutes ?? 3), 0)} min <em />{' '}
@@ -108,6 +115,7 @@ export function Roadmap({
             {editing ? 'Done editing' : 'Edit roadmap'} {editing ? <Check /> : <Pencil />}
           </button>
         </div>
+        {shown && <VisualPreview name={shown} />}
         <div className="subline">
           {item.tutor
             ? item.mode === 'live'
@@ -127,9 +135,9 @@ export function Roadmap({
             Change topic <CornerUpLeft />
           </button>
         </div>
-        <ol>
+        <ol className={p.steps.some((s) => s.goal?.visual) ? 'road' : undefined}>
           {p.steps.map((s, i) => (
-            <li key={s.id}>
+            <li key={s.id} className={i < item.index ? 'passed' : i === item.index ? 'now' : ''}>
               <button
                 className="stepLink"
                 onClick={() => {
@@ -149,6 +157,7 @@ export function Roadmap({
                 <div>
                   <h3>{s.title}</h3>
                   <p>{s.question}</p>
+                  <VisualChip name={s.goal?.visual} />
                   {s.goal && (
                     <small>
                       {s.goal.evidence}

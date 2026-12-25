@@ -80,3 +80,51 @@ describe('repairing a scene', () => {
     expect(responseSchema.safeParse(repairReply(strictReply)).success).toBe(true);
   });
 });
+
+describe('objects that follow sliders', () => {
+  const side = { id: 's', label: 'Side', min: 1, max: 10, value: 2 };
+  const square = { id: 'sq', kind: 'rect', label: 'Square', x: 100, y: 100, w: 80, h: 80, bind: { w: 's*40', h: 's*40' } };
+  const area = { id: 'area', kind: 'text', label: 'Area', text: 'Area = {s*s}', x: 700, y: 200 };
+  test('a valid scene with bound objects, live text, flow, pulse, eases and trails is kept whole', () => {
+    const scene = {
+      objects: [square, area, { id: 'push', kind: 'arrow', label: 'Push', points: [[60, 300], [200, 300]], flow: true }],
+      controls: [side],
+      actions: [
+        { do: 'pulse', target: 'sq', cue: 0 },
+        { do: 'set', target: 's', value: 5, cue: 1, ms: 1500, ease: 'smooth' },
+        { do: 'move', target: 'push', to: [100, 300], cue: 1, at: 0.5, ease: 'spring', trail: true },
+      ],
+    };
+    const parsed = responseSchema.parse(repairReply(reply(scene)));
+    expect(parsed.scene).toMatchObject({ objects: [{ bind: { w: 's*40' } }, { text: 'Area = {s*s}' }, { flow: true }], controls: [side] });
+    expect(parsed.scene!.actions.map((a) => [a.do, a.at ?? null])).toEqual([['pulse', null], ['set', null], ['move', 0.5]]);
+  });
+  test('a bound property that names no slider is unbound; the object stays, still', () => {
+    const fixed = repairScene({ objects: [{ ...square, bind: { w: 's*40', h: 'height*40' } }], controls: [side] }, 1)!;
+    expect((fixed.objects as { bind?: object }[])[0].bind).toEqual({ w: 's*40' });
+    expect(fixed.controls).toEqual([side]);
+  });
+  test('words that cannot be worked out are left off the board, and code is never run', () => {
+    const fixed = repairScene(
+      {
+        objects: [sun, { ...area, text: 'Area = {alert(1)}' }, { ...square, id: 'evil', bind: { w: 'constructor.constructor("x")()' } }],
+        controls: [side],
+      },
+      1,
+    )!;
+    expect((fixed.objects as { id: string }[]).map((o) => o.id)).toEqual(['sun', 'evil']);
+    expect((fixed.objects as { bind?: object }[])[1].bind).toBeUndefined();
+    // Nothing follows the slider any more, so it goes too.
+    expect(fixed.controls).toEqual([]);
+    expect(responseSchema.safeParse(reply(fixed)).success).toBe(true);
+  });
+  test('sliders are kept while an object follows them, with no experiment needed', () => {
+    const fixed = repairScene({ objects: [square], controls: [side, { ...side, id: 'bad', min: 5, max: 1 }], actions: [{ do: 'set', target: 's', value: 4, cue: 0 }] }, 1)!;
+    expect(fixed.controls).toEqual([side]);
+    expect((fixed.actions as { do: string }[]).map((a) => a.do)).toEqual(['set']);
+  });
+  test('the validator refuses what the repair would have removed', () => {
+    for (const objects of [[{ ...square, bind: { w: 'q*2' } }], [{ ...area, text: 'Area = {x}' }], [{ ...square, bind: { w: 's*40', colour: 's' } }]])
+      expect(responseSchema.safeParse(reply({ objects, controls: [side] })).success).toBe(false);
+  });
+});

@@ -3,6 +3,7 @@ import type { Goal, Frame, Reply } from '../../../../../packages/protocol/src/li
 import type { Lesson } from '../../../../../packages/protocol/src/classroom';
 import { pairs } from '../../../../../packages/teacher/src/live/activities';
 import { boardChange } from '../../../../../packages/teacher/src/live/reducer';
+import { drawable } from '../../../../../packages/protocol/src/board-scene';
 import { Earth } from '../Earth';
 import { SketchDiagram, SketchDrawing } from './Sketch';
 import { MathText } from './MathText';
@@ -378,11 +379,7 @@ export function Board(p: Props) {
     demo = boardChange(g, aside);
   const other =
     aside &&
-    (aside.scene?.objects.length ||
-      aside.scene?.graph ||
-      aside.scene?.physics ||
-      aside.scene?.space ||
-      aside.scene?.orbits ||
+    (drawable(aside.scene) ||
       aside.drawing?.length ||
       aside.marks.length ||
       demo);
@@ -390,7 +387,7 @@ export function Board(p: Props) {
   const cue = other ? (p.asideCue ?? 0) : f.cue;
   const handDrawn = flag('handDrawn');
   const scene = current?.scene;
-  if (current && scene && (scene.objects.length || scene.graph || scene.physics || scene.space || scene.orbits) && flag('richBoard'))
+  if (current && scene && drawable(scene) && flag('richBoard'))
     return (
       <SceneBoard
         scene={scene}

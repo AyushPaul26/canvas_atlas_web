@@ -117,7 +117,7 @@ test('a scene moves in time with the voice, reveals on cue and answers about any
     // (A slow, six-second journey, so a busy test machine still sees it under way.)
     const start = await offset(page, 'earth');
     expect(start[0]).toBeGreaterThan(200);
-    await expect.poll(async () => (await offset(page, 'earth'))[0], { timeout: 15000 }).toBeLessThan(150.5);
+    await expect.poll(async () => (await offset(page, 'earth'))[0], { timeout: 15000 }).toBeLessThan(150.05);
     const end = await offset(page, 'earth');
     expect(end[0]).toBeCloseTo(150, 0);
     expect(end[1]).toBeCloseTo(225, 0);

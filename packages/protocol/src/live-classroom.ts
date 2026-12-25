@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { boardSceneSchema } from './board-scene.ts';
+import { areas } from './visual-library.ts';
 
 const phrase = z.string().trim().min(1).max(300);
 const title = z.string().trim().min(1).max(120);
@@ -16,6 +17,8 @@ export const goalSchema = z
     value: z.number().int().min(1).max(144).default(1),
     minutes: z.number().int().min(1).max(15).default(3),
     page: z.number().int().min(1).max(40).nullable().optional(),
+    /** What the step will show: a model of the visual library, or a kind of picture (map, timeline, chart, graph…). */
+    visual: z.string().max(40).nullish(),
   })
   .strict()
   .refine(
@@ -26,6 +29,7 @@ export const outlineSchema = z
   .object({
     title,
     subject: title,
+    area: z.enum(areas).nullish().catch(undefined),
     reason: phrase,
     goals: z.array(goalSchema).min(3).max(5),
   })

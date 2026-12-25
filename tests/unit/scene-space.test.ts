@@ -2,7 +2,8 @@
 // for both the flat and the 3D view.
 import { describe, expect, test } from 'vitest';
 import { boardSceneSchema } from '../../packages/protocol/src/board-scene';
-import { sceneFrame } from '../../packages/scene/src/board-timeline';
+import { Conductor, settledFrame } from '../../packages/scene/src/board-timeline';
+import { directScene } from '../../packages/scene/src/board-director';
 import { orbitReadings, orbitState } from '../../packages/scene/src/orbits';
 
 const cell = {
@@ -37,11 +38,17 @@ const solar = {
 describe('3D scenes', () => {
   test('a valid 3D scene parses, and its actions reach shapes, positions and the camera', () => {
     const scene = boardSceneSchema.parse(cell);
-    const first = sceneFrame(scene, { cue: 0, progress: 1 }, () => Infinity);
+    const sentences = ['Here is the nucleus.', 'A protein leaves it.'];
+    const first = settledFrame(scene, sentences, 0);
     expect(first.marks.nucleus.highlighted).toBe(true);
     expect(first.marks.cargo.visible).toBe(false);
     expect(first.view).toBeUndefined();
-    const mid = sceneFrame(scene, { cue: 1, progress: 0.6 }, (i) => (i === 2 ? 500 : Infinity));
+    // The second sentence: the protein appears, then moves out over a second, and the camera is placed.
+    const conductor = new Conductor(directScene(scene, sentences));
+    conductor.update(0, { cue: 1, progress: 0.6, playing: true, paused: false });
+    conductor.update(250, { cue: 1, progress: 0.7, playing: true, paused: false });
+    conductor.update(250, { cue: 1, progress: 0.8, playing: true, paused: false });
+    const mid = conductor.frame();
     expect(mid.marks.cargo.visible).toBe(true);
     expect(mid.positions.cargo[0]).toBeCloseTo(3.5, 5);
     expect(mid.view).toEqual([8, 2, 8]);
@@ -76,7 +83,7 @@ describe('orbits', () => {
   });
   test('the timeline lights and hides bodies by name', () => {
     const scene = boardSceneSchema.parse(solar);
-    const f = sceneFrame(scene, { cue: 0, progress: 1 }, () => Infinity);
+    const f = settledFrame(scene, ['Earth goes round the Sun.'], 0);
     expect(f.marks.earth).toEqual({ visible: true, highlighted: true });
     expect(f.marks.mars.visible).toBe(false);
     expect(f.marks.centre.visible).toBe(true);

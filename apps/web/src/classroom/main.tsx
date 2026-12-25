@@ -58,6 +58,11 @@ import { guidedOutline, subjectFor, progress } from '../../../../packages/teache
 import { asPlan, emptyTutor } from '../../../../packages/teacher/src/live/reducer';
 import { ModelPicker, ModelLabel, modelId } from './live/ModelPicker';
 import { outlineSchema, modelUseSchema } from '../../../../packages/protocol/src/live-classroom';
+import { VisualLab } from './visuals/VisualLab';
+import { SubjectPicker } from './visuals/SubjectPicker';
+import { Planning } from './visuals/RoadVisual';
+import { questions } from './visuals/questions';
+import { areaFor, type Area } from '../../../../packages/protocol/src/visual-library';
 import { PhotoCrop } from './PhotoCrop';
 import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
 import { ClassPage } from './memory/ClassPage';
@@ -75,6 +80,7 @@ const links = [
   ['home', 'Start teaching'],
   ['library', 'My lessons'],
   ['syllabus', 'Syllabus'],
+  ['visuals', 'Visual lab'],
   ['universe', 'Know your universe'],
 ];
 const names: Record<string, string> = {
@@ -129,6 +135,8 @@ function App() {
   const [modal, open] = useState(''),
     [menu, expand] = useState(false);
   const [prompt, write] = useState(''),
+    // The subject the student chose. Undefined leaves it to Atlas.
+    [area, setArea] = useState<Area>(),
     [topic, setTopic] = useState(''),
     [query, search] = useState('');
   const [material, attach] = useState<Material>();
@@ -583,6 +591,8 @@ function App() {
             model: selected,
             prompt: question || topic || 'Teach me the main idea in my material.',
             context: JSON.stringify({
+              // First, so it is read even when a long context is cut.
+              area,
               level: prefs.level,
               language: prefs.language,
               syllabus: prefs.syllabus
@@ -619,6 +629,7 @@ function App() {
             doc,
             'live',
           );
+          lesson.area = outline.area ?? area;
           lesson.tutor = {
             ...emptyTutor(),
             plannedBy: modelUseSchema.parse(result.modelUse ?? { requested: selected }),
@@ -1188,12 +1199,17 @@ function App() {
               if (!busy) void start();
             }}
           >
+            <SubjectPicker full value={area} choose={setArea} guess={areaFor(prompt)} />
             <textarea
               aria-label="What do you want to learn?"
               rows={2}
               value={prompt}
               maxLength={1500}
-              placeholder="Tell me about a topic, a question, or a step you got stuck on…"
+              placeholder={
+                area
+                  ? 'What in ' + { science: 'science', maths: 'mathematics', social: 'social studies' }[area] + ' do you want to see?'
+                  : 'Tell me about a topic, a question, or a step you got stuck on…'
+              }
               onChange={(e) => {
                 write(e.target.value);
                 warn('');
@@ -1304,6 +1320,7 @@ function App() {
               )}
             </div>
           </form>
+          {busy === 'Planning your lesson' && <Planning topic={prompt.trim() || topic || 'Your material'} area={area} />}
           <div className="line subline">
             <LearnerChip choose={() => route('class')} />
             <span>
@@ -1378,7 +1395,7 @@ function App() {
           <div className="suggest">
             <div className="micro">Try a question</div>
             <div className="examples">
-              {catalogue.slice(0, 3).map((c) => (
+              {(area ? questions[area] : live ? questions.any : catalogue.slice(0, 3)).map((c) => (
                 <button
                   key={c.id}
                   onClick={() => {
@@ -1550,6 +1567,15 @@ function App() {
         />
       )}
       {page === 'class' && <ClassPage done={() => route('home')} say={say} />}
+      {page === 'visuals' && (
+        <VisualLab
+          learn={(q, a) => {
+            write(q);
+            setArea(a);
+            route('home');
+          }}
+        />
+      )}
       {page === 'universe' && (
         <Universe
           connected={live && !!account?.tutor}

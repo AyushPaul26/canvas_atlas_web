@@ -27,6 +27,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  RotateCcw,
 } from 'lucide-react';
 import type { Material } from '../../../../../packages/protocol/src/classroom';
 import { frameFor, putFrame, boardChange } from '../../../../../packages/teacher/src/live/reducer';
@@ -707,7 +708,7 @@ export function LiveClassroom(props: PlayerProps) {
               </span>
             )}
             {(['square', 'equation', 'parabola', 'earth', 'fraction'].includes(goal.kind) ||
-              !!(r?.scene?.graph || r?.scene?.physics || r?.scene?.controls.length)) &&
+              !!(r?.scene?.graph || r?.scene?.physics || r?.scene?.model || r?.scene?.controls.length)) &&
               !f.success &&
               r &&
               !asking && (
@@ -730,6 +731,13 @@ export function LiveClassroom(props: PlayerProps) {
               >
                 {speaking ? <Pause /> : <Play />}
                 {speaking ? 'Pause' : 'Resume'}
+              </button>
+            )}
+            {active && !thinking && (
+              // The explanation again from its first sentence: the board performs it again with the voice.
+              <button className="teacher-replay" disabled={voiceBusy} onClick={() => replay(true)} title="Replay this explanation">
+                <RotateCcw />
+                <span>Replay</span>
               </button>
             )}
             <button className="voice-button" onClick={() => dialog('voice')}>

@@ -680,10 +680,91 @@
   flex: 0 1 auto;
   max-height: 26%;
 }
-.ink-board .scene-item.lit {
-  opacity: 1;
+/* The scene's art. Its timing comes from the scene clock (SceneBoard), not from CSS: only the steady states and the
+   two endless effects (a highlight's breathing glow, a flowing stroke) are styled here, and both stop on pause. */
+.scene-art {
+  overflow: visible;
+}
+.scene-item {
+  cursor: pointer;
+  outline: none;
+}
+.scene-item:focus-visible {
+  filter: drop-shadow(0 0 6px var(--ink)) !important;
+}
+.scene-label {
+  font-family: Kalam, sans-serif;
+  paint-order: stroke;
+  stroke: var(--base);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+.scene-item.lit {
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gold) 70%, transparent))
-    drop-shadow(0 0 2px color-mix(in srgb, var(--gold) 90%, transparent));
+    drop-shadow(0 0 2px color-mix(in srgb, var(--gold) 90%, transparent)) !important;
+  animation: scene-breathe 2.6s ease-in-out infinite;
+}
+.scene-ripple {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+.scene-trail {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 9;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.scene-flow {
+  stroke-dasharray: 11 8;
+  animation: scene-flow 0.9s linear infinite;
+}
+.scene-board.is-paused .scene-flow,
+.scene-board.is-paused .scene-item.lit {
+  animation-play-state: paused;
+}
+@keyframes scene-flow {
+  to {
+    stroke-dashoffset: -19;
+  }
+}
+@keyframes scene-breathe {
+  50% {
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--gold) 85%, transparent))
+      drop-shadow(0 0 3px var(--gold));
+  }
+}
+/* A slider the tutor is moving while it speaks. */
+.lab-slider.driven {
+  color: var(--gold);
+}
+.lab-slider.driven input {
+  accent-color: var(--gold);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--gold) 60%, transparent));
+}
+.lab-slider strong {
+  font-variant-numeric: tabular-nums;
+}
+/* An experiment arrives on the board rather than appearing. */
+.experiment > section {
+  animation: stage-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-flow,
+  .scene-item.lit,
+  .experiment > section {
+    animation: none;
+  }
 }
 .scene-equation {
   overflow: visible;
@@ -885,4 +966,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+/* Sliders under a drawing (no graph or experiment): the drawing keeps the board. */
+.scene-board:not(.with-experiment) .experiment {
+  flex: 0 0 auto;
 }

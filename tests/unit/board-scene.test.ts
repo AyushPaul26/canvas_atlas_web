@@ -1,8 +1,8 @@
-// The scene board: validated objects and timed actions, and the picture at any moment of narration.
+// The scene board's format: validated objects and timed actions. How a scene is planned and performed is tested in
+// board-direction.test.ts and board-performance.test.ts.
 import { describe, expect, test } from 'vitest';
 import { boardSceneSchema, type BoardScene } from '../../packages/protocol/src/board-scene';
 import { responseSchema } from '../../packages/protocol/src/live-classroom';
-import { along, sceneFrame } from '../../packages/scene/src/board-timeline';
 
 const scene = (raw: unknown) => boardSceneSchema.parse(raw);
 const orbit: BoardScene = scene({
@@ -19,8 +19,6 @@ const orbit: BoardScene = scene({
     { do: 'camera', cue: 2, to: [450, 225], zoom: 2, ms: 1000 },
   ],
 });
-const state = (frame: ReturnType<typeof sceneFrame>, id: string) => frame.objects.find((o) => o.object.id === id)!;
-const done = () => Infinity;
 
 describe('scene format', () => {
   test('a valid scene parses with its defaults', () => {
@@ -53,55 +51,6 @@ describe('scene format', () => {
     expect(responseSchema.safeParse({ ...two, scene: orbit }).success).toBe(true);
     // Old replies, saved before scenes existed, still open.
     expect(responseSchema.safeParse(reply).success).toBe(true);
-  });
-});
-
-describe('the picture at a moment of narration', () => {
-  test('objects draw on with their sentence, and a reveal waits for its moment', () => {
-    const first = sceneFrame(orbit, { cue: 0, progress: 0 }, done);
-    expect(first.objects.filter((o) => o.visible).map((o) => o.object.id)).toEqual(['sun', 'path']);
-    expect(state(first, 'sun').highlighted).toBe(false);
-    expect(state(sceneFrame(orbit, { cue: 0, progress: 1 }, done), 'sun').highlighted).toBe(true);
-    expect(state(sceneFrame(orbit, { cue: 2, progress: 0.4 }, done), 'year').visible).toBe(false);
-    const shown = state(sceneFrame(orbit, { cue: 2, progress: 0.5 }, done), 'year');
-    expect([shown.visible, shown.current]).toEqual([true, true]);
-  });
-  test('a body follows its path at a steady speed for its duration', () => {
-    const start = sceneFrame(orbit, { cue: 1, progress: 0 }, () => 0);
-    expect([state(start, 'earth').x, state(start, 'earth').y]).toEqual([750, 225]);
-    expect(start.pending).toBe(true);
-    const half = sceneFrame(orbit, { cue: 1, progress: 0.6 }, () => 1000);
-    // Half the time is half the distance along the curve, which eases in and out.
-    expect(state(half, 'earth').x).toBeCloseTo(450, 0);
-    const end = sceneFrame(orbit, { cue: 1, progress: 1 }, () => 2500);
-    expect([state(end, 'earth').x, state(end, 'earth').y]).toEqual([150, 225]);
-  });
-  test('reduced motion jumps to the end of every motion', () => {
-    const f = sceneFrame(orbit, { cue: 2, progress: 1 }, () => 0, true);
-    expect(state(f, 'earth').x).toBe(150);
-    expect(f.camera.zoom).toBe(2);
-    expect(f.pending).toBe(false);
-  });
-  test('the camera eases toward its target', () => {
-    const f = sceneFrame(orbit, { cue: 2, progress: 0 }, (i) => (i === 3 ? 500 : Infinity));
-    expect(f.camera.zoom).toBeCloseTo(1.5, 5);
-  });
-  test('a change grows from the value before it, and a control stays in range', () => {
-    const s = scene({
-      objects: [{ id: 'sq', kind: 'rect', label: 'Square', x: 100, y: 100, w: 50, h: 50 }],
-      controls: [{ id: 'side', label: 'Side', min: 1, max: 10, value: 2 }],
-      actions: [
-        { do: 'change', target: 'sq', property: 'w', value: 150, cue: 0, ms: 1000 },
-        { do: 'set', target: 'side', value: 99, cue: 0, ms: 0 },
-      ],
-    });
-    const f = sceneFrame(s, { cue: 0, progress: 0 }, () => 500);
-    expect(state(f, 'sq').w).toBe(100);
-    expect(f.controls.side).toBe(10);
-    expect(f.controlActions.side).toBe(1);
-  });
-  test('along() splits unequal segments by length', () => {
-    expect(along([[0, 0], [10, 0], [10, 30]], 0.5)).toEqual([10, 10]);
   });
 });
 

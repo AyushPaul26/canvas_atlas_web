@@ -3,7 +3,8 @@
 // compact form the model can write in one teaching turn. Everything is data: no code, markup or URLs.
 import { z } from 'zod';
 import { mathModelSchema, validateMathBindings, type MathModel } from './math-model.ts';
-import { readExpression } from './expression.ts';
+import { PLACEHOLDER, readExpression } from './expression.ts';
+import { modelControls, visualModel, visualNames } from './visual-library.ts';
 
 export const SCENE_LIMITS = Object.freeze({ objects: 40, actions: 48, points: 48, controls: 6 });
 /** The logical board: 900 × 450, the same as today's sketches. Motion may leave it a little. */
@@ -19,6 +20,10 @@ const point = z.tuple([x, y]);
 const ms = z.number().int().min(0).max(20000);
 const space = z.number().finite().min(-1000).max(1000);
 export const sceneTones = ['sky', 'gold', 'mint', 'ink', 'rose', 'violet'] as const;
+/** A short expression in plain maths, using the scene's control IDs and t. Checked when the scene is validated. */
+const bound = z.string().trim().min(1).max(80);
+export const boundProperties = ['x', 'y', 'w', 'h', 'r', 'rotation', 'opacity', 'size'] as const;
+export const sceneEases = ['smooth', 'spring', 'steady'] as const;
 
 /**
  * One board object. Circles, dots, ellipses, text and equations are placed by their centre (x, y); a rect by its
@@ -44,6 +49,25 @@ export const sceneObjectSchema = z
     opacity: z.number().finite().min(0).max(1).nullish(),
     /** The spoken sentence (0-based) with which the object draws itself on. */
     cue: z.number().int().min(0).max(3).default(0),
+    /** A line, arrow or path whose stroke flows from its first point to its last: a current, a force, a process. */
+    flow: z.boolean().nullish(),
+    /**
+     * Properties that follow the scene's sliders (and time t, in seconds), as plain maths: {w: "side*40"}.
+     * The object then responds as the student or the tutor moves a slider.
+     */
+    bind: z
+      .object({
+        x: bound.nullish(),
+        y: bound.nullish(),
+        w: bound.nullish(),
+        h: bound.nullish(),
+        r: bound.nullish(),
+        rotation: bound.nullish(),
+        opacity: bound.nullish(),
+        size: bound.nullish(),
+      })
+      .strict()
+      .nullish(),
   })
   .strict()
   .superRefine((o, c) => {
@@ -65,15 +89,16 @@ export type SceneProperty = (typeof sceneProperties)[number];
 
 /**
  * One timed action, at `at` (0 start to 1 end) of spoken sentence `cue`:
- * show, hide, highlight, unhighlight · move to `to` · path along `points` · change `property` to `value` ·
+ * show, hide, highlight, unhighlight, pulse (a ripple of attention) · move to `to` · path along `points` · change `property` to `value` ·
  * camera to centre `to` at `zoom` · set experiment control `target` to `value` · view: move the 3D camera to `xyz`.
  * `ms` is how long a motion takes. Targets may be board objects, 3D shapes or orbiting bodies.
  */
 export const sceneActionSchema = z
   .object({
-    do: z.enum(['show', 'hide', 'highlight', 'unhighlight', 'move', 'path', 'change', 'camera', 'set', 'view']),
+    do: z.enum(['show', 'hide', 'highlight', 'unhighlight', 'pulse', 'move', 'path', 'change', 'camera', 'set', 'view']),
     cue: z.number().int().min(0).max(3),
-    at: z.number().finite().min(0).max(1).default(0),
+    /** Where in the sentence (0 start to 1 end). Left out, the director times it to the word that names the target. */
+    at: z.number().finite().min(0).max(1).nullish(),
     target: id.nullish(),
     to: point.nullish(),
     /** A 3D position: where `move` takes a 3D shape, or where `view` puts the 3D camera. */
@@ -83,6 +108,10 @@ export const sceneActionSchema = z
     value: z.number().finite().min(-100000).max(100000).nullish(),
     zoom: z.number().finite().min(0.5).max(4).nullish(),
     ms: ms.default(900),
+    /** How a motion moves: smooth (ease in and out), spring (a small overshoot), steady (constant speed). */
+    ease: z.enum(sceneEases).nullish(),
+    /** A move or path leaves a dotted trail of where the object has been. */
+    trail: z.boolean().nullish(),
   })
   .strict()
   .superRefine((a, c) => {
@@ -394,6 +423,209 @@ export const sceneOrbitsSchema = z
   .strict();
 export type SceneOrbits = z.infer<typeof sceneOrbitsSchema>;
 
+/** A ready-made visual from the library (visual-library.ts), directed by its part and slider names. */
+export const sceneModelSchema = z
+  .object({
+    name: z.enum(visualNames),
+    /** Which kind, for models that have several ("plant" for a cell). */
+    variant: z.string().max(40).nullish(),
+    /** The function of x to draw, for the derivative and integral ("x^2 / 2"). */
+    formula: z.string().trim().min(1).max(80).nullish(),
+  })
+  .strict();
+export type SceneModel = z.infer<typeof sceneModelSchema>;
+
+const lonLat = z.tuple([z.number().finite().min(-180).max(180), z.number().finite().min(-85).max(85)]);
+export const mapRegions = [
+  'world',
+  'india',
+  'south-asia',
+  'asia',
+  'middle-east',
+  'europe',
+  'mediterranean',
+  'africa',
+  'north-america',
+  'south-america',
+  'oceania',
+] as const;
+export const placeKinds = ['city', 'capital', 'port', 'battle', 'monument', 'event', 'nature'] as const;
+/** A relief map: places, routes that light up and tinted areas. Longitude first, in degrees. */
+export const sceneMapSchema = z
+  .object({
+    region: z.enum(mapRegions),
+    places: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(40),
+            at: lonLat,
+            kind: z.enum(placeKinds).nullish(),
+            /** What happened or matters here, shown when the student opens it. */
+            note: z.string().trim().min(1).max(220).nullish(),
+          })
+          .strict(),
+      )
+      .max(16)
+      .default([]),
+    routes: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(48),
+            points: z.array(lonLat).min(2).max(24),
+            tone: z.enum(sceneTones).default('gold'),
+          })
+          .strict(),
+      )
+      .max(8)
+      .default([]),
+    /** Tinted land: today's countries by their three-letter ISO code, or a rough outline for an old state. */
+    areas: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(48),
+            countries: z.array(z.string().regex(/^[A-Z]{3}$/)).max(60).nullish(),
+            outline: z.array(lonLat).max(40).nullish(),
+            tone: z.enum(sceneTones).default('sky'),
+            note: z.string().trim().min(1).max(220).nullish(),
+          })
+          .strict()
+          .refine((a) => !!a.countries?.length || (a.outline?.length ?? 0) >= 3, 'An area needs countries or an outline.'),
+      )
+      .max(8)
+      .default([]),
+    /** Rivers to bring out, by name ("Ganges", "Nile"). */
+    rivers: z.array(z.string().trim().min(1).max(40)).max(8).nullish(),
+  })
+  .strict();
+export type SceneMap = z.infer<typeof sceneMapSchema>;
+
+/** Events in order. It may stand under a map, where an event names the place it happened. */
+export const sceneTimelineSchema = z
+  .object({
+    events: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(60),
+            /** The date as people write it ("15 August 1947", "c. 2500 BCE"). */
+            when: z.string().trim().min(1).max(28),
+            /** The same date as a number, negative before the common era, for its place on the line. */
+            year: z.number().finite().min(-14e9).max(3000),
+            note: z.string().trim().min(1).max(220).nullish(),
+            place: id.nullish(),
+            tone: z.enum(sceneTones).nullish(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(14),
+  })
+  .strict();
+export type SceneTimeline = z.infer<typeof sceneTimelineSchema>;
+
+/** Figures compared: bars, a line over time, shares of a whole, or two mirrored sides (a population pyramid). */
+export const sceneChartSchema = z
+  .object({
+    kind: z.enum(['bar', 'line', 'share', 'pyramid']),
+    title: z.string().trim().min(1).max(90),
+    unit: z.string().trim().max(24).nullish(),
+    labels: z.array(z.string().trim().min(1).max(28)).min(2).max(14),
+    series: z
+      .array(
+        z
+          .object({
+            id,
+            label: z.string().trim().min(1).max(40),
+            values: z.array(z.number().finite().min(-1e15).max(1e15)).min(2).max(14),
+            tone: z.enum(sceneTones).nullish(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(4),
+    /** Where the figures come from, and their year. */
+    source: z.string().trim().min(1).max(120).nullish(),
+  })
+  .strict()
+  .superRefine((chart, c) => {
+    const issue = (message: string) => c.addIssue({ code: 'custom', message });
+    if (chart.series.some((s) => s.values.length !== chart.labels.length)) issue('Every series needs one value for each label.');
+    if ((chart.kind === 'share' || chart.kind === 'pyramid') && chart.series.some((s) => s.values.some((v) => v < 0)))
+      issue('Shares cannot be negative.');
+    if (chart.kind === 'share' && chart.series[0].values.every((v) => v === 0)) issue('A share chart needs a value.');
+    if (chart.kind === 'pyramid' && chart.series.length !== 2) issue('A pyramid compares exactly two series.');
+  });
+export type SceneChart = z.infer<typeof sceneChartSchema>;
+
+/** The sliders of a scene with a library model: the model's own, starting where the tutor set them. */
+export function controlsOfModel(model: SceneModel, given: readonly Partial<SceneControl>[] = []): SceneControl[] {
+  return modelControls(model.name, model.variant).map((c) => {
+    const wanted = given.find((g) => g.id === c.id)?.value;
+    const value = typeof wanted === 'number' && Number.isFinite(wanted) ? Math.max(c.min, Math.min(c.max, wanted)) : c.value;
+    return { ...c, value };
+  });
+}
+
+/** Something on the stage (not a board object) that can be shown, hidden, highlighted and asked about by name. */
+export type StageTarget = {
+  id: string;
+  label: string;
+  /** Other words for it. */
+  say?: string[];
+  /** It arrives when the voice first names it (a place, a route, an event) instead of being there from the start. */
+  arrives: boolean;
+};
+export function stageTargets(s: Partial<BoardScene>): StageTarget[] {
+  return [
+    ...(s.space?.nodes ?? []).map((n) => ({ id: n.id, label: n.label ?? n.id, arrives: false })),
+    ...(s.orbits?.bodies ?? []).map((b) => ({ id: b.id, label: b.label, arrives: false })),
+    ...(s.orbits ? [{ id: 'centre', label: s.orbits.centre.label, arrives: false }] : []),
+    ...(visualModel(s.model?.name)?.parts ?? []).map((p) => ({ id: p.id, label: p.label, say: p.say, arrives: false })),
+    ...(s.map?.areas ?? []).map((a) => ({ id: a.id, label: a.label, arrives: true })),
+    ...(s.map?.places ?? []).map((p) => ({ id: p.id, label: p.label, arrives: true })),
+    ...(s.map?.routes ?? []).map((r) => ({ id: r.id, label: r.label, arrives: true })),
+    ...(s.timeline?.events ?? []).map((e) => ({ id: e.id, label: e.label, say: [e.when], arrives: true })),
+    ...(s.chart?.series ?? []).map((x) => ({ id: x.id, label: x.label, arrives: false })),
+  ];
+}
+/** The parts of a scene that take the board as a stage. */
+export const stageKeys = ['graph', 'physics', 'space', 'orbits', 'model', 'map', 'timeline', 'chart'] as const;
+export const hasStage = (s: Partial<Record<(typeof stageKeys)[number], unknown>> | undefined) => !!s && stageKeys.some((k) => !!s[k]);
+/** Whether there is anything to look at in a scene. */
+export const drawable = (s: Partial<BoardScene> | undefined) => !!s && (!!s.objects?.length || hasStage(s));
+
+/**
+ * Checks everything an object reads from the sliders: its bound properties and the `{expression}` parts of its text.
+ * Throws with a readable reason. A point's x is not available; time t is.
+ */
+export function checkReferences(o: Pick<SceneObject, 'id' | 'bind' | 'text'>, names: ReadonlySet<string>) {
+  for (const [property, source] of Object.entries(o.bind ?? {}))
+    if (source != null) {
+      try {
+        readExpression(source, names, true);
+      } catch (e) {
+        throw Error(o.id + '.' + property + ': ' + (e as Error).message, { cause: e });
+      }
+    }
+  for (const [, source] of (o.text ?? '').matchAll(PLACEHOLDER)) {
+    try {
+      readExpression(source, names, true);
+    } catch (e) {
+      throw Error(o.id + ' text: ' + (e as Error).message, { cause: e });
+    }
+  }
+}
+/** Whether an object reads any slider or time. */
+export const reads = (o: Pick<SceneObject, 'bind' | 'text'>) =>
+  Object.values(o.bind ?? {}).some((v) => v != null) || !!(o.text ?? '').match(PLACEHOLDER);
+
 export const boardSceneSchema = z
   .object({
     objects: z.array(sceneObjectSchema).max(SCENE_LIMITS.objects).default([]),
@@ -407,6 +639,14 @@ export const boardSceneSchema = z
     space: sceneSpaceSchema.nullish(),
     /** Bodies orbiting a centre, flat or in 3D. */
     orbits: sceneOrbitsSchema.nullish(),
+    /** A ready-made visual from the library, with its own sliders. */
+    model: sceneModelSchema.nullish(),
+    /** A relief map. It may have a timeline under it. */
+    map: sceneMapSchema.nullish(),
+    /** Events in order, alone or under a map. */
+    timeline: sceneTimelineSchema.nullish(),
+    /** Figures compared. */
+    chart: sceneChartSchema.nullish(),
   })
   .strict()
   .superRefine((s, c) => {
@@ -417,16 +657,11 @@ export const boardSceneSchema = z
     }
     const controls = new Set(s.controls.map((k) => k.id));
     if (controls.size !== s.controls.length) c.addIssue({ code: 'custom', message: 'Control IDs must be unique.' });
-    // A target may be a board object, a 3D shape or an orbiting body (or the centre, as "centre").
-    for (const n of s.space?.nodes ?? []) {
-      if (ids.has(n.id)) c.addIssue({ code: 'custom', message: 'IDs must be unique across the scene: ' + n.id });
-      ids.add(n.id);
+    // A target may be a board object or anything named on the stage: a 3D shape, a body, a model's part, a place.
+    for (const t of stageTargets(s)) {
+      if (ids.has(t.id)) c.addIssue({ code: 'custom', message: 'IDs must be unique across the scene: ' + t.id });
+      ids.add(t.id);
     }
-    for (const b of s.orbits?.bodies ?? []) {
-      if (ids.has(b.id)) c.addIssue({ code: 'custom', message: 'IDs must be unique across the scene: ' + b.id });
-      ids.add(b.id);
-    }
-    if (s.orbits) ids.add('centre');
     const solid = new Set(s.space?.nodes.map((n) => n.id));
     for (const a of s.actions) {
       if (a.do === 'set' ? !controls.has(a.target ?? '') : a.target && !ids.has(a.target))
@@ -435,9 +670,14 @@ export const boardSceneSchema = z
         c.addIssue({ code: 'custom', message: 'move: a 3D shape moves to xyz; a board object moves to to.' });
       if (a.do === 'view' && !s.space && !s.orbits) c.addIssue({ code: 'custom', message: 'view needs a 3D scene.' });
     }
-    if ([s.graph, s.physics, s.space, s.orbits].filter(Boolean).length > 1)
-      c.addIssue({ code: 'custom', message: 'A scene has at most one of graph, physics, space or orbits.' });
+    if ([s.graph, s.physics, s.space, s.orbits, s.model, s.map ?? s.timeline, s.chart].filter(Boolean).length > 1)
+      c.addIssue({ code: 'custom', message: 'A scene has at most one stage (graph, physics, space, orbits, model, map or chart); only a timeline may stand under a map.' });
+    const places = new Set(s.map?.places.map((p) => p.id));
+    for (const e of s.timeline?.events ?? [])
+      if (e.place && !places.has(e.place)) c.addIssue({ code: 'custom', message: e.id + ' names an unknown place: ' + e.place });
     try {
+      if (s.model?.formula) readExpression(s.model.formula, new Set());
+      for (const o of s.objects) checkReferences(o, controls);
       if (s.graph) graphModel(s.graph, s.controls);
       if (s.physics) checkPhysics(s.physics, s.controls);
     } catch (e) {
@@ -445,3 +685,5 @@ export const boardSceneSchema = z
     }
   });
 export type BoardScene = z.infer<typeof boardSceneSchema>;
+/** A scene as it may be written, before defaults are filled in. */
+export type BoardSceneInput = z.input<typeof boardSceneSchema>;

@@ -5,7 +5,11 @@ import type { z } from 'zod';
 import type { aiRequest } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { finishLesson, lessonInput, lessonInstructions } from '../providers.ts';
+import { plannedVisualInstructions } from '../teaching/session.ts';
+import { scenesRequested } from '../teaching/scene-instructions.ts';
+import { chosenArea } from '../../../../packages/teacher/src/live/plan-visuals.ts';
 import type { Report } from '../teaching/stream.ts';
+import { hasStage } from '../../../../packages/protocol/src/board-scene.ts';
 import { TURN_FORMAT_RULES, tidyOutline, tidyStudy, tidyTurn } from './tidy.ts';
 
 /** What the classroom shows as its one teaching model. The model that answered is reported with each lesson. */
@@ -131,11 +135,21 @@ export function groqTutor(
       if (input.task === 'read' || input.image)
         throw new ClientError('Reading handwriting is not part of the live demo. Type the work instead.', 422);
       report?.('thinking');
-      const system = lessonInstructions(input.task, memory) + (input.task === 'turn' ? TURN_FORMAT_RULES : '');
+      const system =
+        lessonInstructions(input.task, memory, chosenArea(input.context)) +
+        (input.task === 'turn' ? TURN_FORMAT_RULES : '') +
+        (input.task === 'turn' && scenesRequested(input.context) ? plannedVisualInstructions(input.command?.goal.visual) : '');
       const user = lessonInput(input);
       const json = input.task !== 'ask';
       // Each model tries at most once, so an unusable reply moves on to the next one (about a second each).
       let last: ClientError | undefined;
+      // A step planned around a map or chart that came back without one is worth one more model.
+      const promised =
+        input.task === 'turn' &&
+        input.command?.event.kind === 'start' &&
+        scenesRequested(input.context) &&
+        ['map', 'timeline', 'chart'].includes(input.command.goal.visual ?? '');
+      let plain: ReturnType<typeof finishLesson> | undefined;
       for (const model of models) {
         if ((resting.get(model) ?? 0) > now()) continue;
         const answer = await ask(model, system, user, json, signal);
@@ -149,17 +163,20 @@ export function groqTutor(
         }
         report?.('composing');
         try {
-          return finishLesson(
+          const lesson = finishLesson(
             input,
             tidy(input.task, answer.text),
             { requested: DEMO_MODEL.id, reported: answer.reported },
             report,
           );
+          if (!promised || plain || ('reply' in lesson && lesson.reply?.scene && hasStage(lesson.reply.scene))) return lesson;
+          plain = lesson;
         } catch (e) {
           if (!(e instanceof ClientError) || e.status !== 502) throw e;
           last = e;
         }
       }
+      if (plain) return plain;
       throw (
         last ??
         new ClientError(

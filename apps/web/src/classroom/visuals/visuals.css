@@ -1,0 +1,1069 @@
+/* The visual library on the board. Science stands in a dark studio, mathematics on dotted marker paper, social studies
+   on a map table. Each stage sets its own few colours here and everything inside follows them. */
+.visual {
+  --v-ink: #f4f6fb;
+  --v-soft: #a9b6cc;
+  --v-line: #ffffff2e;
+  --v-card: #0e1522f2;
+  --v-lit: #ffd43b;
+  --v-lit-ink: #201500;
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  color: var(--v-ink);
+  background:
+    radial-gradient(90% 75% at 50% 42%, #22314d 0%, #101828 52%, #070b13 100%);
+  border: 1px solid #ffffff1c;
+}
+.visual.social {
+  background: radial-gradient(90% 80% at 50% 36%, #3b3a45 0%, #1d1f2b 55%, #0e1018 100%);
+}
+.visual.maths {
+  background: radial-gradient(90% 75% at 50% 42%, #26304f 0%, #131a2e 55%, #0a0e1a 100%);
+}
+.visual.flat,
+.visual.paper {
+  --v-ink: #22252d;
+  --v-soft: #626979;
+  --v-line: #22252d2b;
+  --v-card: #fffdf6;
+  background-color: #faf7ee;
+  background-image: radial-gradient(#22252d26 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  border-color: #e3dcc8;
+}
+.visual-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 240px;
+  outline: none;
+  touch-action: none;
+}
+.visual-stage:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--v-lit);
+}
+.studio-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.7s;
+  cursor: grab;
+}
+.studio-canvas:active {
+  cursor: grabbing;
+}
+.studio-canvas[data-ready] {
+  opacity: 1;
+}
+.visual-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.studio-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.studio-lines polyline {
+  fill: none;
+  stroke: var(--v-line);
+  stroke-width: 1.2;
+}
+.studio-lines circle {
+  fill: var(--v-soft);
+}
+.studio-lines polyline.lit {
+  stroke: var(--v-lit);
+  stroke-width: 2;
+}
+.studio-lines circle.lit {
+  fill: var(--v-lit);
+  r: 5px;
+}
+.studio-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-height: 0;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #0b1220b8;
+  color: var(--v-ink);
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.studio-label[hidden] {
+  display: none;
+}
+.studio-label:hover,
+.studio-label:focus-visible {
+  background: #26344f;
+  outline: 1px solid var(--v-soft);
+}
+.studio-label.lit {
+  background: var(--v-lit);
+  color: var(--v-lit-ink);
+  font-weight: 700;
+}
+.visual-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--v-soft);
+}
+.visual-loading i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--v-line);
+  border-top-color: var(--v-lit);
+  animation: visual-turn 0.9s linear infinite;
+}
+@keyframes visual-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.visual-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #0b1220c9;
+  color: #f4f6fb;
+}
+.visual-tools button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.visual-tools button:hover,
+.visual-tools button:focus-visible {
+  background: #ffffff24;
+}
+.visual-tools button[aria-pressed='false'] {
+  opacity: 0.45;
+}
+.visual-readings {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 270px);
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+.visual-stage ~ .visual-readings {
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--v-card) 72%, transparent);
+}
+.visual-readings div {
+  display: flex;
+  gap: 6px;
+}
+.visual-readings dt {
+  color: var(--v-soft);
+}
+.visual-readings dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.visual-card {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 3;
+  width: min(330px, calc(100% - 24px));
+  padding: 13px 38px 13px 16px;
+  border-radius: 14px;
+  background: var(--v-card);
+  color: var(--v-ink);
+  border: 1px solid var(--v-line);
+  box-shadow: 0 12px 34px #0006;
+  font-size: 14.5px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  transform: translateX(-50%);
+  animation: visual-drop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.visual-card p {
+  margin: 6px 0 0;
+}
+.visual-card strong {
+  font-family: var(--display);
+  font-size: 17px;
+}
+.visual-card mark,
+.visual mark {
+  padding: 0 5px;
+  border-radius: 3px;
+  color: var(--v-lit-ink);
+  background: var(--v-lit);
+}
+@keyframes visual-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+.visual-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.visual-ask {
+  gap: 6px;
+  margin-top: 9px;
+  padding: 6px 11px;
+  border: 1px solid var(--v-line);
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.visual-ask:hover,
+.visual-close:hover {
+  background: color-mix(in srgb, var(--v-ink) 12%, transparent);
+}
+.visual-list {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+  overflow: auto;
+}
+.visual-list button {
+  display: block;
+  padding: 10px 13px;
+  border: 1px solid var(--v-line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.visual-list button.lit {
+  border-color: var(--v-lit);
+}
+@media (max-width: 640px) {
+  .visual-readings {
+    position: static;
+    max-width: none;
+    padding: 6px 12px 10px;
+  }
+  .visual-tools {
+    bottom: auto;
+    top: 8px;
+    right: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual-card,
+  .visual-loading i {
+    animation: none;
+  }
+  .studio-canvas {
+    transition: none;
+  }
+}
+.visual-card small {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--v-soft);
+  font-weight: 700;
+}
+
+/* The maths labs: marker on paper. */
+.lab-paper {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  font-family: var(--hand);
+  letter-spacing: 0;
+  user-select: none;
+}
+.lab-paper.draggable {
+  cursor: grab;
+  touch-action: none;
+}
+.lab-paper.draggable:active {
+  cursor: grabbing;
+}
+.lab-word {
+  cursor: pointer;
+  outline: none;
+}
+.lab-word:focus-visible > rect,
+.lab-word:hover > rect:first-child {
+  opacity: 0.5;
+}
+.lab-grip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lab-grip 1.8s ease-in-out infinite;
+}
+@keyframes lab-grip {
+  50% {
+    transform: scale(1.35);
+  }
+}
+.lab-slice {
+  transition: fill 0.25s;
+}
+.lab-dot {
+  transition: cx 0.35s;
+}
+
+/* The timeline. */
+.visual {
+  --story-gold: #ffc42e;
+  --story-sky: #4dabf7;
+  --story-mint: #38d9a9;
+  --story-rose: #ff6b81;
+  --story-violet: #a98bff;
+  --story-ink: #ced4da;
+}
+.story-line {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0;
+  margin: 0;
+  padding: 0 18px 12px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff3d transparent;
+  list-style: none;
+  background: linear-gradient(#0000, #0a0c14d9 40%);
+}
+.story-line li {
+  position: relative;
+  flex: var(--gap) 0 132px;
+  max-width: 330px;
+  padding-top: 22px;
+}
+/* The line itself, drawn on to each event as it arrives. */
+.story-line li::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: color-mix(in srgb, var(--v-ink) 26%, transparent);
+}
+.story-line li:last-child::before {
+  width: 24px;
+}
+.story-line li::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--tone);
+  border: 3px solid #171a25;
+  transition:
+    transform 0.4s cubic-bezier(0.3, 1.7, 0.5, 1),
+    box-shadow 0.4s;
+}
+.story-line li.waiting::after {
+  transform: scale(0.35);
+  filter: grayscale(1);
+}
+.story-line li.lit::after {
+  transform: scale(1.45);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.story-line button {
+  display: block;
+  width: calc(100% - 8px);
+  max-width: 200px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--v-ink);
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  cursor: pointer;
+  transition:
+    opacity 0.5s,
+    transform 0.5s,
+    background 0.25s,
+    color 0.25s;
+}
+.story-line li.waiting button {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.story-line button:hover,
+.story-line button:focus-visible {
+  background: color-mix(in srgb, var(--v-ink) 13%, transparent);
+}
+.story-line li.lit button {
+  background: var(--v-lit);
+  color: var(--v-lit-ink);
+}
+.story-line time {
+  display: block;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 14.5px;
+}
+.story-line small {
+  display: block;
+  margin-top: 6px;
+  color: var(--v-soft);
+  font-size: 13px;
+}
+.story-line li.lit small {
+  color: inherit;
+}
+/* A timeline with the board to itself: cards above and below the line. */
+.only-timeline {
+  justify-content: center;
+}
+.story-line.tall {
+  height: 100%;
+  min-height: 380px;
+  padding: 0 28px;
+  background: none;
+  scrollbar-color: #22252d44 transparent;
+}
+.story-line.tall li {
+  flex-basis: 176px;
+  max-width: none;
+  height: 100%;
+  padding: 0;
+}
+.story-line.tall li::before {
+  top: 50%;
+}
+.story-line.tall li::after {
+  top: calc(50% - 7px);
+  border-color: #faf7ee;
+}
+.story-line.tall button {
+  position: absolute;
+  bottom: calc(50% + 22px);
+  left: 0;
+  width: 200px;
+  max-width: none;
+  padding: 12px 14px;
+  font-size: 15px;
+  background: #fff;
+  border: 1px solid #e3dcc8;
+  box-shadow: 0 5px 16px #5b4a2a1f;
+  transform: rotate(-0.8deg);
+  z-index: 1;
+}
+.story-line.tall li.under button {
+  bottom: auto;
+  top: calc(50% + 24px);
+  transform: rotate(0.7deg);
+}
+.story-line.tall li.lit button {
+  background: var(--v-lit);
+  z-index: 2;
+}
+
+/* Charts. */
+.visual.chart {
+  padding: 14px 18px 10px;
+  letter-spacing: 0;
+}
+.chart header {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+}
+.chart h3 {
+  margin: 0;
+  flex: 1 1 260px;
+  font-family: var(--display);
+  font-size: clamp(17px, 1.5vw, 23px);
+  line-height: 1.35;
+}
+.chart header button {
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--v-line);
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chart-legend {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.chart-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.chart-plot {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.chart-plot svg {
+  width: 100%;
+  height: 100%;
+  font-family: 'DM Sans', sans-serif;
+}
+.chart-mark {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.4s;
+}
+.chart-mark:hover .chart-bar,
+.chart-mark:hover .chart-slice,
+.chart-mark:hover .chart-side,
+.chart-mark:focus-visible .chart-bar,
+.chart-mark:focus-visible .chart-slice,
+.chart-mark:focus-visible .chart-side {
+  filter: brightness(1.14);
+}
+.chart-mark:focus-visible path,
+.chart-mark:focus-visible circle {
+  stroke: #22252d;
+}
+.chart-tip {
+  pointer-events: none;
+}
+.chart-bar {
+  animation: chart-grow 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+}
+.chart-side {
+  animation: chart-wide 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+.chart-slice,
+.chart-value {
+  animation: chart-in 0.6s 0.15s backwards;
+}
+.chart-line {
+  stroke-dasharray: 1;
+  animation: chart-draw 1.6s ease-out backwards;
+}
+@keyframes chart-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes chart-wide {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes chart-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes chart-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.chart-table {
+  flex: 1 1 auto;
+  overflow: auto;
+  margin-top: 10px;
+}
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.chart-table th,
+.chart-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--v-line);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chart-table th:first-child {
+  text-align: left;
+}
+.chart footer {
+  color: var(--v-soft);
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart *,
+  .lab-grip,
+  .story-line * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Choosing a subject. */
+.subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.subjects button {
+  --tone: var(--violet);
+  gap: 10px;
+  padding: 9px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.2s;
+}
+.subjects .science {
+  --tone: var(--mint);
+}
+.subjects .maths {
+  --tone: var(--sky);
+}
+.subjects .social {
+  --tone: var(--gold);
+}
+.subjects svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--tone);
+}
+.subjects small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 0.8em;
+  line-height: 1.3;
+}
+.subjects button:hover {
+  border-color: var(--tone);
+  transform: translateY(-1px);
+}
+.subjects button.guess {
+  border-style: dashed;
+  border-color: var(--tone);
+}
+.subjects button[aria-checked='true'] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 17%, var(--panel));
+}
+.subjects.full {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0 0 14px;
+}
+@media (max-width: 760px) {
+  .subjects.full {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The Visual lab. */
+.visual-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(1500px, 100% - 6vw);
+  min-height: calc(100svh - var(--head));
+  margin: 0 auto;
+  padding: 18px 0 22px;
+}
+.visual-lab .display {
+  margin: 4px 0 0;
+  font-size: clamp(30px, 3.4vw, 52px);
+}
+.lab-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lab-shelf button,
+.lab-variants button {
+  min-height: 0;
+  padding: 5px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+.lab-shelf button:hover,
+.lab-variants button:hover {
+  border-color: var(--soft);
+}
+.lab-shelf .on,
+.lab-variants [aria-pressed='true'] {
+  background: #ffd43b;
+  border-color: #ffd43b;
+  color: #201500;
+  font-weight: 700;
+}
+.lab-bench {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.lab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.lab-head > div:first-child {
+  flex: 1 1 340px;
+}
+.lab-head h2 {
+  margin: 0;
+  font-size: 1.35em;
+}
+.lab-head p {
+  margin: 2px 0 0;
+  color: var(--soft);
+  max-width: 76ch;
+}
+.lab-variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lab-table {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  height: max(460px, calc(100svh - var(--head) - 300px));
+}
+.lab-caption {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 4;
+  width: max-content;
+  max-width: min(640px, 80%);
+  margin: 0;
+  padding: 9px 15px;
+  border-radius: 12px;
+  background: #0b1220ee;
+  color: #f4f6fb;
+  box-shadow: 0 8px 26px #0007;
+  transform: translateX(-50%);
+}
+.lab-caption mark {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: #ffd43b;
+  color: #201500;
+  font-weight: 700;
+}
+/* Sliders sit in one tidy row under a visual. */
+.experiment:has(> .visual) .experiment-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 6px 22px;
+}
+.experiment:has(> .visual) .lab-slider {
+  display: grid;
+  gap: 2px;
+  font-size: 0.95rem;
+}
+.experiment:has(> .visual) .lab-slider input {
+  width: 100%;
+}
+
+/* With room to spare, the shelf stands beside the bench and the visual gets the full height. */
+@media (min-width: 1000px) {
+  .visual-lab {
+    display: grid;
+    grid-template: auto 1fr / 218px minmax(0, 1fr);
+    gap: 12px 26px;
+    height: calc(100svh - var(--head));
+    min-height: 620px;
+  }
+  .visual-lab > .line {
+    grid-column: 1 / -1;
+  }
+  .visual-lab .display {
+    margin: 0;
+    font-size: 32px;
+  }
+  .lab-shelf {
+    flex-flow: column;
+    flex-wrap: nowrap;
+    gap: 2px;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .lab-shelf button {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    border-color: transparent;
+    border-radius: 9px;
+    text-align: left;
+  }
+  .lab-table {
+    height: auto;
+    min-height: 0;
+  }
+}
+.visual-view {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.visual .visual-card {
+  left: auto;
+  right: 12px;
+  text-align: left;
+  transform: none;
+  animation-name: visual-in;
+}
+@keyframes visual-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.chart header,
+.chart h3 {
+  width: 100%;
+  text-align: left;
+}
+
+/* The roadmap as a path, with what each stop will show. */
+.visual-chip {
+  --tone: var(--violet);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 8px 0 0;
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent);
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.visual-chip svg {
+  width: 15px;
+  height: 15px;
+  color: var(--tone);
+}
+.visual-chip.science {
+  --tone: var(--mint);
+}
+.visual-chip.maths {
+  --tone: var(--sky);
+}
+.visual-chip.social {
+  --tone: var(--gold);
+}
+.road > li {
+  position: relative;
+  animation: road-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+}
+.road > li:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.road > li:nth-child(3) {
+  animation-delay: 0.28s;
+}
+.road > li:nth-child(4) {
+  animation-delay: 0.42s;
+}
+.road > li:nth-child(5) {
+  animation-delay: 0.56s;
+}
+@keyframes road-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.visual-preview {
+  display: flex;
+  height: clamp(250px, 38svh, 400px);
+  margin: 20px 0 14px;
+}
+.planning {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 14px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.planning li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding-top: 12px;
+  border-top: 3px solid var(--edge);
+  color: var(--soft);
+}
+.planning b {
+  flex: 1;
+  color: var(--text, inherit);
+}
+.planning span {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planning svg {
+  width: 17px;
+  height: 17px;
+}
+.planning .done {
+  border-color: #ffd43b;
+}
+.planning .done svg {
+  color: #ffd43b;
+}
+@media (max-width: 760px) {
+  .planning {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .road > li {
+    animation: none;
+  }
+}
+/* A lab's words stay readable where they cross a line. */
+.lab-paper text {
+  paint-order: stroke;
+  stroke: #faf7ee;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+/* The home page grew by one row: it starts a little higher, and its small print stays readable over the Earth. */
+.home {
+  margin-top: clamp(28px, 4.6svh, 96px);
+}
+.home h1 {
+  margin: 1.4svh 0 3svh;
+}
+.home > .subline {
+  padding: 2px 12px;
+  border-radius: 12px;
+  background: #05070dc9;
+}
+.lab-credits {
+  order: 9;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (min-width: 1000px) {
+  .visual-lab {
+    grid-template-rows: auto 1fr auto;
+  }
+  .lab-credits {
+    grid-column: 1 / -1;
+  }
+}
+/* The maths labs draw to the very bottom of their paper, so their readings get a line of their own. */
+.lab-paper ~ .visual-readings {
+  position: static;
+  flex: none;
+  max-width: none;
+  padding: 2px 16px 10px;
+}
+/* On a phone the model comes first: subjects in one row, and the shelf slides sideways. */
+@media (max-width: 760px) {
+  .visual-lab > .line {
+    display: block;
+  }
+  .visual-lab .subjects {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .visual-lab .subjects button {
+    padding: 8px 6px;
+    min-width: 0;
+    font-size: 12px;
+    justify-content: center;
+  }
+  .lab-shelf {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+  .lab-shelf button {
+    flex: none;
+  }
+  .home > .subline {
+    flex-wrap: wrap;
+    padding: 2px 6px;
+  }
+}

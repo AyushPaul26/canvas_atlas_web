@@ -1,5 +1,7 @@
 import { experimentNow } from './experiment-state';
 import { flag } from '../flags';
+import { stageReady } from '../visuals/stage-ready';
+import { repairReply } from '../../../../../packages/teacher/src/live/scene-repair';
 import { useEffect, useRef, useState } from 'react';
 import type { Lesson } from '../../../../../packages/protocol/src/classroom';
 import {
@@ -36,7 +38,11 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
   const latest = useRef<{ event: Input; key: string; rev: number; choice: string } | undefined>(undefined);
   const [retry, offerRetry] = useState(false);
   // Where narration is now, and what the student had actually heard when they last interrupted.
-  const position = useRef<{ cue: number; seconds: number; duration: number; aside: boolean } | undefined>(undefined);
+  // `started` once the sentence is really being spoken (its audio may still be loading before); `estimateMs` when
+  // there is no audio to measure (captions only). The scene board times its visuals from these.
+  const position = useRef<
+    { cue: number; seconds: number; duration: number; aside: boolean; started?: boolean; estimateMs?: number } | undefined
+  >(undefined);
   // The closing question is being (or was last) spoken, after every sentence of the reply.
   const atQuestion = useRef(false);
   const heard = useRef<{ heardText: string; unheard: string; aside: boolean } | undefined>(undefined);
@@ -108,6 +114,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       [...reply.cues.slice(begin).map((c) => c.say), ...(asksAloud ? [reply.question] : [])],
       signal,
     );
+    if (reply.scene?.model || reply.scene?.map) await stageReady(signal);
     for (let i = begin; i < reply.cues.length; i++) {
       if (signal.aborted) return;
       const cue = reply.cues[i];
@@ -120,14 +127,16 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           setAsideCue(i);
           write(shown);
         } else write(putFrame(shown, { cue: i, seconds: offset.current }));
+        if (position.current?.cue === i) position.current = { ...position.current, started: true };
         mark('draw.applied');
         prepare(false);
       };
       const captions = async () => {
         show();
-        position.current = { cue: i, seconds: 1, duration: 1, aside };
+        const length = Math.max(2200, cue.say.split(/\s+/).length * 360) / prefs.pace;
+        position.current = { cue: i, seconds: 1, duration: 1, aside, started: true, estimateMs: length };
         await new Promise<void>((resolve) => {
-          const id = setTimeout(resolve, Math.max(2200, cue.say.split(/\s+/).length * 360) / prefs.pace);
+          const id = setTimeout(resolve, length);
           signal.addEventListener(
             'abort',
             () => {
@@ -144,7 +153,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           prepare(true);
           await speak(prefs.voice, cue.say, prefs.pace, signal, show, aside ? 0 : offset.current, (v, d) => {
             if (!aside) offset.current = v;
-            position.current = { cue: i, seconds: v, duration: d ?? 0, aside };
+            position.current = { cue: i, seconds: v, duration: d ?? 0, aside, started: true };
           });
         } catch (e) {
           if (signal.aborted) return;
@@ -229,7 +238,7 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       current.current.tutor?.revision !== pending.revision
     )
       return false;
-    const reply = responseSchema.parse(saved.reply);
+    const reply = responseSchema.parse(repairReply(saved.reply));
     const aside = isAside(pending.event);
     // Like a reply that arrives normally: Resume starts the recovered reply from its beginning.
     if (aside) setAsideCue(0);
@@ -308,6 +317,8 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
         const context = {
           // First, so the server can read it even when a long context is cut: this board shows scenes.
           richBoard: flag('richBoard') || undefined,
+          // The subject comes next, so the server sends only that subject's visuals.
+          area: l.area,
           topic: l.prompt,
           language: prefs.language,
           level: prefs.level,
@@ -327,9 +338,11 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
           visibleShapes: (f.aside ?? f.reply)?.drawing
             ?.filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
             .map((m) => [m.id, m.label]),
+          // What is on the scene board, with kinds and places, so the next scene can keep the same ids for what
+          // stays (it then glides instead of being redrawn).
           visibleObjects: (f.aside ?? f.reply)?.scene?.objects
             .filter((m) => m.cue <= (f.aside ? asideCue : f.cue))
-            .map((m) => [m.id, m.label]),
+            .map((m) => [m.id, m.label, m.kind, Math.round(m.x), Math.round(m.y)]),
           experiment: l.model,
           // The scene's graph or mechanics experiment as the student sees it now: slider values and readings.
           sceneExperiment: experimentNow(),
@@ -372,7 +385,9 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
         if (modelUse.requested !== requested) throw Error('The response did not match the chosen model.');
         if (result.key !== key || result.revision !== t.revision + 1)
           throw Error('Outdated teacher response. Reopen this lesson.');
-        reply = responseSchema.parse(result.reply);
+        // The server has already repaired the scene; done here too, so a faulty scene from any server falls back to
+        // the reply's drawing instead of stopping the lesson.
+        reply = responseSchema.parse(repairReply(result.reply));
       } else reply = decide(s.goal!, f, event);
       if (ctl.signal.aborted || current.current.tutor!.revision !== t.revision) return;
       const aside = isAside(event);

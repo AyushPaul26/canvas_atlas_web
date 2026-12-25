@@ -47,7 +47,8 @@ test('Outlines never contain scripts. A grading turn uses confirmed work and cor
       ctl.signal,
       [{ id: 'fixture', image: true }],
     );
-  assert.deepEqual(await run('outline'), { outline, modelUse: { requested: 'fixture', reported: undefined } });
+  // The subject is worked out from the topic; steps with their own practice board get no extra visual.
+  assert.deepEqual(await run('outline'), { outline: { ...outline, area: 'maths' }, modelUse: { requested: 'fixture', reported: undefined } });
   // Audit A7: model text that mentions "[DONE]" is content, not the end-of-stream marker.
   output = { ...outline, reason: 'Each goal is marked [DONE] once you show it.' };
   assert.equal((await run('outline')).outline?.reason, 'Each goal is marked [DONE] once you show it.');

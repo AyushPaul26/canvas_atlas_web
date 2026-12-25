@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { areas } from './visual-library.ts';
 import { goalSchema, commandSchema, tutorSchema } from './live-classroom.ts';
 import { keptStudySchema } from './study.ts';
 
@@ -114,6 +115,8 @@ export const lessonSchema = z
     mode: z.enum(['sample', 'live', 'reading']),
     source: materialSchema.optional(),
     topic: z.string().max(110),
+    /** The subject: chosen by the student, or worked out by Atlas. */
+    area: z.enum(areas).optional(),
     tutor: tutorSchema.optional(),
     index: z.number().int().min(0).max(6),
     elapsed: z.number().nonnegative(),

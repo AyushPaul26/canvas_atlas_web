@@ -431,3 +431,27 @@ test('a study pack for the reel and notes: nearly right packs are repaired, unus
   assert.match(system, /adds the denominators/);
   assert.deepEqual(groq.calls[0].body.response_format, { type: 'json_object' });
 });
+
+test('a map step that comes back without its map is asked of one more model, and still taught when none draws it', async () => {
+  const [first, second, third] = GROQ_MODELS;
+  const turn = (more: object) =>
+    JSON.stringify({ action: 'explain', cues: [{ say: 'The Salt March began at Sabarmati.' }], question: 'Why salt?', why: 'To begin.', verdict: 'unassessed', marks: [{ id: 'a', row: 0, column: 0, shape: 'text', cue: 0, label: 'Salt March' }], ...more });
+  const map = { scene: { map: { region: 'india', places: [{ id: 'sabarmati', label: 'Sabarmati', at: [72.6, 23.1] }], routes: [], areas: [] } }, marks: [] };
+  const goal = { title: 'The Salt March', objective: 'Tell its story.', evidence: 'Says why.', kind: 'open', value: 1, minutes: 3, visual: 'map' };
+  const input = {
+    ...ask('ask', { context: '{"richBoard":true,"area":"social"}' }),
+    task: 'turn',
+    command: { goal, event: { kind: 'start', text: '' }, frame: { rows: 1, variable: 0, focus: 'top', helped: false, repairs: 0, success: false } },
+  } as never;
+  type Turn = { reply: { scene?: { map?: { places: unknown[] } } }; modelUse: { reported: string } };
+  const later = fakeGroq({ [first]: [reply(turn({}), first)], [second]: [reply(turn(map), second)] });
+  const drawn = (await groqTutor('k', { request: later.request }).generate(input, new AbortController().signal)) as Turn;
+  assert.equal(drawn.reply.scene?.map?.places.length, 1);
+  assert.equal(drawn.modelUse.reported, second);
+  assert.match((later.calls[0].body.messages as { content: string }[])[0].content, /"scene" is required/);
+  // Two plain answers are enough: the lesson goes on with what there is.
+  const never = fakeGroq({ [first]: [reply(turn({}), first)], [second]: [reply(turn({}), second)], [third]: [reply(turn(map), third)] });
+  const plain = (await groqTutor('k', { request: never.request }).generate(input, new AbortController().signal)) as Turn;
+  assert.equal(plain.reply.scene, undefined);
+  assert.equal(never.calls.length, 2);
+});

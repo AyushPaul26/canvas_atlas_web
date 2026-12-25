@@ -13,3 +13,10 @@ Thermal colors, cooling tubes, sleeve layers, spacecraft scale, and orbital posi
 
 - **horizon.jpg** and **world.jpg** are classroom stills from the Canvas Atlas Earth artwork prepared for the web plan. The interactive globe uses the Earth and cloud textures credited above.
 - The classroom uses locally bundled Bricolage Grotesque, DM Sans and Kalam via Fontsource, and Lucide interface icons.
+
+## Visual library
+
+- **models/heart.glb, lungs.glb, brain.glb, kidney.glb, digestion.glb, body.glb** Human Reference Atlas 3D reference objects: Kristen Browne, Heidi Schlehlein, Bruce W. Herr II, Ellen Quardokus, Andreas Bueckle, Katy Börner, "HuBMAP CCF 3D Reference Object Library". The brain comes from the Allen Institute's human reference atlas. [Library](https://humanatlas.io/3d-reference-library) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: parts merged and renamed, meshes simplified, original colours replaced by the classroom's own materials, and compressed with Meshopt ([bake.py](art/anatomy/bake.py)).
+- **maps/atlas.json** Coasts, countries and rivers from [Natural Earth](https://www.naturalearthdata.com/) (public domain), simplified. Countries use the point-of-view edition with India's official boundaries.
+- **maps/height-\*.webp, relief-\*.webp** Elevation from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset (Mapzen, with data from SRTM, GMTED2010, ETOPO1 and other national sources), resampled, with hill shading drawn from it ([maps.py](art/anatomy/maps.py)). The classroom paints the land and sea colours over it.
+- The eye, cells, nerve cell, DNA, plant, atoms, molecules, matter, circuit, magnet, Solar System, Earth's layers, volcano, water cycle, solids, Great Pyramid, Indus city and steam engine are original and made in code ([models](src/classroom/visuals/models)). The Great Pyramid's chambers follow surveyed heights; the Indus city is a simplified reconstruction from the excavated plan of Mohenjo-daro.

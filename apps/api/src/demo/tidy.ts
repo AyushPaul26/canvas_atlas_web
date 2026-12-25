@@ -55,6 +55,7 @@ export function tidyOutline(raw: unknown): unknown {
       ...(minutes ? { minutes } : {}),
       // A page that does not exist is left out rather than moved to another page.
       page: Number.isInteger(g.page) && (g.page as number) >= 1 && (g.page as number) <= 40 ? g.page : null,
+      ...(slug(g.visual) ? { visual: slug(g.visual) } : {}),
     });
   }
   const title = text(raw.title, 120);
@@ -62,6 +63,7 @@ export function tidyOutline(raw: unknown): unknown {
     title: title ?? raw.title,
     subject: text(raw.subject, 120) ?? title,
     reason: text(raw.reason, 300) ?? raw.reason,
+    ...(['science', 'maths', 'social'].includes(raw.area as string) ? { area: raw.area } : {}),
     goals,
   };
 }
@@ -214,6 +216,8 @@ export function tidyTurn(raw: unknown): unknown {
     cues,
     marks: board,
     ...(shapes.length ? { drawing: shapes } : {}),
+    // The scene has a repair of its own, which keeps what is valid (scene-repair.ts).
+    ...(isObject(raw.scene) ? { scene: raw.scene } : {}),
     ...(board_ && Object.keys(board_).length ? { board: board_ } : {}),
     question: text(raw.question, 240) ?? raw.question,
     verdict: VERDICTS.includes(raw.verdict as string) ? raw.verdict : 'unassessed',

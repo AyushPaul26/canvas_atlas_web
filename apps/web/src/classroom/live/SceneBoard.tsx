@@ -1,18 +1,27 @@
-// The scene board: the tutor's objects in the hand-drawn style, revealed, moved and emphasised in time with its
-// voice. The picture comes from `sceneFrame` (packages/scene/src/board-timeline.ts) at the narration's position, so
-// pausing holds it, and replaying or reopening the lesson shows the same board. Every object is a button: clicking it
-// asks about it. Adapted from the desktop SceneCanvas and timeline.
+// The scene board: the tutor's objects in the hand-drawn style, performed in time with its voice.
+//
+// The director (packages/scene/src/board-director.ts) plans the scene: when each object enters, when each action
+// fires, with what motion. The conductor (board-timeline.ts) follows the narration through that plan on one scene
+// clock, and the picture is computed from its record each frame. Everything here is drawn from that frame, with no
+// CSS timers of its own, so pause holds the picture mid-stroke, replay performs it again, and a reopened lesson shows
+// the finished board.
+//
+// The look: ink that draws itself and glows while wet, dots that pop, words that write on, a ripple and a brief
+// spotlight when the tutor points at something, dotted trails behind moving bodies, strokes that flow, and objects
+// that glide to their new place between turns instead of being redrawn. Every object is a button: clicking it asks
+// about it. Reduced motion shows each state without the movement.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import rough from 'roughjs';
 import type { BoardScene, SceneObject } from '../../../../../packages/protocol/src/board-scene';
-import { BOARD } from '../../../../../packages/protocol/src/board-scene';
+import { BOARD, hasStage } from '../../../../../packages/protocol/src/board-scene';
+import { directScene, type Pose } from '../../../../../packages/scene/src/board-director';
 import {
-  actionOrder,
   anchorOf,
-  fired,
-  sceneFrame,
+  applyBindings,
+  Conductor,
+  eased,
+  type Following,
   type ObjectState,
-  type SceneClock,
   type SceneFrame,
 } from '../../../../../packages/scene/src/board-timeline';
 import { seedOf } from './Sketch';
@@ -20,13 +29,24 @@ import { MathText } from './MathText';
 import { pressable } from './press';
 import { flag } from '../flags';
 import { Experiment } from './Experiment';
-import { clearExperiment } from './experiment-state';
+import { clearExperiment, reportExperiment } from './experiment-state';
 
-/** What the narrator reports: the sentence it is speaking and its position in the audio. */
-export type Narration = { cue: number; seconds: number; duration: number; aside: boolean };
+/**
+ * What the narrator reports: the sentence it is speaking and its position in the audio. `started` is set once the
+ * sentence is actually being spoken (its audio may still be loading before). `estimateMs` is the sentence's length
+ * when there is no audio to measure (captions only).
+ */
+export type Narration = {
+  cue: number;
+  seconds: number;
+  duration: number;
+  aside: boolean;
+  started?: boolean;
+  estimateMs?: number;
+};
 type Props = {
   scene: BoardScene;
-  /** The sentences of this reply, to estimate timing when the voice reports no duration. */
+  /** The sentences of this reply: the director times entrances to the words that name things. */
   sentences: string[];
   /** The sentence on the board now. */
   cue: number;
@@ -44,20 +64,20 @@ type Props = {
 const generator = rough.generator();
 const OUTLINE = 3.2,
   HATCH = 1.15;
-/** One rough path: an outline or hatching line drawn with a stroke, or a solid fill (dots). */
-type Path = { d: string; stroke: string; width: number; fill: boolean; solid?: string };
+/** One rough path: an outline or hatching line drawn with a stroke, an arrowhead, or a solid fill (dots). */
+type Path = { d: string; stroke: string; width: number; fill: boolean; solid?: string; head?: boolean };
 const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Seconds a sentence takes to say, when the voice does not report it (about 2.6 words a second, as the desktop). */
-const estimate = (sentence = '') => Math.max(1.2, sentence.trim().split(/\s+/).length / 2.6) * 1000;
+const clamp = (v: number, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 
-function toPaths(drawable: ReturnType<typeof generator.line>): Path[] {
+function toPaths(drawable: ReturnType<typeof generator.line>, head = false): Path[] {
   return generator.toPaths(drawable).map((p) => ({
     d: p.d,
     stroke: p.stroke,
     width: p.strokeWidth,
     fill: Math.abs(p.strokeWidth - HATCH) < 0.01,
     solid: p.stroke === 'none' && p.fill && p.fill !== 'none' ? p.fill : undefined,
+    head,
   }));
 }
 
@@ -89,6 +109,7 @@ function shape(o: SceneObject, w?: number, h?: number, r?: number): Path[] {
             ],
             { ...base, seed: base.seed + 1 },
           ),
+          true,
         ),
       ];
     }
@@ -111,36 +132,104 @@ function shape(o: SceneObject, w?: number, h?: number, r?: number): Path[] {
   }
 }
 
-function Strokes({ list, order }: { list: Path[]; order: number }) {
-  return list.map((p, i) =>
-    p.solid ? (
+/**
+ * The strokes of a shape at `enter` (0 to 1): outlines draw one after another, then the hatching sweeps in. A drawn
+ * line that flows keeps its dashes moving from its first point to its last.
+ */
+function Strokes({ list, enter, flow }: { list: Path[]; enter: number; flow: boolean }) {
+  const outlines = list.filter((p) => !p.fill && !p.solid).length;
+  const hatched = list.some((p) => p.fill);
+  const lead = clamp(enter / (hatched ? 0.72 : 1));
+  let n = 0;
+  return list.map((p, i) => {
+    if (p.solid) return <path key={i} d={p.d} fill={p.solid} stroke="none" opacity={enter} />;
+    if (p.fill) {
+      const sweep = clamp((enter - 0.55) / 0.45);
+      return sweep <= 0 ? null : (
+        <path
+          key={i}
+          d={p.d}
+          stroke={p.stroke}
+          strokeWidth={p.width}
+          fill="none"
+          pathLength={1}
+          strokeDasharray={1}
+          strokeDashoffset={1 - sweep}
+          strokeLinecap="round"
+          opacity={0.5}
+        />
+      );
+    }
+    const drawn = clamp(lead * outlines - n++);
+    if (drawn <= 0) return null;
+    const done = drawn >= 1;
+    return (
       <path
         key={i}
         d={p.d}
-        fill={p.solid}
-        stroke="none"
-        className="ink-written"
-        style={{ animationDelay: order * 0.32 + 's' }}
+        stroke={p.stroke}
+        strokeWidth={p.width}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        {...(done
+          ? flow && !p.head
+            ? { className: 'scene-flow' }
+            : {}
+          : { pathLength: 1, strokeDasharray: 1, strokeDashoffset: 1 - drawn })}
       />
-    ) : (
-    <path
-      key={i}
-      d={p.d}
-      stroke={p.stroke}
-      strokeWidth={p.width}
-      fill="none"
-      pathLength={1}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={p.fill ? 'ink-fill' : 'ink-line'}
-      style={{ animationDelay: order * 0.32 + (p.fill ? 0.5 : i * 0.06) + 's' }}
-    />
-    ),
-  );
+    );
+  });
+}
+
+/** The middle of an object and its rough half-size, in its own group's coordinates, for the ripple of attention. */
+function reach(o: SceneObject, s: ObjectState, size: number, text: string): [number, number, number] {
+  if (o.kind === 'rect') return [(s.w ?? 0) / 2, (s.h ?? 0) / 2, Math.max(s.w ?? 0, s.h ?? 0) * 0.6];
+  if (o.kind === 'ellipse') return [0, 0, Math.max(s.w ?? 0, s.h ?? 0) / 2];
+  if (o.kind === 'circle' || o.kind === 'dot') return [0, 0, s.r ?? 8];
+  if (o.kind === 'text' || o.kind === 'equation') return [0, 0, Math.min(200, text.length * size * 0.3 + 10)];
+  const pts = (o.points ?? []).map(([x, y]) => [x + o.x, y + o.y]);
+  const xs = pts.map((p) => p[0]),
+    ys = pts.map((p) => p[1]);
+  const w = Math.max(...xs) - Math.min(...xs),
+    h = Math.max(...ys) - Math.min(...ys);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(w, h) / 2];
+}
+
+/**
+ * What can be clicked: the whole area of a filled shape, and a generous band along the outline of a hollow one or a
+ * line (so something drawn inside a hollow shape can still be picked). Thin hand-drawn strokes alone are too small a
+ * target for a finger or a pointer.
+ */
+function Hit({ o, s, size, text }: { o: SceneObject; s: ObjectState; size: number; text: string }) {
+  const area = o.fill ? { fill: 'transparent' } : { fill: 'none', stroke: 'transparent', strokeWidth: 18, pointerEvents: 'stroke' as const };
+  const pts = (o.points ?? []).map(([x, y]) => x + o.x + ',' + (y + o.y)).join(' ');
+  switch (o.kind) {
+    case 'rect':
+      return <rect width={s.w ?? 40} height={s.h ?? 40} {...area} />;
+    case 'ellipse':
+      return <ellipse rx={(s.w ?? 40) / 2} ry={(s.h ?? 40) / 2} {...area} />;
+    case 'circle':
+      return <circle r={s.r ?? 20} {...area} />;
+    case 'dot':
+      return <circle r={Math.max(12, s.r ?? 7)} fill="transparent" />;
+    case 'polygon':
+      return <polygon points={pts} {...area} />;
+    case 'line':
+    case 'arrow':
+    case 'path':
+      return <polyline points={pts} fill="none" stroke="transparent" strokeWidth={18} pointerEvents="stroke" strokeLinecap="round" />;
+    case 'text': {
+      const half = Math.min(440, text.length * size * 0.3 + 8);
+      return <rect x={-half} y={-size * 0.8} width={half * 2} height={size * 1.6} fill="transparent" />;
+    }
+    default:
+      return null;
+  }
 }
 
 /** One object, drawn at its state for this moment. Its paths are made once per size, so moving costs nothing. */
-function SceneItem({ s, order, select }: { s: ObjectState; order: number; select: (label: string) => void }) {
+function SceneItem({ s, select }: { s: ObjectState; select: (label: string) => void }) {
   const o = s.object;
   const round = (v?: number) => (v === undefined ? undefined : Math.round(v * 2) / 2);
   const w = round(s.w),
@@ -152,47 +241,72 @@ function SceneItem({ s, order, select }: { s: ObjectState; order: number; select
   // Point shapes are drawn where they were written and shifted by the motion; the rest sit at their anchor.
   const dx = point ? s.x - ax : s.x,
     dy = point ? s.y - ay : s.y;
-  const centre = o.kind === 'rect' ? [(w ?? 0) / 2, (h ?? 0) / 2] : [0, 0];
-  const transform =
-    'translate(' + dx + ' ' + dy + ')' + (s.rotation ? ' rotate(' + s.rotation + ' ' + centre[0] + ' ' + centre[1] + ')' : '');
   const size = s.size ?? (o.kind === 'equation' ? 26 : 22);
-  const text = o.text ?? o.label;
+  const text = s.text ?? o.text ?? o.label;
+  const [cx, cy, half] = reach(o, s, size, text);
+  const pop = s.style === 'pop' ? eased('spring', s.enter) : 1;
+  const transform =
+    'translate(' +
+    dx +
+    ' ' +
+    dy +
+    ')' +
+    (s.rotation ? ' rotate(' + s.rotation + ' ' + cx + ' ' + cy + ')' : '') +
+    (pop !== 1 ? ' scale(' + Math.max(0.001, pop) + ')' : '');
+  const tone = 'var(--' + o.tone + ')';
+  // Fresh ink glows, then dries.
+  const glow = s.wet > 0.03 ? 'drop-shadow(0 0 ' + (2 + 5 * s.wet).toFixed(1) + 'px color-mix(in srgb, ' + tone + ' ' + Math.round(70 * s.wet) + '%, transparent))' : undefined;
   return (
     <g
       data-object={o.id}
-      className={'ink-shape scene-item ' + (s.current ? 'now' : 'before') + (s.highlighted ? ' lit' : '')}
+      data-enter={s.enter >= 1 ? 'done' : 'entering'}
+      className={'scene-item' + (s.highlighted ? ' lit' : '')}
       transform={transform}
-      opacity={s.opacity}
+      opacity={s.opacity * s.presence * s.light}
+      style={glow ? { filter: glow } : undefined}
       {...pressable(o.label, () => select(o.label))}
     >
       <title>{o.label}</title>
+      <Hit o={o} s={s} size={size} text={text} />
       {o.kind === 'text' ? (
         <text
           x={0}
           y={size / 3}
           textAnchor="middle"
-          className="ink-label"
-          style={{ fontSize: size, fill: 'var(--' + o.tone + ')', animationDelay: order * 0.32 + 's' }}
+          className="scene-label"
+          // Written on from left to right.
+          style={{
+            fontSize: size,
+            fill: tone,
+            clipPath: s.enter < 1 ? 'inset(-40% ' + ((1 - s.enter) * 104 - 2).toFixed(1) + '% -40% -2%)' : undefined,
+          }}
         >
           {text}
         </text>
       ) : o.kind === 'equation' ? (
         <foreignObject
           x={-Math.min(440, text.length * size * 0.36 + 30)}
-          y={-size}
+          y={-size + (1 - eased('smooth', s.enter)) * 10}
           width={Math.min(880, text.length * size * 0.72 + 60)}
           height={size * 2.2}
           className="scene-equation"
+          opacity={s.enter}
         >
-          <div
-            className="ink-written"
-            style={{ fontSize: size, color: 'var(--' + o.tone + ')', animationDelay: order * 0.32 + 's' }}
-          >
+          <div style={{ fontSize: size, color: tone }}>
             <MathText text={text} />
           </div>
         </foreignObject>
       ) : (
-        <Strokes list={paths} order={order} />
+        <Strokes list={paths} enter={s.enter} flow={!!o.flow} />
+      )}
+      {s.pulse !== undefined && (
+        <circle
+          className="scene-ripple"
+          cx={cx}
+          cy={cy}
+          r={half + 6 + 30 * eased('smooth', s.pulse)}
+          opacity={(1 - s.pulse) * 0.9}
+        />
       )}
     </g>
   );
@@ -228,72 +342,72 @@ function extent(scene: BoardScene) {
   return [left, top, w, h].map((v) => +v.toFixed(1)).join(' ');
 }
 
+/** Where everything on a board stands, for the next board to carry over what stays. */
+function posesOf(frame?: SceneFrame) {
+  const poses = new Map<string, Pose>();
+  for (const s of frame?.objects ?? [])
+    if (s.visible && s.enter >= 1)
+      poses.set(s.object.id, { kind: s.object.kind, x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, rotation: s.rotation });
+  return poses;
+}
+
 export function SceneBoard({ scene, sentences, cue, aside, narration, playing, paused, select, stored, store }: Props) {
   const reduced = useMemo(reducedMotion, []);
-  const order = useMemo(() => actionOrder(scene), [scene]);
-  // When each action fired, on a clock that stops while the lesson is paused.
-  const firedAt = useRef(new Map<number, number>());
-  const first = useRef(true);
-  const clockRef = useRef({ paused: 0, since: 0 });
-  const cueStart = useRef({ cue: -1, at: 0 });
-  const progressRef = useRef(0);
-  const now = () => performance.now() - clockRef.current.paused;
-  useEffect(() => {
-    firedAt.current = new Map();
-    first.current = true;
-  }, [scene]);
-  useEffect(() => {
-    if (paused) clockRef.current.since = performance.now();
-    else if (clockRef.current.since) {
-      clockRef.current.paused += performance.now() - clockRef.current.since;
-      clockRef.current.since = 0;
-    }
-  }, [paused]);
+  // What stood on the previous board, taken once when the scene changes, so objects that stay glide instead of redrawing.
+  const shownFrame = useRef<SceneFrame | undefined>(undefined);
+  const carried = useRef<{ scene: BoardScene; poses?: Map<string, Pose> } | undefined>(undefined);
+  if (carried.current?.scene !== scene)
+    carried.current = { scene, poses: carried.current ? posesOf(shownFrame.current) : undefined };
+  const conductor = useMemo(
+    () => new Conductor(directScene(scene, sentences, carried.current?.poses)),
+    // The sentences belong to the scene's reply: a new scene is a new plan.
+    [scene],
+  );
 
-  /** Where narration is in this scene's sentences. */
-  function clock(): SceneClock {
-    if (cueStart.current.cue !== cue) cueStart.current = { cue, at: now() };
+  /** What the narrator is doing, for this board. */
+  function following(): Following {
     const n = narration?.();
-    let progress: number;
-    if (paused) progress = progressRef.current;
-    else if (!playing) progress = 1;
-    else if (n && n.aside === aside && n.cue === cue && n.duration > 0) progress = n.seconds / n.duration;
-    else progress = (now() - cueStart.current.at) / estimate(sentences[cue]);
-    progress = Math.max(0, Math.min(1, progress));
-    progressRef.current = progress;
-    return { cue, progress };
+    // Another board is being spoken (a Quick Ask over the lesson, or the lesson under one): this one holds still.
+    const live = playing && (!n || n.aside === aside);
+    if (!live) return { cue, playing: false, paused };
+    const seen = conductor.position;
+    const held = seen && seen.cue === cue ? seen.progress : 0;
+    if (!n) return { cue, playing: true, paused };
+    // The narrator is between sentences, or this one's audio is still loading: hold where the board is.
+    if (n.cue !== cue || !n.started) return { cue, progress: held, playing: true, paused };
+    if (n.estimateMs) return { cue, playing: true, paused, cueMs: n.estimateMs };
+    if (n.duration > 0) return { cue, progress: n.seconds / n.duration, playing: true, paused };
+    return { cue, playing: true, paused };
   }
-  function evaluate(): SceneFrame {
-    const c = clock(),
-      t = now();
-    for (const { action, index } of order) {
-      if (firedAt.current.has(index) || !fired(action, c)) continue;
-      // On opening a board, what was already said has happened; only the sentence being spoken animates.
-      const done = first.current && (action.cue < c.cue || !playing);
-      firedAt.current.set(index, done ? -Infinity : t);
-    }
-    first.current = false;
-    return sceneFrame(scene, c, (i) => t - (firedAt.current.get(i) ?? t), reduced);
+  const tick = useRef(0);
+  function advance(now: number) {
+    const dt = tick.current ? now - tick.current : 0;
+    tick.current = now;
+    conductor.update(dt, following());
+    return conductor.frame(reduced);
   }
-  const [frame, setFrame] = useState<SceneFrame>(evaluate);
+  const [held, hold] = useState<{ conductor: Conductor; frame: SceneFrame } | undefined>(undefined);
+  // A new scene shows its own first frame at once, never one frame of the old scene's.
+  const frame = held?.conductor === conductor ? held.frame : advance(performance.now());
   useEffect(() => {
-    setFrame(evaluate());
+    tick.current = 0;
+    hold({ conductor, frame: advance(performance.now()) });
     if (paused) return;
     let raf = 0,
       live = true;
-    const tick = () => {
+    const step = (now: number) => {
       if (!live) return;
-      const next = evaluate();
-      setFrame(next);
-      // Only while something is still to happen: an action not yet fired, or a motion still running.
-      if (next.pending) raf = requestAnimationFrame(tick);
+      const next = advance(now);
+      hold({ conductor, frame: next });
+      // While the narration runs there may be more to fire; after it, only while something is still moving.
+      if (playing || next.animating) raf = requestAnimationFrame(step);
     };
-    raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(step);
     return () => {
       live = false;
       cancelAnimationFrame(raf);
     };
-  }, [scene, cue, playing, paused]);
+  }, [conductor, cue, playing, paused]);
 
   // The shared sliders: the tutor's `set` actions and the student's own changes. The later one wins. Values kept
   // from an earlier visit count as older than anything the tutor does now.
@@ -304,19 +418,22 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
   }, [scene]);
   const raw = Object.fromEntries(
     scene.controls.map((c) => {
-      const mine = student[c.id],
-        index = frame.controlActions[c.id];
-      const tutor = index === undefined ? -Infinity : (firedAt.current.get(index) ?? -Infinity);
-      const value = mine && mine.at >= tutor ? mine.value : frame.controls[c.id];
-      return [c.id, Math.max(c.min, Math.min(c.max, value))];
+      const mine = student[c.id];
+      const value = mine && mine.at >= (frame.controlSeq[c.id] ?? -1) ? mine.value : (frame.controls[c.id] ?? c.value);
+      return [c.id, clamp(value, c.min, c.max)];
     }),
   );
   const key = JSON.stringify(raw);
   const values = useMemo(() => raw, [key]);
+  // Sliders under a drawing (no graph or experiment to report them): the tutor's next turn still sees their values.
+  useEffect(() => {
+    if (!hasStage(scene) && scene.controls.length)
+      reportExperiment({ kind: 'sliders', controls: values, readings: {} });
+  }, [scene, values]);
   const keep = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(keep.current), []);
   const change = (next: Record<string, number>) => {
-    const at = now();
+    const at = conductor.stamp();
     setStudent((prior) => {
       const merged = { ...prior, ...Object.fromEntries(Object.entries(next).map(([id, value]) => [id, { value, at }])) };
       clearTimeout(keep.current);
@@ -328,19 +445,21 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
     });
   };
 
-  const { camera } = frame;
-  let rank = 0;
-  const experiment = !!(scene.graph || scene.physics || scene.space || scene.orbits || scene.controls.length);
+  // Objects that follow the sliders (and time) take their values now, from the student's and the tutor's together.
+  const shown = applyBindings(scene, frame, values, reduced ? 0 : conductor.time / 1000);
+  shownFrame.current = shown;
+  const { camera } = shown;
+  const staged = hasStage(scene);
   // Beside an experiment the drawing is a strip, cropped to its own objects.
-  const box = useMemo(() => (experiment ? extent(scene) : undefined), [scene, experiment]);
+  const box = useMemo(() => (staged ? extent(scene) : undefined), [scene, staged]);
   return (
-    <div className={'scene-board' + (experiment ? ' with-experiment' : '')}>
+    <div className={'scene-board' + (staged ? ' with-experiment' : '') + (paused ? ' is-paused' : '')}>
       {scene.objects.length > 0 && (
         <svg
           viewBox={box ?? '0 0 ' + BOARD.width + ' ' + BOARD.height}
           role="group"
           aria-label="Teaching board"
-          className="lesson-art live-sketch ink-board"
+          className="lesson-art scene-art"
         >
           <g
             transform={
@@ -357,15 +476,31 @@ export function SceneBoard({ scene, sentences, cue, aside, narration, playing, p
               ')'
             }
           >
-            {frame.objects
+            {shown.trails.map((t) => (
+              <polyline
+                key={t.key}
+                className="scene-trail"
+                points={t.points.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}
+                stroke={'var(--' + t.tone + ')'}
+              />
+            ))}
+            {shown.objects
               .filter((s) => s.visible)
               .map((s) => (
-                <SceneItem key={s.object.id} s={s} order={s.current ? rank++ : 0} select={select} />
+                <SceneItem key={s.object.id} s={s} select={select} />
               ))}
           </g>
         </svg>
       )}
-      <Experiment scene={scene} frame={frame} values={values} change={change} running={!paused} select={select} />
+      <Experiment
+        scene={scene}
+        frame={shown}
+        values={values}
+        driven={shown.driven}
+        change={change}
+        running={!paused}
+        select={select}
+      />
     </div>
   );
 }

@@ -139,3 +139,63 @@ export function readExpression(source: string, names: ReadonlySet<string>, point
 /** Whether an expression changes with time, so its graph animates. */
 export const usesTime = (e: MathExpression): boolean =>
   typeof e !== 'number' && ('variable' in e ? e.variable === 't' : 'args' in e && e.args.some(usesTime));
+
+/**
+ * The value of an expression for given control values, x and time t (seconds). NaN when undefined (a division by
+ * zero, the root of a negative number) or out of range, never an exception.
+ */
+export function evaluate(e: MathExpression, controls: Readonly<Record<string, number>> = {}, x = 0, t = 0): number {
+  if (typeof e === 'number') return e;
+  if ('control' in e) return Number(controls[e.control]);
+  if ('variable' in e) return e.variable === 'x' ? x : t;
+  const a = evaluate(e.args[0], controls, x, t),
+    b = e.args.length === 2 ? evaluate(e.args[1], controls, x, t) : 0;
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return NaN;
+  let v: number;
+  switch (e.op) {
+    case 'add':
+      v = a + b;
+      break;
+    case 'subtract':
+      v = a - b;
+      break;
+    case 'multiply':
+      v = a * b;
+      break;
+    case 'divide':
+      v = b === 0 ? NaN : a / b;
+      break;
+    case 'power':
+      v = a ** b;
+      break;
+    case 'negate':
+      v = -a;
+      break;
+    case 'sin':
+      v = Math.sin(a);
+      break;
+    case 'cos':
+      v = Math.cos(a);
+      break;
+    case 'tan':
+      v = Math.abs(Math.cos(a)) < 1e-10 ? NaN : Math.tan(a);
+      break;
+    case 'sqrt':
+      v = Math.sqrt(a);
+      break;
+    case 'abs':
+      v = Math.abs(a);
+      break;
+    case 'exp':
+      v = Math.exp(a);
+      break;
+    default:
+      v = Math.log(a);
+  }
+  return Number.isFinite(v) && Math.abs(v) <= 1_000_000 ? v : NaN;
+}
+
+/** The `{expression}` parts of a label such as "Area = {s*s} cm²". */
+export const PLACEHOLDER = /\{([^{}]{1,60})\}/g;
+/** A number as a board label shows it: at most two decimals, no trailing zeros. */
+export const shown = (v: number) => (Number.isFinite(v) ? String(Number(v.toFixed(2))) : '?');
