@@ -12,7 +12,7 @@ import { ClientError } from '../repository.ts';
 import { classRoutes, type ClassSource } from '../memory/routes.ts';
 import { deliver } from '../teaching/stream.ts';
 import { eventRoutes, turnQueue } from '../teaching/session.ts';
-import { DEMO_MODEL, NEMOTRON, nemotronTutor, type Tutor } from './tutor.ts';
+import { DEMO_MODEL, NEMOTRON, SUPER, nemotronTutor, type Tutor } from './tutor.ts';
 
 export async function makeDemoApp(options: {
   origin: string;
@@ -123,7 +123,7 @@ export async function makeDemoApp(options: {
       tutor: true,
       eventReplay: true,
       liveEvents: true,
-      models: [...(tutor ? [DEMO_MODEL] : []), ...(nemotron || own ? [NEMOTRON] : [])],
+      models: [...(tutor ? [DEMO_MODEL] : []), ...(nemotron ? [SUPER, NEMOTRON] : own ? [NEMOTRON] : [])],
       local: true,
       hostedVoice: false,
       keys: [],
@@ -169,7 +169,9 @@ export async function makeDemoApp(options: {
     app.post('/api/ai', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
       const input = aiRequest.parse(req.body);
       const own = input.model === NEMOTRON.id ? visitorModel(req) : undefined;
-      const selected = input.model === NEMOTRON.id ? nemotron ?? own?.tutor : input.model === DEMO_MODEL.id ? tutor : undefined;
+      const selected = input.model === DEMO_MODEL.id ? tutor
+        : input.model === SUPER.id ? nemotron
+        : input.model === NEMOTRON.id ? nemotron ?? own?.tutor : undefined;
       if (!selected) throw new ClientError(
         input.model === NEMOTRON.id ? 'Reconnect NVIDIA in Settings or select Groq.' : 'Choose an available teaching model.',
         422,

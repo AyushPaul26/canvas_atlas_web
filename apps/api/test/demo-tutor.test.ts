@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { makeDemoApp } from '../src/demo/app.ts';
 import { demoClasses } from '../src/demo/classes.ts';
-import { DEMO_MODEL, GROQ_MODELS, groqTutor, NEMOTRON, nemotronTutor, type Tutor } from '../src/demo/tutor.ts';
+import { DEMO_MODEL, GROQ_MODELS, groqTutor, NEMOTRON, SUPER, nemotronTutor, type Tutor } from '../src/demo/tutor.ts';
 import { ClientError } from '../src/repository.ts';
 import { tidyOutline, tidyStudy, tidyTurn } from '../src/demo/tidy.ts';
 import { outlineSchema, responseSchema } from '../../../packages/protocol/src/live-classroom.ts';
@@ -220,14 +220,19 @@ test('the live demo offers AI lessons to every visitor, within the daily allowan
   t.after(() => shared.close());
   const service = (await shared.inject('/api/capabilities')).json().account;
   assert.equal(service.nvidia, 'hosted');
-  assert.deepEqual(service.models, [DEMO_MODEL, NEMOTRON]);
+  assert.deepEqual(service.models, [DEMO_MODEL, SUPER, NEMOTRON]);
   const hosted = await shared.inject({
     method: 'POST', url: '/api/ai', headers: { origin, 'x-atlas': 'classroom' },
     payload: ask('ask', { model: NEMOTRON.id }),
   });
   assert.equal(hosted.statusCode, 200);
   assert.deepEqual(hosted.json(), { text: 'NVIDIA' });
-  assert.deepEqual(hostedCalls, [NEMOTRON.id]);
+  const superReply = await shared.inject({
+    method: 'POST', url: '/api/ai', headers: { origin, 'x-atlas': 'classroom' },
+    payload: ask('ask', { model: SUPER.id }),
+  });
+  assert.equal(superReply.statusCode, 200);
+  assert.deepEqual(hostedCalls, [NEMOTRON.id, SUPER.id]);
   assert.equal(seen.length, 0);
   const caps = (await app.inject('/api/capabilities')).json();
   assert.equal(caps.demo, true);

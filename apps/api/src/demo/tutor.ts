@@ -1,7 +1,7 @@
 // The visitor classroom shares lesson validation, visual repair and memory across providers.
 // Only Groq retries across the configured Groq pool. A selected NVIDIA lesson stays on NVIDIA.
 import type { z } from 'zod';
-import { NEMOTRON_ID, type aiRequest } from '../../../../packages/protocol/src/classroom.ts';
+import { NEMOTRON_ID, SUPER_ID, type aiRequest } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { mistakeInstructions } from '../teaching/mistakes.ts';
 import { finishLesson, lessonInput, lessonInstructions } from '../providers.ts';
@@ -13,6 +13,7 @@ import type { Report } from '../teaching/stream.ts';
 import { OUTLINE_RULES, TURN_FORMAT_RULES, tidyOutline, tidyStudy, tidyTurn } from './tidy.ts';
 
 export const DEMO_MODEL = { id: 'groq', name: 'Groq · Fast tutor', image: false };
+export const SUPER = { id: SUPER_ID, name: 'Nemotron 3 Super · NVIDIA', image: false };
 export const NEMOTRON = { id: NEMOTRON_ID, name: 'Nemotron 3 Ultra · NVIDIA', image: false };
 const nvidiaEndpoint = 'https://integrate.api.nvidia.com/v1/chat/completions';
 export const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
@@ -185,10 +186,10 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
       // Never let raw provider errors, request data or reasoning enter a classroom response or log.
       log('NVIDIA HTTP ' + r.status);
       await r.body?.cancel().catch(() => {});
-      if (r.status === 404) throw new ClientError('NVIDIA could not find Nemotron 3 Ultra for this endpoint.', 502);
+      if (r.status === 404) throw new ClientError('NVIDIA could not serve this model. Choose another teaching model or retry later.', 502);
       if (r.status === 402) throw new ClientError('NVIDIA has no available credits for this model.', 422);
       if (r.status === 401 || r.status === 403)
-        throw new ClientError('NVIDIA rejected this key. Check your access to Nemotron 3 Ultra in Settings.', 422);
+        throw new ClientError('NVIDIA rejected this key. Check access to this model.', 422);
       if (r.status === 429)
         throw new ClientError('Nemotron is busy. Try again later or switch to Groq.', 429, 'busy-ai');
       if (r.status === 400 || r.status === 413 || r.status === 422)
@@ -212,6 +213,7 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
       if (input.task === 'read' || input.image)
         throw new ClientError('Reading handwriting is not part of the live demo. Type the work instead.', 422);
       report?.('thinking');
+      const requested = nvidia && input.model === SUPER.id ? SUPER.id : selected;
       const area = chosenArea(input.context);
       // Steps on the living board get a brief of their own, with what this step's visual needs.
       const living = input.task === 'turn' && scenesRequested(input.context) ? sceneTurn(input.command, area) : undefined;
@@ -223,7 +225,7 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
       // A step that opens without the picture it was planned around is worth one more model.
       const promised = !!living && input.command?.event.kind === 'start';
       let plain: ReturnType<typeof finishLesson> | undefined;
-      for (const model of models) {
+      for (const model of nvidia ? [requested] : models) {
         if ((resting.get(model) ?? 0) > now()) continue;
         const answer = await ask(model, system, user, json, !!living && !visualModel(input.command?.goal.visual), signal);
         if ('busyFor' in answer) {
@@ -239,7 +241,7 @@ function openTutor(key: string, selected: string, models: string[], options: Tut
           const lesson = finishLesson(
             input,
             tidy(input.task, answer.text, living ? input.command?.goal.visual : undefined),
-            { requested: selected, reported: answer.reported },
+            { requested, reported: answer.reported },
             report,
           );
           if (!promised || plain || ('reply' in lesson && delivers(lesson.reply?.scene, input.command?.goal.visual))) return lesson;

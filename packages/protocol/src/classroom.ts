@@ -259,6 +259,7 @@ export function salvageLibrary(raw: unknown, fallback: () => Library) {
     newer,
   };
 }
+export const SUPER_ID = 'nvidia/nemotron-3-super-120b-a12b';
 export const NEMOTRON_ID = 'nvidia/nemotron-3-ultra-550b-a55b';
 
 export type Account = {

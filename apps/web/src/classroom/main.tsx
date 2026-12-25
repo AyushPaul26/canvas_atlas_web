@@ -25,6 +25,7 @@ import {
 import {
   salvageLibrary,
   NEMOTRON_ID,
+  SUPER_ID,
   type Account,
   type Library,
   type Lesson,
@@ -613,7 +614,7 @@ function App() {
       const remembered = memoryHere ? await recallFor(subject, question || topic) : undefined;
       if (memoryHere) wait('');
       // Prepared samples are in English. When live teaching is available, honour the learner's language.
-      const useGuided = !live || (demo && prefs.ai !== NEMOTRON_ID && prefs.language === 'English');
+      const useGuided = !live || (demo && prefs.ai !== NEMOTRON_ID && prefs.ai !== SUPER_ID && prefs.language === 'English');
       if (guided || (memoryHere && useGuided && !doc && subject && !forceSample)) {
         const outline = guidedOutline(
           earthView ? 'Earth · ' + question : question || topic,
@@ -1404,7 +1405,7 @@ function App() {
               Live demo of student memory with Geniffy. In <button onClick={() => route('class')}>My class</button>,
               add a test student, then type <b>Fractions</b> below. Answer wrong once, come back later, and Atlas
               starts from that mistake.
-              {prefs.ai === NEMOTRON_ID ? ' Nemotron plans new AI lessons, including these topics.' :
+              {prefs.ai === NEMOTRON_ID || prefs.ai === SUPER_ID ? ' Nemotron plans new AI lessons, including these topics.' :
                 account?.provider && ' Any other topic gets a lesson written by a free AI model.'}
             </p>
           )}
@@ -1470,7 +1471,7 @@ function App() {
                 <input type="checkbox" checked={permit} onChange={(e) => allow(e.target.checked)} />{' '}
                 {remote
                   ? 'Save this material privately with my lesson' + (live ? ' and share it with my tutor' : '')
-                  : 'Share this material with ' + (prefs.ai === NEMOTRON_ID ? 'NVIDIA' : account?.provider ?? 'ChatGPT') + ' for this lesson'}
+                  : 'Share this material with ' + (prefs.ai === NEMOTRON_ID || prefs.ai === SUPER_ID ? 'NVIDIA' : account?.provider ?? 'ChatGPT') + ' for this lesson'}
               </label>
             )}
             {material?.image && live && (
@@ -1544,7 +1545,7 @@ function App() {
               <CircleCheck />
               {live
                 ? account?.provider
-                  ? (prefs.ai === NEMOTRON_ID || account.provider === 'NVIDIA')
+                  ? (prefs.ai === NEMOTRON_ID || prefs.ai === SUPER_ID || account.provider === 'NVIDIA')
                     ? 'AI lessons · NVIDIA Nemotron'
                     : 'AI lessons · Free ' + account.provider + ' model'
                   : 'Using ChatGPT plan'
@@ -1831,7 +1832,7 @@ function App() {
               <p>
                 {account?.provider
                   ? account.nvidia && account.nvidia !== 'connect'
-                    ? 'Choose a model for new lessons and the next live turn. Nemotron 3 Ultra sends the lesson context to NVIDIA and may take longer on complex questions.'
+                    ? 'Choose a model for new lessons and the next live turn. Nemotron sends the lesson context to NVIDIA and may take longer on complex questions.'
                     : 'In this live demo a free open model on ' +
                       account.provider +
                       ' writes new AI lessons. Its daily allowance is shared by every visitor.'
