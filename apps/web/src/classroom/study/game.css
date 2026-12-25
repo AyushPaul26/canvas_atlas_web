@@ -1,0 +1,900 @@
+/* The quiz game: a living world on top, the question under it. */
+.game {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: auto;
+  background: #0c1022;
+  color: #f7f8fc;
+}
+.gameBar {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.6rem 1rem;
+}
+.gameBar button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.gameSteps {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+.gameSteps i {
+  flex: 1;
+  height: 9px;
+  border-radius: 9px;
+  background: #ffffff24;
+  transition: background 0.4s;
+}
+.gameSteps i.good {
+  background: #5fe0a0;
+}
+.gameSteps i.back {
+  background: #ffb45c;
+}
+.gameSteps i.now {
+  background: #ffffff80;
+}
+.gamePoints {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gamePoints svg {
+  color: #ffd36b;
+}
+.gameStage {
+  position: relative;
+  min-height: 210px;
+  overflow: hidden;
+}
+.gameStage > .world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gameBackdrop {
+  position: absolute;
+  inset: -30px;
+  filter: blur(18px) brightness(0.62);
+}
+.gameBackdrop .world {
+  width: 100%;
+  height: 100%;
+}
+.gameBackdrop .world * {
+  animation: none !important;
+}
+.gameTag {
+  margin: 0 auto 0.8rem;
+  max-width: 44rem;
+  font-size: 1.08rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  animation: gameUp 0.4s both;
+}
+.gameCombo {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  padding: 0.35rem 0.9rem;
+  border-radius: 99px;
+  background: #ffd36b;
+  color: #3a2500;
+  font-weight: 800;
+  animation: gamePop 0.5s both;
+}
+.gameFly {
+  position: fixed;
+  z-index: 5;
+  font-size: 2.6rem;
+  line-height: 1;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+.gameAsk {
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding: 1rem 1.2rem max(1.2rem, env(safe-area-inset-bottom));
+}
+.gameAsk h2 {
+  margin: 0.2rem 0 0.9rem;
+  font-size: clamp(1.25rem, 2.6vw, 1.7rem);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+.gameBadge {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto 0.5rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.8rem;
+  border-radius: 99px;
+  background: #ffb45c2e;
+  color: #ffcf94;
+  font-size: 0.88rem;
+}
+.gameBadge svg {
+  width: 1rem;
+  height: 1rem;
+}
+.gameCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.8rem;
+}
+.gameCards button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 96px;
+  padding: 0.8rem 0.9rem;
+  border: 2px solid #ffffff2e;
+  border-bottom-width: 5px;
+  border-radius: 20px;
+  background: #1a2142;
+  color: inherit;
+  font-size: 1.04rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  transition:
+    transform 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.gameCards button:hover:not(:disabled),
+.gameCards button:focus-visible {
+  transform: translateY(-4px);
+  border-color: #a7ccff;
+  background: #232c57;
+}
+.gameCards button:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.gameCards .icon {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.gameCards .done {
+  opacity: 0.35;
+}
+.gameSlots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+.gameSlots button,
+.gameSlots span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.3rem 0.8rem;
+  border: 2px dashed #ffffff38;
+  border-radius: 14px;
+  color: #a1abbf;
+}
+.gameSlots button {
+  border-style: solid;
+  border-color: #a7ccff;
+  background: #232c57;
+  color: inherit;
+}
+.gameTold {
+  display: grid;
+  gap: 0.7rem;
+  animation: gameUp 0.4s both;
+}
+.gameTold > p {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 16px;
+  background: #1a2142;
+  line-height: 1.45;
+}
+.gameTold b {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.86rem;
+}
+.gameTold .thought {
+  background: #4a1d2c;
+}
+.gameTold .thought b {
+  color: #ff9db0;
+}
+.gameTold .fact {
+  background: #14402f;
+}
+.gameTold .fact b {
+  color: #8df0bd;
+}
+.gameTold .kept {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  background: none;
+  color: #ffcf94;
+}
+.gameTold .kept.up {
+  color: #8df0bd;
+}
+.gameGo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+}
+.gameGo button {
+  min-height: 48px;
+}
+.gameWhy {
+  display: flex;
+  gap: 0.5rem;
+}
+.gameWhy input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid #ffffff38;
+  border-radius: 12px;
+  background: #0c1022;
+  color: inherit;
+  font: inherit;
+}
+.gameEnd {
+  text-align: center;
+}
+.gameStars {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.2rem 0 0.5rem;
+}
+.gameStars svg {
+  width: 3rem;
+  height: 3rem;
+  color: #ffffff30;
+}
+.gameStars svg.on {
+  color: #ffd36b;
+  fill: #ffd36b;
+  animation: gamePop 0.6s both;
+}
+.gameStars svg:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.gameStars svg:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.gameLists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.8rem;
+  margin: 1rem 0;
+  text-align: left;
+}
+.gameLists section {
+  padding: 0.8rem 1rem;
+  border-radius: 16px;
+  background: #1a2142;
+}
+.gameLists h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+.gameLists ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  line-height: 1.5;
+}
+.gameMade {
+  margin: 0.8rem 0 0;
+  color: #a1abbf;
+  font-size: 0.84rem;
+}
+.game .primary {
+  background: #f7f8fc;
+  color: #10152b;
+}
+.finishChoices button.gameChoice > svg:first-child {
+  color: var(--mint);
+}
+@media (max-height: 640px) {
+  .gameStage {
+    min-height: 150px;
+  }
+}
+@media (max-width: 560px) {
+  /* The whole scene across the screen, and the question close to the thumb. */
+  .game {
+    grid-template-rows: auto minmax(52.5vw, 1fr) auto;
+  }
+  .gameCards {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+  }
+  .gameCards button {
+    min-height: 84px;
+    padding: 0.6rem 0.5rem;
+    font-size: 0.97rem;
+  }
+  .gameCards.long {
+    grid-template-columns: 1fr;
+  }
+  .gameWhy {
+    flex-wrap: wrap;
+  }
+}
+@keyframes gameUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes gamePop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-18deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* What moves in every world. */
+.world g,
+.world path,
+.world rect,
+.world text {
+  transform-box: view-box;
+}
+.w-move {
+  transition: transform 1.3s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+.w-pop {
+  transition:
+    opacity 0.7s,
+    transform 1s;
+}
+.w-cloud {
+  animation: wDrift 26s ease-in-out infinite alternate;
+}
+.w-stars circle {
+  animation: wTwinkle 3.5s ease-in-out infinite;
+}
+.w-sun {
+  animation: wTurn 60s linear infinite;
+}
+.w-joy,
+.w-smoke,
+.w-storm,
+.w-spark,
+.w-rubble,
+.w-falling,
+.w-flat {
+  opacity: 0;
+}
+.happy .w-joy {
+  opacity: 1;
+}
+.happy .w-joy circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wRise 1.4s ease-out both;
+}
+.down .w-smoke {
+  opacity: 0.85;
+}
+.down .w-smoke circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wPuff 2.4s ease-out infinite;
+}
+.w-prize {
+  transform-box: fill-box !important;
+  transform-origin: 50% 100%;
+  animation: wBob 2.4s ease-in-out infinite;
+}
+.w-hero {
+  transform-box: fill-box !important;
+  transform-origin: 50% 100%;
+}
+.happy .w-hero {
+  animation: wJump 0.7s ease-out 2;
+}
+
+/* Plant */
+.w-plant {
+  transform-origin: 400px 362px;
+  transition:
+    transform 1.4s cubic-bezier(0.5, 0, 0.3, 1),
+    filter 1.2s;
+}
+.w-sway {
+  transform-origin: 400px 362px;
+  animation: wSway 5s ease-in-out infinite alternate;
+}
+.happy .w-sway {
+  animation: wDance 0.8s ease-in-out 2;
+}
+.down .w-plant {
+  transform: rotate(64deg) scaleY(0.86);
+  filter: sepia(0.9) saturate(0.55) hue-rotate(-18deg) brightness(0.72);
+}
+.down .w-leaf path {
+  transform: rotate(52deg);
+  transition: transform 1.2s;
+}
+.world-plant.down .w-sun {
+  opacity: 0.55;
+}
+
+/* Heart */
+.w-beat {
+  animation: wBeat var(--pace) ease-in-out infinite;
+  transition: filter 0.8s;
+}
+.down .w-beat {
+  animation: none;
+  transform: scale(0.88) rotate(8deg);
+  filter: grayscale(0.85) brightness(0.65);
+}
+.w-pulse {
+  stroke-dasharray: 26 74;
+  animation: wPulse 2.4s linear infinite;
+}
+.down .w-pulse {
+  opacity: 0;
+}
+.down .w-flat {
+  opacity: 1;
+}
+.w-cells g {
+  animation: wCells 6.5s linear infinite;
+}
+.down .w-cells g {
+  animation-play-state: paused;
+}
+
+/* Rocket */
+.w-flame {
+  transform-origin: 0 52px;
+  animation: wFlame 0.16s linear infinite alternate;
+}
+.world-rocket .w-smoke {
+  transform: translate(-10px, 10px);
+}
+.w-rocket {
+  transition: transform 1.2s cubic-bezier(0.5, 0, 0.6, 1);
+}
+.happy .w-flame {
+  animation: wBoost 0.14s linear infinite alternate;
+}
+.down .w-flame {
+  opacity: 0;
+}
+.down .w-rocket {
+  transform: translateY(34px) rotate(74deg);
+}
+
+/* Circuit */
+.w-current {
+  animation: wFlow var(--pace) linear infinite;
+}
+.w-glow {
+  transition:
+    r 1.2s,
+    opacity 0.5s;
+}
+.w-glass {
+  transition:
+    fill 0.6s,
+    fill-opacity 0.6s;
+}
+.happy .w-glow {
+  animation: wBlink 0.5s ease-in-out 3;
+}
+.down .w-current,
+.down .w-glow {
+  opacity: 0 !important;
+}
+.down .w-glass {
+  fill: #4b5470;
+}
+.down .w-spark {
+  opacity: 1;
+}
+.down .w-spark path {
+  animation: wBlink 0.35s linear 5;
+}
+
+/* Flask */
+.w-liquid {
+  transition: transform 1.3s;
+}
+.w-wave {
+  animation: wWave 3.2s linear infinite;
+}
+.w-bubbles circle {
+  animation: wBubble 3s ease-in infinite;
+}
+.w-flask {
+  transform-origin: 400px 350px;
+}
+.happy .w-flask {
+  animation: wDance 0.6s ease-in-out 2;
+}
+.down .w-flask {
+  animation: wShake 0.12s linear 9;
+}
+.down .w-wave {
+  fill: #37323f !important;
+}
+
+/* Bridge */
+.w-plank {
+  transition:
+    opacity 0.6s,
+    transform 0.6s;
+}
+.w-water path,
+.w-sea {
+  animation: wWave 5s linear infinite;
+}
+.w-sea.back {
+  animation-duration: 8s;
+  animation-direction: reverse;
+}
+.down .w-falling {
+  opacity: 1;
+  transform: translateY(130px) rotate(28deg);
+  transform-origin: 400px 268px;
+  transition: transform 1.1s cubic-bezier(0.6, 0, 1, 0.6);
+}
+.down .w-planks {
+  transform-origin: 180px 240px;
+  transform: rotate(7deg);
+  transition: transform 0.9s;
+}
+.world-bridge.down .w-hero {
+  animation: wWobble 0.35s ease-in-out infinite alternate;
+}
+
+/* Castle */
+.w-grow {
+  transition:
+    y 1.1s,
+    height 1.1s;
+}
+.w-flag {
+  transform-box: fill-box !important;
+  transform-origin: 0 50%;
+  animation: wFlag 1.4s ease-in-out infinite alternate;
+}
+.happy .w-tower {
+  animation: wStamp 0.5s ease-out 2;
+}
+.w-tower {
+  transition: transform 1s cubic-bezier(0.6, 0, 0.8, 0.5);
+}
+.down .w-tower:nth-of-type(4) {
+  transform: rotate(24deg) translateY(12px);
+}
+.down .w-rubble {
+  opacity: 1;
+}
+.down .w-rubble rect {
+  animation: wDrop 0.7s cubic-bezier(0.6, 0, 1, 0.6) both;
+}
+.down .w-flag {
+  opacity: 0;
+}
+
+/* Ship */
+.w-ship {
+  animation: wRock 3.4s ease-in-out infinite alternate;
+  transition: transform 1s;
+}
+.happy .w-sail {
+  animation: wBillow 0.7s ease-in-out 2 alternate;
+}
+.down .w-storm {
+  opacity: 1;
+  transition: opacity 0.4s;
+}
+.down .w-sunny {
+  opacity: 0;
+}
+.w-bolt {
+  animation: wBolt 1.1s linear infinite;
+}
+.down .w-ship {
+  animation: none;
+  transform: translateY(40px) rotate(-26deg);
+}
+.world-ship.down > rect,
+.world-ship.down .w-sea {
+  filter: brightness(0.6);
+}
+
+/* Planet */
+.w-turn {
+  animation: wGlobe 22s linear infinite;
+}
+.w-orbit {
+  animation: wTurn 18s linear infinite;
+}
+.w-ocean {
+  transition: fill 1s;
+}
+.down .w-ocean {
+  fill: #a2483a;
+}
+.down .w-land {
+  fill: #6e4334 !important;
+}
+.down .w-tree {
+  opacity: 0;
+}
+.down .w-air {
+  fill: #ff7b3d;
+}
+.happy .w-globe {
+  animation: wStamp 0.6s ease-out 2;
+}
+
+/* Quest */
+.w-stone {
+  transition: transform 1s;
+}
+.world-quest.down .w-stone.here {
+  transform: translateY(56px);
+}
+.world-quest.down .w-hero {
+  animation: wFall 1.2s ease-in both;
+}
+
+@keyframes wDrift {
+  to {
+    transform: translateX(60px);
+  }
+}
+@keyframes wTwinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes wTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wRise {
+  from {
+    opacity: 1;
+    transform: translateY(40px) scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-120px) scale(1.5);
+  }
+}
+@keyframes wPuff {
+  from {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-70px) scale(1.8);
+  }
+}
+@keyframes wBob {
+  50% {
+    transform: translateY(-7px);
+  }
+}
+@keyframes wJump {
+  40% {
+    transform: translateY(-46px) scale(1.06);
+  }
+}
+@keyframes wSway {
+  from {
+    transform: rotate(-2deg);
+  }
+  to {
+    transform: rotate(2.5deg);
+  }
+}
+@keyframes wDance {
+  25% {
+    transform: rotate(-7deg) scale(1.04);
+  }
+  75% {
+    transform: rotate(7deg) scale(1.04);
+  }
+}
+@keyframes wBeat {
+  0%,
+  45%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.1);
+  }
+  28% {
+    transform: scale(0.98);
+  }
+  35% {
+    transform: scale(1.05);
+  }
+}
+@keyframes wPulse {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: -74;
+  }
+}
+@keyframes wCells {
+  to {
+    transform: translateX(880px);
+  }
+}
+@keyframes wFlame {
+  from {
+    transform: scaleY(0.8);
+  }
+  to {
+    transform: scaleY(1.15);
+  }
+}
+@keyframes wBoost {
+  from {
+    transform: scaleY(1.5) scaleX(1.2);
+  }
+  to {
+    transform: scaleY(2) scaleX(1.3);
+  }
+}
+@keyframes wFlow {
+  to {
+    stroke-dashoffset: -52;
+  }
+}
+@keyframes wBlink {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes wWave {
+  to {
+    transform: translateX(-80px);
+  }
+}
+@keyframes wBubble {
+  to {
+    transform: translateY(-190px);
+    opacity: 0;
+  }
+}
+@keyframes wShake {
+  25% {
+    transform: translateX(-7px);
+  }
+  75% {
+    transform: translateX(7px);
+  }
+}
+@keyframes wWobble {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes wFlag {
+  from {
+    transform: skewY(-5deg);
+  }
+  to {
+    transform: skewY(6deg) scaleX(0.94);
+  }
+}
+@keyframes wStamp {
+  40% {
+    transform: scale(1.05);
+  }
+}
+@keyframes wDrop {
+  from {
+    transform: translateY(-170px);
+  }
+}
+@keyframes wRock {
+  from {
+    transform: rotate(-3.5deg) translateY(3px);
+  }
+  to {
+    transform: rotate(3.5deg) translateY(-4px);
+  }
+}
+@keyframes wBillow {
+  to {
+    transform: scaleX(1.35);
+  }
+}
+@keyframes wBolt {
+  0%,
+  72%,
+  84% {
+    opacity: 0;
+  }
+  76%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes wGlobe {
+  to {
+    transform: translateX(-252px);
+  }
+}
+@keyframes wFall {
+  30% {
+    transform: translateY(-34px) rotate(24deg);
+  }
+  to {
+    transform: translateY(74px) rotate(110deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world *,
+  .gameTag,
+  .gameCombo,
+  .gameTold,
+  .gameStars svg {
+    animation: none !important;
+    transition-duration: 0.01s !important;
+  }
+  .down .w-smoke,
+  .down .w-storm {
+    opacity: 0.8;
+  }
+  .w-joy,
+  .w-pulse {
+    opacity: 1;
+  }
+}

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { areas } from './visual-library.ts';
 import { goalSchema, commandSchema, tutorSchema } from './live-classroom.ts';
+import { keptGameSchema } from './game.ts';
+import { mistakeSchema, MOST_MISTAKES } from './mistakes.ts';
 import { keptStudySchema } from './study.ts';
 
 const short = z.string().trim().min(1).max(180);
@@ -128,6 +130,8 @@ export const lessonSchema = z
     workspaces: z.record(z.string(), workspaceSchema).optional(),
     /** The reel and notes last made from this lesson. */
     study: keptStudySchema.optional(),
+    /** The quiz game last made from this lesson. */
+    game: keptGameSchema.optional(),
     /** The class student (student memory) who took this lesson. Absent for the device's own learner. */
     learner: z.string().max(80).optional(),
   })
@@ -195,6 +199,8 @@ export const librarySchema = z
   .object({
     lessons: z.array(lessonSchema).max(40),
     prefs: prefsSchema,
+    /** What this device's own learner got wrong and why. A class student's list is in the class memory instead. */
+    mistakes: z.array(mistakeSchema).max(MOST_MISTAKES).optional(),
     format: z.number().int().positive().optional(),
   })
   .refine((d) => new Set(d.lessons.map((l) => l.id)).size === d.lessons.length, 'Duplicate lesson ID');
@@ -205,7 +211,12 @@ export type Library = z.infer<typeof librarySchema>;
  * `newer` means the library was written by a later version, so saving here could lose its data.
  */
 export function salvageLibrary(raw: unknown, fallback: () => Library) {
-  const data = (raw && typeof raw === 'object' ? raw : {}) as { lessons?: unknown; prefs?: unknown; format?: unknown };
+  const data = (raw && typeof raw === 'object' ? raw : {}) as {
+    lessons?: unknown;
+    prefs?: unknown;
+    mistakes?: unknown;
+    format?: unknown;
+  };
   const newer = typeof data.format === 'number' && data.format > LIBRARY_FORMAT;
   const whole = librarySchema.safeParse(raw);
   if (whole.success) return { library: whole.data, setAside: [] as unknown[], newer };
@@ -237,7 +248,14 @@ export function salvageLibrary(raw: unknown, fallback: () => Library) {
     lessons.splice(lessons.indexOf(oldest), 1);
     setAside.push(oldest);
   }
-  return { library: librarySchema.parse({ lessons, prefs }), setAside, newer };
+  const mistakes = (Array.isArray(data.mistakes) ? data.mistakes : [])
+    .flatMap((m) => mistakeSchema.safeParse(m).data ?? [])
+    .slice(0, MOST_MISTAKES);
+  return {
+    library: librarySchema.parse({ lessons, prefs, ...(mistakes.length ? { mistakes } : {}) }),
+    setAside,
+    newer,
+  };
 }
 export type Account = {
   id: string;
@@ -267,7 +285,7 @@ export type Access = {
 };
 export const aiRequest = z
   .object({
-    task: z.enum(['plan', 'ask', 'read', 'outline', 'turn', 'study']),
+    task: z.enum(['plan', 'ask', 'read', 'outline', 'turn', 'study', 'game']),
     command: commandSchema.optional(),
     model: z.string().max(96),
     prompt: z.string().min(1).max(1600),

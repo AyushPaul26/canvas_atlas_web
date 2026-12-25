@@ -127,11 +127,21 @@ await this.backend.space(batchSpace(this.state.batch.id)).addFile(data, filename
 
 The teacher's batch table is added up on the server from each student's record, because Geniffy answers for one space at a time.
 
+## The quiz game and the mistake map
+
+Every lesson ends with a quiz game. Each wrong option carries the belief behind it, so a wrong pick is saved as a misconception, not only as a lost point (`practice()` in [`classroom.ts`](apps/api/src/memory/classroom.ts), rules in [`mistakes.ts`](packages/teacher/src/live/mistakes.ts)).
+
+- **Retrieve:** the briefing for the student's own topic, and the open mistakes closest to it, go to the AI before it plans a lesson, teaches a turn or writes a game. The first questions are aimed at those mistakes.
+- **Retire:** two right answers in a row to questions aimed at a mistake call `correct()`. A right answer just after the explanation was shown does not count.
+- **See:** **My mistake map** draws the student's topics, ideas and mistakes as a knowledge graph, with the ones to fix, improving and mastered.
+
+Without a chosen student the same list is kept in the browser's own library and nothing is sent to Geniffy.
+
 ## Used safely
 
 - **The key stays on the server.** It is read only from `GENIFFY_API_KEY`, and only `backend.ts` uses it. It is never sent to the browser and never written to a log. `.env` is git-ignored.
 - **Test data only.** Geniffy's policy does not allow data from under-18s, so the demo uses test students such as "Riya (test)".
-- **The AI's replies are never saved.** Only what the student said and what the rules checked goes into memory.
+- **What the AI adds is limited.** The teacher's explanations are never saved. In topics the maths rules cannot grade, the AI names the wrong idea behind an answer and what is true instead (one sentence each); those two sentences are saved with the student's own words.
 - **Memory never blocks teaching.** A failed call is logged with Geniffy's `X-Request-ID`, the student sees "Memory is unavailable right now", and the lesson continues.
 - **Limits protect the free allowance** in the public demo: 6 students per class, 250 saved answers per class a day, 600 saves a day in all.
 
@@ -147,5 +157,5 @@ On the live demo: add a test student in **My class**, type **Fractions**, answer
 ## Limits
 
 - Lessons are in English for now.
-- Named misconceptions cover adding fractions and square roots.
+- Rules name the misconceptions in adding fractions and square roots. In every other topic the AI names them, so a wording can be imprecise; two right answers in a row still retire it.
 - A demo class belongs to one browser (a cookie), not to an account.

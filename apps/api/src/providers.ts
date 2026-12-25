@@ -7,11 +7,14 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { aiRequest, planSchema, voiceSchema } from '../../../packages/protocol/src/classroom.ts';
 import { validateGnaniVoice } from '../../../packages/protocol/src/gnani-speech.ts';
+import { gameSchema } from '../../../packages/protocol/src/game.ts';
+import { checkMistake, gameInstructions, mistakeInstructions } from './teaching/mistakes.ts';
 import { studySchema } from '../../../packages/protocol/src/study.ts';
 import { dropNulls, repairReply } from '../../../packages/teacher/src/live/scene-repair.ts';
 import { chosenArea, planVisuals } from '../../../packages/teacher/src/live/plan-visuals.ts';
 import { sceneInstructions, scenesRequested } from './teaching/scene-instructions.ts';
 import type { Area } from '../../../packages/protocol/src/visual-library.ts';
+import { tidyGame } from './teaching/tidy-game.ts';
 import { turnFormat } from './teaching/turn-format.ts';
 import { ClientError, hash } from './repository.ts';
 
@@ -217,6 +220,8 @@ export function lessonInstructions(task: z.infer<typeof aiRequest>['task'], memo
         ? turn
         : task === 'study'
           ? studyInstructions
+          : task === 'game'
+          ? gameInstructions
           : task === 'read'
             ? 'Transcribe the handwritten work exactly without solving or grading. Mark uncertain symbols with [?].'
             : task === 'ask'
@@ -264,7 +269,7 @@ export async function generateLesson(
   const scenes = input.task === 'turn' && scenesRequested(input.context);
   const strict = scenes && strictTurns;
   const area = chosenArea(input.context);
-  const instruct = lessonInstructions(input.task, memory, area) + (scenes ? '\n\n' + sceneInstructions(area) : '');
+  const instruct = lessonInstructions(input.task, memory, area) + mistakeInstructions(input) + (scenes ? '\n\n' + sceneInstructions(area) : '');
   const content: Record<string, string>[] = [{ type: 'input_text', text: lessonInput(input) }];
   if (input.image) content.push({ type: 'input_image', image_url: input.image });
   const resp = await fetch(endpoint, {
@@ -349,7 +354,7 @@ export function finishLesson(
       const plain = !written.drawing?.length && !written.marks?.length;
       const planned =
         scenesRequested(input.context) && (c.event.kind === 'start' || (plain && !!c.frame.reply?.scene?.model)) ? c.goal.visual : undefined;
-      return { reply: decide(c.goal, c.frame, c.event, responseSchema.parse(repairReply(written, planned))), modelUse };
+      return { reply: decide(c.goal, c.frame, c.event, responseSchema.parse(repairReply(checkMistake(written), planned))), modelUse };
     } catch {
       throw new ClientError('The tutor returned an invalid teaching action. Your work is intact. Try again.', 502);
     }
@@ -361,6 +366,15 @@ export function finishLesson(
       return { study: studySchema.parse(value), modelUse };
     } catch {
       throw new ClientError('The notes could not be written. Try again.', 502);
+    }
+  }
+  if (input.task === 'game') {
+    report?.('checking');
+    try {
+      const value = dropNulls(JSON.parse(text.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, '')));
+      return { game: gameSchema.parse(tidyGame(value)), modelUse };
+    } catch {
+      throw new ClientError('The game could not be written. Try again.', 502);
     }
   }
   if (input.task !== 'plan') return { text: text.trim().slice(0, 1800) };

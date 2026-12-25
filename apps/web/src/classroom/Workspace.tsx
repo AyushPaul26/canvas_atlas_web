@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock3,
   Film,
+  Gamepad2,
   Minus,
   Palette,
   Paperclip,
@@ -40,6 +41,7 @@ export function Roadmap({
   edit,
   go,
   source,
+  before,
 }: {
   item: Lesson;
   edit: (l: Lesson) => void;
@@ -48,6 +50,8 @@ export function Roadmap({
   voice: Voice;
   openVoice: () => void;
   modelPicker?: React.ReactNode;
+  /** Shown with the start button: the past mistakes this lesson will work on. */
+  before?: React.ReactNode;
 }) {
   const [editing, toggle] = useState(false);
   const p = item.plan;
@@ -114,6 +118,7 @@ export function Roadmap({
             {editing ? 'Done editing' : 'Edit roadmap'} {editing ? <Check /> : <Pencil />}
           </button>
         </div>
+        {before}
         {shown && <VisualPreview name={shown} />}
         <div className="subline">
           {item.tutor
@@ -502,8 +507,8 @@ export function Recap({
   save: () => void;
   saved: boolean;
   source: () => void;
-  /** Makes the sixty second reel or the colourful notes for this lesson. */
-  study?: (kind: 'reel' | 'notes') => void;
+  /** Makes the sixty second reel, the colourful notes or the quiz game for this lesson. */
+  study?: (kind: 'reel' | 'notes' | 'game') => void;
 }) {
   const results = item.plan.steps.map((s) => item.attempts[s.id]?.find((a) => a.correct));
   const [ink, include] = useState(false);
@@ -526,6 +531,10 @@ export function Recap({
             <button className="primary" onClick={() => study('notes')}>
               <Palette />
               Colourful notes
+            </button>
+            <button className="primary" onClick={() => study('game')}>
+              <Gamepad2 />
+              Quiz game
             </button>
           </div>
         )}

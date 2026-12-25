@@ -20,7 +20,8 @@ import { mark } from '../timing';
 import { modelId } from './ModelPicker';
 import { clipText, request, RequestError, speak, type TurnPhase } from '../store';
 import { prefetchSpeech } from '../speech';
-import { remember } from '../memory/classApi';
+import { forTutor, repairsMistake } from '../../../../../packages/teacher/src/live/mistakes';
+import { mistakesAbout, mistakesNow, saveAnswer, savePractice } from '../memory/book';
 import type { PlayerProps } from '../Player';
 
 export function useTeacher({ item, update, account, prefs }: PlayerProps) {
@@ -314,11 +315,14 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
             success: f.success,
           },
         });
+        const remembered = mistakesAbout([s.goal!.title, s.goal!.objective, l.plan.title, l.prompt].join(' '), 3);
         const context = {
           // First, so the server can read it even when a long context is cut: this board shows scenes.
           richBoard: flag('richBoard') || undefined,
           // The subject comes next, so the server sends only that subject's visuals.
           area: l.area,
+          // Next, also before anything long: what this learner got wrong before that matters for this step.
+          mistakes: remembered.length ? forTutor(remembered) : undefined,
           topic: l.prompt,
           language: prefs.language,
           level: prefs.level,
@@ -393,13 +397,38 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       const aside = isAside(event);
       let next = commit(current.current, event, reply, modelUse);
       // Student memory: every answer is saved with the student's own words; the server finds the misconception.
-      if (event.kind === 'answer')
-        void remember({
+      const open = ['open', 'earth'].includes(s.goal!.kind);
+      if (event.kind === 'answer' && open && modelUse && ['retry', 'correct'].includes(reply.verdict)) {
+        // An open question: the teacher names the belief behind a wrong answer, or the past mistake it was about.
+        const known = mistakesNow().filter((m) => m.status === 'open');
+        const asked = f.reply?.question || s.goal!.objective;
+        // Not every model says so: a right answer in the words that were missing before is recognised here too.
+        const target =
+          known.find((m) => m.id === reply.recalled) ??
+          (reply.verdict === 'correct'
+            ? mistakesAbout([l.plan.title, asked].join(' '), 3).find((m) => repairsMistake(m, asked, event.text))
+            : undefined);
+        void savePractice({
+          topic: l.plan.title,
+          concept: reply.mistake?.concept ?? target?.concept ?? s.goal!.title,
+          question: asked,
+          said: event.text,
+          correct: reply.verdict === 'correct',
+          // Right only after a repair or a hint in this step: good, but not yet proof.
+          assisted: f.repairs > 0 || f.helped,
+          belief: reply.mistake?.believed,
+          fix: reply.mistake?.fix,
+          target: target?.id,
+        });
+      } else if (event.kind === 'answer')
+        void saveAnswer({
           goal: s.goal!,
           question: f.reply?.question,
           answer: event.text,
           verdict: reply.verdict,
           variable: f.variable,
+          topic: l.plan.title,
+          assisted: f.repairs > 0 || f.helped,
         });
       if (!aside) offset.current = 0;
       else setAsideCue(0);

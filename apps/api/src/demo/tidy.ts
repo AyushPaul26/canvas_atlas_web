@@ -238,5 +238,8 @@ export function tidyTurn(raw: unknown, planned?: string | null): unknown {
     verdict: VERDICTS.includes(raw.verdict as string) ? raw.verdict : 'unassessed',
     why: text(raw.why, 300) ?? raw.why,
     assisted: raw.assisted === true,
+    // Checked whole or dropped by checkMistake (teaching/mistakes.ts).
+    ...(raw.mistake ? { mistake: raw.mistake } : {}),
+    ...(raw.recalled ? { recalled: raw.recalled } : {}),
   };
 }

@@ -98,6 +98,17 @@ export const responseSchema = z
     verdict: z.enum(['unassessed', 'unclear', 'retry', 'correct']),
     why: phrase,
     assisted: z.boolean().default(false),
+    /** After a wrong answer to an open question: the belief behind it, for the student's list of mistakes. */
+    mistake: z
+      .object({
+        concept: z.string().trim().min(1).max(120),
+        believed: z.string().trim().min(1).max(240),
+        fix: z.string().trim().min(1).max(240),
+      })
+      .strict()
+      .optional(),
+    /** The id of the remembered mistake this turn's answer was about, right or wrong. */
+    recalled: z.string().max(64).optional(),
   })
   .strict()
   .superRefine((r, c) => {

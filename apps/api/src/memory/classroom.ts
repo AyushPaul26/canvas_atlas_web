@@ -27,15 +27,16 @@ import {
   topicOf,
   type MisconceptionId,
 } from '../../../../packages/teacher/src/live/misconceptions.ts';
-import { MemoryError, type MemoryBackend } from './backend.ts';
+import { mistakeSchema, MOST_MISTAKES, practiceSchema, type Mistake, type Practice } from '../../../../packages/protocol/src/mistakes.ts';
+import { keywords, MASTERY_STREAK, practise, RULE_MISTAKES, showsMistake } from '../../../../packages/teacher/src/live/mistakes.ts';
+import { MemoryError, type MemoryBackend, type Labels } from './backend.ts';
 import { fileStore, type ClassStore } from './store.ts';
 
 /** A class limit was reached. The public demo uses limits so visitors cannot use up the free memory allowance. */
 export class LimitError extends Error {}
 export type Limits = { students: number; attemptsPerDay: number };
 
-/** Right answers in a row that retire a misconception. */
-export const MASTERY_STREAK = 2;
+export { MASTERY_STREAK };
 const NOTHING_YET = 'Nothing is known about this student yet.';
 
 const record = z.object({
@@ -53,6 +54,14 @@ const record = z.object({
   correction: z.enum(['pending', 'done', 'failed']).optional(),
 });
 type Rec = z.infer<typeof record>;
+/** A mistake in any topic, with where Geniffy holds it. */
+const held = mistakeSchema.extend({
+  sourceId: z.string().max(200).optional(),
+  correction: z.enum(['pending', 'done', 'failed']).optional(),
+});
+type Held = z.infer<typeof held>;
+/** Mistakes that the maths rules name are kept in `records`; in a student's list their ids start with this. */
+const RULE = 'rule:';
 const student = z.object({
   id: z.string().regex(/^[a-f0-9]{12}$/),
   name: z.string().min(1).max(40),
@@ -67,6 +76,8 @@ const stateSchema = z.object({
   }),
   students: z.array(student).max(200),
   records: z.record(z.string(), z.record(z.string(), record)),
+  /** Mistakes in every other topic, by student. */
+  mistakes: z.record(z.string(), z.array(held).max(MOST_MISTAKES)).default({}),
   /** Answers saved today, for the daily limit. */
   usage: z.object({ day: z.string(), attempts: z.number().int().nonnegative() }).optional(),
 });
@@ -127,6 +138,7 @@ export class ClassMemory {
         batch: { id: options.id ?? randomBytes(6).toString('hex'), name: options.name ?? 'Demo batch' },
         students: [],
         records: {},
+        mistakes: {},
       };
       await memory.save();
     }
@@ -146,6 +158,7 @@ export class ClassMemory {
       if (this.state.batch.syllabus) await this.backend.forget(batchSpace(this.state.batch.id));
       this.state.students = [];
       this.state.records = {};
+      this.state.mistakes = {};
     });
   }
   /** One change at a time, so two quick answers never overwrite each other's counts. */
@@ -175,15 +188,17 @@ export class ClassMemory {
       await this.backend.forget(studentSpace(id));
       this.state.students = this.state.students.filter((s) => s.id !== id);
       delete this.state.records[id];
+      delete this.state.mistakes[id];
       await this.save();
       return true;
     });
   }
 
   /** Opening a session: the student's briefing for the topic, and the open misconception to start from. */
-  async session(id: string, topic: string) {
+  async session(id: string, topic: string, about = topic) {
     const memory = this.backend.space(studentSpace(id));
-    const briefing = (await memory.briefing(topic + ': mistakes, misconceptions and progress')) || NOTHING_YET;
+    // Asked with the student's own topic, so Geniffy retrieves what matters for it.
+    const briefing = (await memory.briefing(about + ': mistakes, misconceptions and progress')) || NOTHING_YET;
     const open = Object.entries(this.state.records[id] ?? {})
       .filter(([m, r]) => r.status === 'open' && isMisconception(m) && MISCONCEPTIONS[m].topic === topic)
       .sort(([, a], [, b]) => b.last.localeCompare(a.last));
@@ -223,10 +238,7 @@ export class ClassMemory {
       const goal = goalSchema.parse(input.goal);
       const at = input.at ?? new Date();
       const date = day(at);
-      const usage = this.state.usage?.day === date ? this.state.usage : { day: date, attempts: 0 };
-      if (usage.attempts >= this.limits.attemptsPerDay)
-        throw new LimitError('This class has saved its answers for today. Memory starts again tomorrow.');
-      this.state.usage = { day: date, attempts: usage.attempts + 1 };
+      this.count(date);
       const topic = topicOf(goal);
       const answer = quote(input.answer);
       const frame = { variable: input.variable ?? 0 };
@@ -318,7 +330,7 @@ export class ClassMemory {
             r.correction = 'pending';
             mastered.push(m);
             const value = goal.kind === 'fraction' ? statedFraction(answer) : undefined;
-            this.track(this.retire(id, m, r, problem && value ? problem + ' = ' + show(value) : answer, date));
+            this.track(this.retireRule(id, m, r, problem && value ? problem + ' = ' + show(value) : answer, date));
           }
         }
       }
@@ -338,34 +350,214 @@ export class ClassMemory {
     this.pending.add(work);
     void work.finally(() => this.pending.delete(work));
   }
+  /** One more answer saved today, within the class's daily limit. */
+  private count(date: string) {
+    const usage = this.state.usage?.day === date ? this.state.usage : { day: date, attempts: 0 };
+    if (usage.attempts >= this.limits.attemptsPerDay)
+      throw new LimitError('This class has saved its answers for today. Memory starts again tomorrow.');
+    this.state.usage = { day: date, attempts: usage.attempts + 1 };
+  }
+
+  /** Everything this student got wrong and why, open and mastered, in every topic. */
+  mistakes(id: string): Mistake[] {
+    const ruled = Object.entries(this.state.records[id] ?? {}).flatMap(([m, r]) =>
+      isMisconception(m)
+        ? {
+            id: RULE + m,
+            ...RULE_MISTAKES[m],
+            status: r.status,
+            first: r.first,
+            last: r.last,
+            ...(r.mastered ? { mastered: r.mastered } : {}),
+            wrong: r.wrong,
+            streak: r.streak,
+            ...(r.problem ? { asked: 'What is ' + r.problem + '?' } : {}),
+            ...(r.said ? { said: r.said } : {}),
+          }
+        : [],
+    );
+    const others = (this.state.mistakes[id] ?? []).map(({ sourceId: _, correction: __, ...m }) => m);
+    return [...ruled, ...others].sort((a, b) => b.last.localeCompare(a.last));
+  }
+
+  /**
+   * Saves one answer from the quiz game, a warm-up or an open question: with the belief behind a wrong one, and one
+   * step closer to mastery for a right one aimed at a remembered mistake.
+   */
+  practice(id: string, given: Practice, at = new Date()) {
+    return this.serial(async () => {
+      if (!this.student(id)) throw new MemoryError('Choose a student first.');
+      const p = practiceSchema.parse(given);
+      const date = day(at);
+      this.count(date);
+      const memory = this.backend.space(studentSpace(id));
+      // Aimed at a mistake the maths rules name, or a wrong answer that shows one: it belongs in that record.
+      const aimed = p.target?.startsWith(RULE) ? p.target.slice(RULE.length) : '';
+      const rule =
+        isMisconception(aimed) && (p.correct || showsMistake(RULE_MISTAKES[aimed], p))
+        ? aimed
+        : p.correct
+          ? undefined
+          : Object.entries(RULE_MISTAKES).find(([, m]) => m.belief === p.belief)?.[0];
+      const answer = quote(p.said);
+      const records = (this.state.records[id] ??= {});
+      const first = !!rule && isMisconception(rule) && !records[rule] && !p.correct;
+      if (first) records[rule] = { status: 'open', first: date, last: date, wrong: 0, streak: 0, said: answer };
+      const ruled = rule && isMisconception(rule) ? records[rule] : undefined;
+      const known = this.state.mistakes[id] ?? [];
+      // An id nobody remembers (a model made it up) aims at nothing.
+      const target = known.some((m) => m.id === p.target) ? p.target : undefined;
+      const done = ruled
+        ? undefined
+        : practise<Held>(known, { ...p, target }, date, () => randomBytes(6).toString('hex'));
+      await memory.add({
+        title: 'Attempt · ' + quote(p.topic, 80) + ' · ' + date,
+        saidAt: at.toISOString(),
+        labels: { kind: 'attempt', topic: 'open', result: p.correct ? 'correct' : 'retry' },
+        // History only, as in attempt(): what the student believes lives in its own note, which can be corrected.
+        text:
+          'On ' +
+          date +
+          ' the student practised ' +
+          p.topic +
+          ' (' +
+          p.concept +
+          '). Question: ' +
+          p.question +
+          ' The student answered: "' +
+          answer +
+          '". The answer was ' +
+          (p.correct ? 'correct' : 'not correct') +
+          (p.assisted ? ', after the explanation had been shown.' : '.'),
+      });
+      let mastered = false,
+        mistake: Mistake | undefined,
+        outcome = done?.outcome ?? 'none';
+      if (ruled && rule && isMisconception(rule)) {
+        if (!p.correct) {
+          if (first || ruled.status === 'mastered')
+            ruled.sourceId = (await memory.add(this.note(rule, RULE_MISTAKES[rule], date, at))).id;
+          ruled.status = 'open';
+          delete ruled.mastered;
+          delete ruled.correction;
+          ruled.wrong++;
+          ruled.streak = 0;
+          ruled.last = date;
+          outcome = first ? 'new' : 'again';
+        } else if (ruled.status === 'open' && !p.assisted) {
+          ruled.streak++;
+          ruled.last = date;
+          mastered = ruled.streak >= MASTERY_STREAK;
+          outcome = mastered ? 'mastered' : 'progress';
+          if (mastered) {
+            ruled.status = 'mastered';
+            ruled.mastered = date;
+            ruled.correction = 'pending';
+            this.track(this.retireRule(id, rule, ruled, answer, date));
+          }
+        }
+        mistake = this.mistakes(id).find((m) => m.id === RULE + rule);
+      } else if (done) {
+        const was = known.find((m) => m.id === done.mistake?.id);
+        const now = done.mistake;
+        this.state.mistakes[id] = done.list;
+        if (now && (outcome === 'new' || (outcome === 'again' && was?.status === 'mastered'))) {
+          const { id: sourceId } = await memory.add(this.note(now.id, now, date, at));
+          this.state.mistakes[id] = done.list.map((m) => (m.id === now.id ? { ...m, sourceId, correction: undefined } : m));
+        }
+        if (now && outcome === 'mastered') {
+          mastered = true;
+          this.state.mistakes[id] = done.list.map((m) => (m.id === now.id ? { ...m, correction: 'pending' as const } : m));
+          this.track(
+            this.retire(
+              id,
+              { kind: 'misconception', misconception: now.id },
+              now.sourceId,
+              'no longer believes that “' + now.belief + '” They know that: ' + now.fix,
+              now.concept,
+              answer,
+              date,
+              (outcome) => {
+                const m = this.state.mistakes[id]?.find((x) => x.id === now.id);
+                if (m?.status === 'mastered') m.correction = outcome;
+              },
+            ),
+          );
+        }
+        mistake = this.mistakes(id).find((m) => m.id === now?.id);
+      }
+      await this.save();
+      return { outcome, mistake, mastered };
+    });
+  }
+  /** The note that holds one mistake. Correcting this one note is enough to stop it coming back. */
+  private note(id: string, m: Pick<Mistake, 'topic' | 'concept' | 'belief' | 'fix'>, date: string, at: Date) {
+    return {
+      title: 'Misconception · ' + quote(m.concept, 80),
+      saidAt: at.toISOString(),
+      labels: { kind: 'misconception', misconception: id },
+      text:
+        'Open misconception in ' +
+        m.topic +
+        ' (' +
+        m.concept +
+        '), seen on ' +
+        date +
+        ': the student believes that “' +
+        m.belief +
+        '” What is true: ' +
+        m.fix,
+    };
+  }
+  private retireRule(id: string, m: MisconceptionId, r: Rec, example: string, date: string) {
+    return this.retire(
+      id,
+      { kind: 'misconception', misconception: m },
+      r.sourceId,
+      'no longer ' + MISCONCEPTIONS[m].note + '.',
+      MISCONCEPTIONS[m].label,
+      example,
+      date,
+      (outcome) => {
+        const now = this.state.records[id]?.[m];
+        if (now?.status === 'mastered') now.correction = outcome;
+      },
+    );
+  }
   /**
    * Corrects the misconception's memories to say it is mastered. Geniffy keeps the earlier note in the memory's
    * history and never uses it again, so briefings stop bringing the mistake back. Runs after the answer is saved,
    * because the note may still be being learned.
    */
-  private async retire(id: string, m: MisconceptionId, r: Rec, example: string, date: string) {
+  private async retire(
+    id: string,
+    labels: Labels,
+    sourceId: string | undefined,
+    nowKnown: string,
+    title: string,
+    example: string,
+    date: string,
+    settle: (outcome: 'done' | 'failed') => void,
+  ) {
     const memory = this.backend.space(studentSpace(id));
     const text =
       'Mastered on ' +
       date +
-      ': the student no longer ' +
-      MISCONCEPTIONS[m].note +
-      '. They answered ' +
+      ': the student ' +
+      nowKnown +
+      ' They answered ' +
       MASTERY_STREAK +
       ' questions correctly in a row, for example ' +
       example +
       '.';
+    const learned = async () => (await memory.list(labels)).filter((x) => x.status !== 'corrected');
     let outcome: 'done' | 'failed' = 'failed';
     try {
       if (!this.student(id)) return;
-      let current = (await memory.list({ kind: 'misconception', misconception: m })).filter(
-        (x) => x.status !== 'corrected',
-      );
-      if (!current.length && r.sourceId) {
-        await memory.wait(r.sourceId, 30000);
-        current = (await memory.list({ kind: 'misconception', misconception: m })).filter(
-          (x) => x.status !== 'corrected',
-        );
+      let current = await learned();
+      if (!current.length && sourceId) {
+        await memory.wait(sourceId, 30000);
+        current = await learned();
       }
       if (current.length) {
         // Every memory learned from the misconception note is corrected, and the corrections are learned before
@@ -375,11 +567,7 @@ export class ClassMemory {
         await Promise.all(corrections.map((c) => memory.wait(c.sourceId, 30000).catch(() => undefined)));
       } else {
         // Nothing was learned from the note to correct, so the mastery is saved as a note of its own.
-        await memory.add({
-          title: 'Mastered · ' + MISCONCEPTIONS[m].label,
-          labels: { kind: 'mastery', misconception: m },
-          text,
-        });
+        await memory.add({ title: 'Mastered · ' + title, labels: { ...labels, kind: 'mastery' }, text });
       }
       outcome = 'done';
     } catch (e) {
@@ -392,51 +580,55 @@ export class ClassMemory {
         await this.backend.forget(studentSpace(id)).catch(() => undefined);
         return;
       }
-      const now = this.state.records[id]?.[m];
-      if (now && now.status === 'mastered') {
-        now.correction = outcome;
-        await this.save();
-      }
+      settle(outcome);
+      await this.save();
     });
   }
 
   /** The teacher's view: every student, and the most common misconceptions across the batch. */
   overview() {
-    const counts = new Map<MisconceptionId, { open: string[]; mastered: string[] }>();
+    type Group = { id: string; label: string; topic: string; open: string[]; mastered: string[] };
+    const groups = new Map<string, Group>();
+    // A mistake the rules name is one group. In other topics the AI words each belief anew, so students are grouped
+    // by the idea they got wrong, under the first wording.
+    const count = (key: string, name: string, status: Mistake['status'], first: Omit<Group, 'open' | 'mastered'>) => {
+      const g = groups.get(key) ?? { ...first, open: [], mastered: [] };
+      groups.set(key, g);
+      if (g.open.includes(name)) return;
+      if (status === 'open') g.mastered = g.mastered.filter((n) => n !== name);
+      if (!g[status].includes(name)) g[status].push(name);
+    };
     const students = this.state.students.map((s) => {
-      const records = Object.entries(this.state.records[s.id] ?? {}).filter(([m]) => isMisconception(m)) as [
-        MisconceptionId,
-        Rec,
-      ][];
-      for (const [m, r] of records) {
-        const c = counts.get(m) ?? { open: [], mastered: [] };
-        c[r.status === 'open' ? 'open' : 'mastered'].push(s.name);
-        counts.set(m, c);
+      const list: (Omit<Held, 'topic' | 'concept' | 'belief' | 'fix'> & { label: string })[] = [];
+      for (const [m, r] of Object.entries(this.state.records[s.id] ?? {})) {
+        if (!isMisconception(m)) continue;
+        const { label, topic } = MISCONCEPTIONS[m];
+        list.push({ ...r, id: m, label });
+        count(m, s.name, r.status, { id: m, label, topic });
+      }
+      for (const m of this.state.mistakes[s.id] ?? []) {
+        const label = m.concept + ': “' + m.belief + '”';
+        list.push({ ...m, label });
+        const key = [...keywords(m.concept)].sort().join(' ') || m.id;
+        count(key, s.name, m.status, { id: m.id, label, topic: m.topic });
       }
       return {
         id: s.id,
         name: s.name,
-        open: records
-          .filter(([, r]) => r.status === 'open')
-          .map(([m, r]) => ({
-            id: m,
-            label: MISCONCEPTIONS[m].label,
-            since: r.first,
-            wrong: r.wrong,
-            streak: r.streak,
-          })),
-        mastered: records
-          .filter(([, r]) => r.status === 'mastered')
-          .map(([m, r]) => ({ id: m, label: MISCONCEPTIONS[m].label, on: r.mastered, correction: r.correction })),
+        open: list
+          .filter((m) => m.status === 'open')
+          .map((m) => ({ id: m.id, label: m.label, since: m.first, wrong: m.wrong, streak: m.streak })),
+        mastered: list
+          .filter((m) => m.status === 'mastered')
+          .map((m) => ({ id: m.id, label: m.label, on: m.mastered, correction: m.correction })),
       };
     });
-    const common = [...counts.entries()]
-      .map(([m, c]) => ({ id: m, label: MISCONCEPTIONS[m].label, topic: MISCONCEPTIONS[m].topic, ...c }))
-      .sort((a, b) => b.open.length - a.open.length || b.mastered.length - a.mastered.length);
     return {
       batch: { name: this.state.batch.name, syllabus: this.state.batch.syllabus?.name },
       students,
-      common,
+      common: [...groups.values()].sort(
+        (a, b) => b.open.length - a.open.length || b.mastered.length - a.mastered.length,
+      ),
       mastery: MASTERY_STREAK,
     };
   }

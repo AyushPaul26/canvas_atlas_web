@@ -9,6 +9,7 @@ import {
   ChevronDown,
   CircleCheck,
   Film,
+  Gamepad2,
   History,
   LoaderCircle,
   Menu,
@@ -67,9 +68,17 @@ import { PhotoCrop } from './PhotoCrop';
 import { clearLocalSpeech, connectLocalVoice, hasKokoro, localDefault, setLocalKey } from './speech';
 import { ClassPage } from './memory/ClassPage';
 import { LearnerChip } from './memory/MemoryCard';
-import { learner, loadClass, ownLessons, recallFor, showSession, useMemory } from './memory/classApi';
+import { learner, loadClass, newLessonNotes, ownLessons, recallFor, showSession, useMemory } from './memory/classApi';
 import { studySchema, type KeptStudy } from '../../../../packages/protocol/src/study';
 import { lessonStudy, mixQuiz, studyContext, studyKey } from './study/pack';
+import type { Game, KeptGame } from '../../../../packages/protocol/src/game';
+import { gameSchema } from '../../../../packages/protocol/src/game';
+import type { Mistake } from '../../../../packages/protocol/src/mistakes';
+import { forTutor, relevant } from '../../../../packages/teacher/src/live/mistakes';
+import { bindLibrary, mistakesAbout } from './memory/book';
+import { MistakeChip, MistakeMap, PastMistakes } from './memory/MistakeMap';
+import { gameContext, gameKey, lessonGame, mixGame, warmUp } from './study/game';
+import { Quiz, type AskAbout } from './study/Quiz';
 import { Reel } from './study/Reel';
 import { Notes } from './study/Notes';
 import './style.css';
@@ -80,9 +89,12 @@ const links = [
   ['home', 'Start teaching'],
   ['library', 'My lessons'],
   ['syllabus', 'Syllabus'],
+  ['mistakes', 'My mistake map'],
   ['visuals', 'Visual lab'],
   ['universe', 'Know your universe'],
 ];
+/** One empty list, so a page without mistakes is not drawn anew each time. */
+const NONE: Mistake[] = [];
 const names: Record<string, string> = {
   ...Object.fromEntries(links),
   roadmap: 'Your roadmap',
@@ -151,6 +163,8 @@ function App() {
   // The reel or colourful notes on screen, with the study pack they show.
   const [study, showStudy] = useState<{ kind: 'reel' | 'notes'; lesson: Lesson; kept: KeptStudy; note?: string }>(),
     [making, make] = useState('');
+  // The quiz game on screen: a lesson's, or a warm-up made from remembered mistakes (which has no lesson).
+  const [quiz, play] = useState<{ game: Game; made: string; note?: string; lesson?: Lesson; id: number }>();
   const file = useRef<HTMLInputElement>(null),
     serial = useRef(Promise.resolve());
   const generation = useRef<AbortController | null>(null);
@@ -165,6 +179,21 @@ function App() {
   const connectedSave = saved || remote;
   const shareRequired = remote || live;
   const classInfo = useMemory().info;
+  // Whoever is learning has one list of mistakes: the class memory's for a chosen student, otherwise this library's.
+  const mistakes = (classInfo?.enabled && classInfo.current ? classInfo.mistakes : data.mistakes) ?? NONE;
+  const own = useRef(data.mistakes);
+  own.current = data.mistakes;
+  useEffect(
+    () =>
+      bindLibrary({
+        read: () => own.current ?? [],
+        write: (list) => {
+          own.current = list;
+          store((d) => ({ ...d, mistakes: list }));
+        },
+      }),
+    [],
+  );
   // The public live demo: guided lessons with student memory, nothing that needs an account.
   const [demo, setDemo] = useState(false);
   const [personal, setPersonal] = useState(false),
@@ -556,7 +585,7 @@ function App() {
       // When a student is learning, recall what memory holds for this topic before planning the lesson.
       const memoryHere = personal || demo;
       if (memoryHere) wait('Remembering');
-      const remembered = memoryHere ? await recallFor(subject) : undefined;
+      const remembered = memoryHere ? await recallFor(subject, question || topic) : undefined;
       if (memoryHere) wait('');
       // The live demo keeps its tested guided lessons for the topics they cover; the AI writes the others.
       if (guided || (memoryHere && (!live || demo) && !doc && subject && !forceSample)) {
@@ -587,6 +616,7 @@ function App() {
         wait('Planning your lesson');
         const previous = progress(mine, subject || question || topic).slice(0, 4);
         const selected = modelId(account, prefs.ai);
+        const known = mistakesAbout(question + ' ' + topic);
         const result = await request<{ modelUse?: unknown; outline: unknown }>(
           'ai',
           {
@@ -596,6 +626,8 @@ function App() {
             context: JSON.stringify({
               // First, so it is read even when a long context is cut.
               area,
+              // What this learner got wrong before that matters here: the plan starts by repairing it.
+              mistakes: known.length ? forTutor(known) : undefined,
               level: prefs.level,
               language: prefs.language,
               syllabus: prefs.syllabus
@@ -681,6 +713,7 @@ function App() {
       if (ctl.signal.aborted) return;
       const who = learner();
       if (who) lesson.learner = who.id;
+      newLessonNotes();
       if (remembered) showSession(lesson.id, remembered.briefing, remembered.recall);
       replace(lesson);
       route('roadmap', lesson.id);
@@ -737,8 +770,74 @@ function App() {
     if (lesson !== l) replace(lesson);
     showStudy({ kind, lesson, kept, note });
   }
+  /** Opens a lesson's quiz game, writing it first when the lesson has moved on or new questions are wanted. */
+  async function makeGame(l: Lesson, fresh = false) {
+    const key = gameKey(l);
+    let kept: KeptGame | undefined = !fresh && l.game?.key === key ? l.game : undefined,
+      note = '';
+    if (!kept && live && account?.tutor) {
+      const ctl = new AbortController();
+      generation.current = ctl;
+      make('Building your quiz game');
+      try {
+        const asked = fresh ? (l.game?.game.rounds.map((r) => r.question) ?? []) : [];
+        const result = await request<{ game: unknown; modelUse?: { reported?: string } }>(
+          'ai',
+          { task: 'game', model: modelId(account, prefs.ai), prompt: l.plan.title, context: gameContext(l, mistakes, asked) },
+          ctl.signal,
+        );
+        kept = { key, by: 'ai', model: result.modelUse?.reported?.slice(0, 160), game: mixGame(gameSchema.parse(result.game)) };
+      } catch {
+        if (ctl.signal.aborted) return;
+        note = 'The AI could not write a game just now, so this one was made straight from your lesson.';
+      } finally {
+        if (generation.current === ctl) generation.current = null;
+        make('');
+      }
+    }
+    if (!kept) {
+      const game = lessonGame(l, mistakes);
+      if (!game) {
+        say('Do one more step of this lesson first, then Atlas can build a quiz from it.');
+        return;
+      }
+      kept = { key, by: 'lesson', game };
+    }
+    const lesson = l.game === kept ? l : { ...l, game: { ...kept, best: l.game?.best, plays: l.game?.plays } };
+    if (lesson !== l) replace(lesson);
+    play({ game: kept.game, made: made(kept), note, lesson, id: Date.now() });
+  }
+  function warm(list: Mistake[]) {
+    const game = warmUp(list, list.length === 1 ? list[0].concept : 'Fix your mistakes');
+    if (game) play({ game, made: 'Made from your own past mistakes by Canvas Atlas', id: Date.now() });
+  }
+  /** A question about a quiz round, answered with the round, the student's answer and their past mistakes in view. */
+  async function askGame(l: Lesson, about: AskAbout, signal: AbortSignal) {
+    const { text } = await request<{ text: string }>(
+      'ai',
+      {
+        task: 'ask',
+        model: modelId(account!, prefs.ai),
+        prompt: about.question,
+        context: JSON.stringify({
+          lesson: l.plan.title,
+          language: prefs.language,
+          level: prefs.level,
+          quizQuestion: about.round.question,
+          correct: about.round.kind === 'choose' ? about.round.options[about.round.answer].text : about.round.items.map((o) => o.text),
+          explanation: about.round.why,
+          studentAnswered: about.said,
+          studentWasRight: about.right,
+          mistakes: forTutor(relevant(mistakes, about.round.question + ' ' + about.round.concept, 3)),
+        }).slice(0, 15000),
+      },
+      signal,
+    );
+    return text;
+  }
   function leaveStudy() {
     showStudy(undefined);
+    play(undefined);
     // Save & exit led here: once the reel or notes close, the session ends on its review.
     if (page === 'lesson') route('recap');
   }
@@ -1000,6 +1099,20 @@ function App() {
                 <ChevronRight />
               </button>
               <button
+                className="gameChoice"
+                onClick={() => {
+                  open('');
+                  void makeGame(item);
+                }}
+              >
+                <Gamepad2 />
+                <span>
+                  <strong>Play the quiz game</strong>
+                  <small>Your answers keep a little world alive. It starts with what you got wrong before.</small>
+                </span>
+                <ChevronRight />
+              </button>
+              <button
                 onClick={() => {
                   open('');
                   void save(true);
@@ -1039,7 +1152,7 @@ function App() {
         {modal === 'clear' && (
           <>
             <p>
-              This removes your lesson history, attached materials, syllabus and preferences{' '}
+              This removes your lesson history, remembered mistakes, attached materials, syllabus and preferences{' '}
               {remote ? 'from your account' : 'from this browser'}. This cannot be undone.
             </p>
             <button className="danger" onClick={erase}>
@@ -1064,10 +1177,11 @@ function App() {
       </Modal>
     )
   );
-  const made = (k: KeptStudy) =>
-    k.by === 'ai'
+  function made(k: Pick<KeptStudy, 'by' | 'model'>) {
+    return     k.by === 'ai'
       ? 'Written by AI' + (k.model ? ' (' + k.model + ')' : '') + ' from your lesson · Canvas Atlas'
       : 'Made from your lesson by Canvas Atlas';
+  }
   const studyView = (
     <>
       {making && (
@@ -1096,6 +1210,39 @@ function App() {
           note={study.note}
           close={leaveStudy}
           reel={() => showStudy({ ...study, kind: 'reel' })}
+        />
+      )}
+      {quiz && (
+        <Quiz
+          key={quiz.id}
+          game={quiz.game}
+          topic={quiz.lesson?.plan.title}
+          made={quiz.made}
+          note={quiz.note}
+          mistakes={mistakes}
+          close={leaveStudy}
+          finished={(points) => {
+            const l = quiz.lesson && memory.current.lessons.find((x) => x.id === quiz.lesson!.id);
+            if (l?.game)
+              replace({ ...l, game: { ...l.game, best: Math.max(points, l.game.best ?? 0), plays: (l.game.plays ?? 0) + 1 } });
+          }}
+          again={
+            quiz.lesson && live && account?.tutor
+              ? {
+                  label: 'New questions',
+                  run: () => {
+                    const l = memory.current.lessons.find((x) => x.id === quiz.lesson!.id) ?? quiz.lesson!;
+                    play(undefined);
+                    void makeGame(l, true);
+                  },
+                }
+              : { label: 'Play again', run: () => play({ ...quiz, note: undefined, id: Date.now() }) }
+          }
+          map={() => {
+            play(undefined);
+            route('mistakes');
+          }}
+          ask={quiz.lesson && live && account?.tutor ? (about, signal) => askGame(quiz.lesson!, about, signal) : undefined}
         />
       )}
     </>
@@ -1360,6 +1507,7 @@ function App() {
           {busy === 'Planning your lesson' && <Planning topic={prompt.trim() || topic || 'Your material'} area={area} />}
           <div className="line subline">
             <LearnerChip choose={() => route('class')} />
+            <MistakeChip list={mistakes} go={() => route('mistakes')} />
             <span>
               <CircleCheck />
               {live
@@ -1576,12 +1724,18 @@ function App() {
           edit={replace}
           go={route}
           source={() => open('source')}
+          before={
+            <PastMistakes
+              list={relevant(mistakes, item.prompt + ' ' + item.plan.title + ' ' + item.plan.steps.map((s) => s.title).join(' '), 3)}
+              practise={warm}
+            />
+          }
         />
       )}
       {page === 'recap' && item && (
         <Recap
           item={item}
-          study={(kind) => void makeStudy(kind, item)}
+          study={(kind) => void (kind === 'game' ? makeGame(item) : makeStudy(kind, item))}
           go={route}
           edit={replace}
           save={() => void save()}
@@ -1604,6 +1758,15 @@ function App() {
         />
       )}
       {page === 'class' && <ClassPage done={() => route('home')} say={say} />}
+      {page === 'mistakes' && (
+        <MistakeMap
+          lessons={ownLessons(data.lessons)}
+          mistakes={mistakes}
+          who={classInfo?.enabled ? classInfo.current?.name : undefined}
+          practise={warm}
+          learn={() => route('home')}
+        />
+      )}
       {page === 'visuals' && (
         <VisualLab
           learn={(q, a) => {

@@ -23,6 +23,13 @@ The personal launcher uses [Node’s system certificate option](https://nodejs.o
 - Saving lessons in the browser is optional. Each local registration has its own library, separate from guest lessons. Signing out retains saved lessons on this device. Clear progress in Settings before signing out if you want to remove them. Local browser storage is accessible to someone with control of the same browser profile.
 - Keep this launcher private. For a public or commercial website use the hosted integration below. A local registration cannot be used as a shared service for other students.
 
+## Quiz game and mistake map
+
+- **Play the quiz game** after a lesson, from **Save** or the lesson review. Your answers change a small world that suits the lesson: a plant grows or wilts, a bridge is built or breaks. A wrong answer shows the idea behind it and what is true, and the question comes back before the end. With AI on, you can ask about any question and get new ones; without it, the game is built from the lesson itself.
+- **My mistake map** shows what you have learned and where your mistakes are. A mistake is mastered after two right answers in a row to questions aimed at it, not counting an answer given just after the explanation.
+- **The next lesson uses it.** The roadmap lists the past mistakes that matter for the topic and offers a short warm-up. They are also sent to the AI with your lesson requests, so it can teach around them.
+- Mistakes are stored with your lessons in this browser, or in the class memory when a student is chosen in **My class**. **Clear progress** removes the ones in the browser.
+
 ## Hear the teacher
 
 Open [Settings](http://127.0.0.1:4187/teach/#settings) and scroll to **Teacher voice**. You can also use **Teacher voice** on the roadmap, or the speaker beside the lesson playback controls. Choose a voice, set a speed and press **Preview voice**. Starting a lesson plays narration alongside the captions. Opening the voice panel pauses the lesson. Resuming can repeat the current sentence.

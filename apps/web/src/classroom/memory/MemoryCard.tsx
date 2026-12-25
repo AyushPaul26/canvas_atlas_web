@@ -6,7 +6,16 @@ import './memory.css';
 export function MemoryCard({ lesson }: { lesson: string }) {
   const { info, session, events } = useMemory();
   const student = info?.enabled ? info.current : null;
-  if (!student) return null;
+  if (!student)
+    return events.length ? (
+      <div className="memory-card">
+        {events.slice(-2).map((e) => (
+          <p key={e.at + e.text} className={'memory-event ' + e.kind} aria-live="polite">
+            {e.text}
+          </p>
+        ))}
+      </div>
+    ) : null;
   const mine = session?.lesson === lesson && session.studentId === student.id ? session : undefined;
   return (
     <div className="memory-card">

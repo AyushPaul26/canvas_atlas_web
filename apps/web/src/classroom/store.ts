@@ -1,3 +1,4 @@
+import { joinMistakes } from '../../../../packages/teacher/src/live/mistakes.ts';
 import {
   LIBRARY_FORMAT,
   librarySchema,
@@ -104,6 +105,7 @@ export function rescue() {
     // Too large for session storage, or storage is blocked: nothing more can be kept.
   }
 }
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** The work kept by a crash in this tab, once. Lessons edited more recently than the saved copy win. */
 export function recoverRescue(library: Library, fromStorage: boolean): Library | undefined {
   let raw: string | null;
@@ -129,9 +131,12 @@ export function recoverRescue(library: Library, fromStorage: boolean): Library |
       changed = true;
     }
   }
+  if (!same(kept.mistakes ?? [], library.mistakes ?? [])) changed = true;
   if (!changed && fromStorage) return;
+  const mistakes = joinMistakes(library.mistakes, kept.mistakes);
   return {
     ...library,
+    ...(mistakes.length ? { mistakes } : {}),
     prefs: fromStorage ? library.prefs : kept.prefs,
     lessons: [...lessons.values()].sort((a, b) => b.touched - a.touched).slice(0, 40),
   };
@@ -190,7 +195,6 @@ export async function fitForSave(library: Library, budget = SAVE_BYTES) {
  */
 export async function mergeLocal(mine: Library, base: Library) {
   const stored = salvageLibrary((await idb('get')) ?? blank(), blank).library;
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const was = new Map(base.lessons.map((l) => [l.id, l]));
   const theirs = new Map(stored.lessons.map((l) => [l.id, l]));
   const lessons = new Map(theirs);
@@ -216,7 +220,9 @@ export async function mergeLocal(mine: Library, base: Library) {
   const joined = [...lessons.values()].sort((a, b) => b.touched - a.touched);
   if (joined.length > 40)
     throw Error('Another tab saved changes, and the library is full. Delete a lesson, then save again.');
-  const library = { ...stored, prefs: same(mine.prefs, base.prefs) ? stored.prefs : mine.prefs, lessons: joined };
+  const library: Library = { ...stored, prefs: same(mine.prefs, base.prefs) ? stored.prefs : mine.prefs, lessons: joined };
+  const mistakes = joinMistakes(stored.mistakes, mine.mistakes);
+  if (mistakes.length) library.mistakes = mistakes;
   await saveLocal(library);
   return { library, copies };
 }

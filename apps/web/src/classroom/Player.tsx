@@ -1,3 +1,4 @@
+import { savePractice } from './memory/book';
 import { useState, useEffect, useRef, type ReactNode, type PointerEvent as PE } from 'react';
 import {
   ArrowLeft,
@@ -299,6 +300,19 @@ export function Player({
       correct(step, text) &&
       (step.visual !== 'garden' || reason === step.n + ' × ' + step.n + ' = ' + step.n ** 2);
     record({ text: text.trim().slice(0, 300), correct: success, hinted: helped || disclose, reason });
+    // A wrong choice is remembered with its question, so a warm-up can ask it again.
+    const answer = step.options.indexOf(step.answer);
+    if (!success && step.options.includes(text) && text !== step.answer)
+      void savePractice({
+        topic: plan.title,
+        concept: step.title,
+        question: step.question,
+        said: text,
+        correct: false,
+        belief: '“' + text + '” answers “' + step.question + '”',
+        fix: step.why,
+        ...(step.options.length <= 4 ? { check: { question: step.question, options: step.options, answer, why: step.why.slice(0, 240) } } : {}),
+      });
     if (success) {
       move(length);
       patch({ elapsed: length });

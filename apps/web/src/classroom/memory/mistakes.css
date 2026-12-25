@@ -1,0 +1,268 @@
+/* The knowledge graph of what the learner knows and gets wrong, and the card shown before a lesson. */
+.mistakeMap,
+.pastMistakes {
+  --weak: #ff8f9f;
+  --better: #ffc46b;
+  --known: #7fe3b0;
+  --seen: #a1abbf;
+}
+.paper .mistakeMap,
+.paper .pastMistakes {
+  --weak: #b3243f;
+  --better: #94560a;
+  --known: #14704a;
+  --seen: #495665;
+}
+.mistakeCounts,
+.mapKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.6rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.mistakeCounts b {
+  margin-right: 0.3rem;
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+.mistakeCounts .weak b {
+  color: var(--weak);
+}
+.mistakeCounts .improving b {
+  color: var(--better);
+}
+.mistakeCounts .known b {
+  color: var(--known);
+}
+.mapFrame {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 45%, #7fa6ff1c, transparent 70%);
+}
+.mapFrame svg {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  margin: 0 auto;
+}
+.mapEdge {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.5;
+}
+.mapEdge.related {
+  stroke: var(--sky);
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.mapEdge.near {
+  stroke: var(--sky);
+}
+.mapNode {
+  --tone: var(--seen);
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.25s;
+}
+.mapNode.weak {
+  --tone: var(--weak);
+}
+.mapNode.improving {
+  --tone: var(--better);
+}
+.mapNode.known {
+  --tone: var(--known);
+}
+.mapNode.far {
+  opacity: 0.32;
+}
+.mapNode > g {
+  animation: mapIn 0.5s both;
+}
+.mapNode rect {
+  fill: var(--panel, #141a33);
+  stroke: var(--tone);
+  stroke-width: 2;
+}
+.mapNode text {
+  fill: var(--ink);
+  font-size: 15px;
+}
+.mapNode circle {
+  fill: var(--tone);
+}
+.mapNode.topic rect {
+  stroke-width: 3.5;
+}
+.mapNode.topic text {
+  font-size: 19px;
+  font-weight: 700;
+}
+.mapNode.you rect {
+  fill: var(--ink);
+  stroke: none;
+}
+.mapNode.you text {
+  fill: var(--panel, #141a33);
+  font-size: 21px;
+  font-weight: 700;
+}
+.mapNode.mistake rect {
+  fill: var(--tone);
+  stroke: none;
+}
+.mapNode.mistake .mark {
+  fill: #14182c;
+  font-size: 18px;
+  font-weight: 800;
+}
+.paper .mapNode.mistake .mark {
+  fill: #fff;
+}
+.mapNode.weak.mistake > g {
+  animation:
+    mapIn 0.5s both,
+    mapPulse 1.4s 1s ease-in-out 3;
+}
+.mapNode:hover rect,
+.mapNode:focus-visible rect,
+.mapNode.chosen rect {
+  stroke: var(--sky);
+  stroke-width: 4;
+}
+.mapKey {
+  gap: 0.4rem 1.2rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.mapKey li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mapKey i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--seen);
+}
+.mapKey .weak i {
+  background: var(--weak);
+}
+.mapKey .improving i {
+  background: var(--better);
+}
+.mapKey .known i {
+  background: var(--known);
+}
+.mapKey .related i {
+  width: 22px;
+  height: 0;
+  border-radius: 0;
+  border-top: 3px dotted var(--sky);
+  background: none;
+}
+.mistakeCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 0.9rem;
+  margin-top: 0.9rem;
+}
+.mistakeCard {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.mistakeCard header small,
+.mistakeCard > small {
+  display: block;
+  color: var(--muted);
+}
+.mistakeCard p {
+  display: grid;
+  grid-template-columns: 1.2rem 1fr;
+  gap: 0.6rem;
+  margin: 0;
+  line-height: 1.45;
+}
+.mistakeCard p svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+}
+.mistakeCard p:nth-of-type(1) svg {
+  color: var(--weak);
+}
+.mistakeCard p:nth-of-type(2) svg {
+  color: var(--known);
+}
+.mistakeCard.known {
+  opacity: 0.75;
+}
+.pastMistakes {
+  display: grid;
+  gap: 0.7rem;
+  margin: 1.2rem 0;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+.pastMistakes h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.1rem;
+}
+.pastMistakes p {
+  margin: 0;
+}
+.pastMistakes ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pastMistakes li {
+  display: grid;
+  grid-template-columns: 1.2rem 1fr;
+  gap: 0.6rem;
+  line-height: 1.45;
+}
+.pastMistakes li svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  color: var(--weak);
+}
+.pastMistakes li.improving svg {
+  color: var(--better);
+}
+.pastMistakes button {
+  justify-self: start;
+}
+@keyframes mapIn {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes mapPulse {
+  50% {
+    transform: scale(1.16);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapNode > g {
+    animation: none !important;
+  }
+}

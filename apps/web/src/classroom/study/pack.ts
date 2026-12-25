@@ -29,6 +29,9 @@ export function reached(l: Lesson) {
 
 /** The lesson as the AI reads it: what was taught, asked and answered, and what memory knew beforehand. */
 export function studyContext(l: Lesson) {
+  return JSON.stringify(studyRecord(l)).slice(0, 15000);
+}
+export function studyRecord(l: Lesson) {
   const steps = reached(l);
   const record = l.tutor
     ? {
@@ -71,7 +74,7 @@ export function studyContext(l: Lesson) {
           attempts: (l.attempts[s.id] ?? []).slice(-6).map((a) => ({ said: a.text, correct: a.correct })),
         })),
       };
-  return JSON.stringify({ title: l.plan.title, subject: l.plan.subject, ...record }).slice(0, 15000);
+  return { title: l.plan.title, subject: l.plan.subject, ...record };
 }
 
 /** A study pack built from the lesson record alone: the teacher's own words, the student's real answers. */

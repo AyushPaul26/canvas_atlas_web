@@ -4,6 +4,7 @@
 import type { z } from 'zod';
 import type { aiRequest } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
+import { mistakeInstructions } from '../teaching/mistakes.ts';
 import { finishLesson, lessonInput, lessonInstructions } from '../providers.ts';
 import { delivers, sceneTurn, shorter } from './scenes.ts';
 import { scenesRequested } from '../teaching/scene-instructions.ts';
@@ -142,7 +143,7 @@ export function groqTutor(
       const area = chosenArea(input.context);
       // Steps on the living board get a brief of their own, with what this step's visual needs.
       const living = input.task === 'turn' && scenesRequested(input.context) ? sceneTurn(input.command, area) : undefined;
-      const system = lessonInstructions(input.task, memory, area, living) + (input.task === 'turn' ? TURN_FORMAT_RULES : input.task === 'outline' ? OUTLINE_RULES : '');
+      const system = lessonInstructions(input.task, memory, area, living) + mistakeInstructions(input) + (input.task === 'turn' ? TURN_FORMAT_RULES : input.task === 'outline' ? OUTLINE_RULES : '');
       const user = lessonInput(input.command ? { ...input, command: shorter(input.command) } : input);
       const json = input.task !== 'ask';
       // Each model tries at most once, so an unusable reply moves on to the next one (about a second each).

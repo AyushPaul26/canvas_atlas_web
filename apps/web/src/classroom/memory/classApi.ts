@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { Goal } from '../../../../../packages/protocol/src/live-classroom';
 import type { Recall } from '../../../../../packages/teacher/src/live/activities';
 import { topicOf } from '../../../../../packages/teacher/src/live/misconceptions';
+import type { Mistake } from '../../../../../packages/protocol/src/mistakes';
 import { connected, request } from '../store';
 
 export type Student = { id: string; name: string; created: number };
@@ -12,6 +13,8 @@ export type ClassInfo =
   | {
       enabled: true;
       current: Student | null;
+      /** Everything the learning student got wrong and why. */
+      mistakes?: Mistake[];
       batch: { name: string; syllabus?: string };
       mastery: number;
       students: {
@@ -36,8 +39,12 @@ function set(patch: Partial<State>) {
   state = { ...state, ...patch };
   for (const l of listeners) l();
 }
-const note = (kind: MemoryEvent['kind'], text: string) =>
+export const note = (kind: MemoryEvent['kind'], text: string) =>
   set({ events: [...state.events, { kind, text, at: Date.now() }].slice(-6) });
+/** A new lesson: what was noted in the last one is no longer news. */
+export const newLessonNotes = () => set({ events: [] });
+/** What memory holds now, outside a component. */
+export const memoryNow = () => state;
 export function useMemory() {
   return useSyncExternalStore(
     (l) => {
@@ -94,12 +101,13 @@ export async function addSyllabus(file: File) {
  * Before a lesson starts: the student's briefing for the topic, and the open misconception to start from. Returns
  * undefined (and the lesson starts as usual) when nobody is learning or memory is unavailable.
  */
-export async function recallFor(kind: Goal['kind'] | '') {
+export async function recallFor(kind: Goal['kind'] | '', about?: string) {
   const student = learner();
   if (!student) return undefined;
   try {
     return await request<{ briefing: string; recall?: Recall }>('memory/session', {
       topic: topicOf({ kind: kind || 'open' }),
+      ...(about?.trim() ? { about: about.trim().slice(0, 300) } : {}),
     });
   } catch (e) {
     note('error', (e as Error).message);

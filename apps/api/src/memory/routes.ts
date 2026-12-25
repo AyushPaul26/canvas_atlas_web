@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { goalSchema } from '../../../../packages/protocol/src/live-classroom.ts';
+import { practiceSchema } from '../../../../packages/protocol/src/mistakes.ts';
 import { ClientError } from '../repository.ts';
 import { MemoryError } from './backend.ts';
 import { LimitError, type ClassMemory } from './classroom.ts';
@@ -129,7 +130,7 @@ export function classRoutes(
     if (!classes) return { enabled: false, reason: OFF };
     const memory = await on(req, reply, true);
     const id = studentOf(req, memory);
-    return { enabled: true, current: id ? memory.student(id) : null, ...memory.overview() };
+    return { enabled: true, current: id ? memory.student(id) : null, mistakes: id ? memory.mistakes(id) : [], ...memory.overview() };
   });
   app.post('/api/class/students', limit, async (req, reply) => {
     const raw = z.object({ name: z.string().max(200) }).parse(req.body).name;
@@ -201,10 +202,12 @@ export function classRoutes(
     return guard(() => memory.addSyllabus(filename, new Uint8Array(bytes)));
   });
   app.post('/api/memory/session', limit, async (req, reply) => {
-    const { topic } = z.object({ topic: z.enum(TOPICS) }).parse(req.body);
+    const { topic, about } = z
+      .object({ topic: z.enum(TOPICS), about: z.string().trim().min(1).max(300).optional() })
+      .parse(req.body);
     const memory = await on(req, reply);
     const id = current(req, memory);
-    return { student: memory.student(id), ...(await guard(() => memory.session(id, topic))) };
+    return { student: memory.student(id), ...(await guard(() => memory.session(id, topic, about))) };
   });
   app.post('/api/memory/attempt', limit, async (req, reply) => {
     const body = z
@@ -220,6 +223,15 @@ export function classRoutes(
     const id = current(req, memory);
     writable();
     return guard(() => memory.attempt(id, body));
+  });
+
+  /** An answer from the quiz game, a warm-up or an open question, with the belief behind a wrong one. */
+  app.post('/api/memory/practice', limit, async (req, reply) => {
+    const body = practiceSchema.parse(req.body);
+    const memory = await on(req, reply);
+    const id = current(req, memory);
+    writable();
+    return guard(() => memory.practice(id, body));
   });
 
   /** The briefing for the AI model's prompt, when a student is learning. Never delays a turn by more than 3 s. */
