@@ -1,3 +1,4 @@
+import { screenText } from '../student-safety.ts';
 // Student memory over HTTP. Which student is learning comes from a signed cookie set when the student is chosen,
 // never from an id in a request body, so one student's requests can only reach their own space. The cookie is signed
 // together with its class, so it cannot be carried into another class either.
@@ -205,6 +206,7 @@ export function classRoutes(
     const { topic, about } = z
       .object({ topic: z.enum(TOPICS), about: z.string().trim().min(1).max(300).optional() })
       .parse(req.body);
+    if (about) screenText(about);
     const memory = await on(req, reply);
     const id = current(req, memory);
     return { student: memory.student(id), ...(await guard(() => memory.session(id, topic, about))) };

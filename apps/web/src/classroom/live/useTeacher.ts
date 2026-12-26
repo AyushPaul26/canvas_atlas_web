@@ -1,3 +1,4 @@
+import { studentWarning } from '../../../../../packages/protocol/src/student-safety';
 import { experimentNow } from './experiment-state';
 import { flag } from '../flags';
 import { stageReady } from '../visuals/stage-ready';
@@ -277,6 +278,11 @@ export function useTeacher({ item, update, account, prefs }: PlayerProps) {
       method,
     };
     if ((kind === 'answer' || kind === 'ask') && !event.text) return;
+    const warning = studentWarning(event.text);
+    if (warning) {
+      warn(warning);
+      return;
+    }
     const key =
       repeat && latest.current?.rev === t.revision && latest.current.choice === prefs.ai
         ? latest.current.key

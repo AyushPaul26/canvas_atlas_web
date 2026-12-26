@@ -1,3 +1,4 @@
+import { classroomRequest } from './student-safety.ts';
 import { turnQueue, eventRoutes } from './teaching/session.ts';
 import { randomUUID } from 'node:crypto';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
@@ -5,7 +6,7 @@ import { join } from 'node:path';
 import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { aiRequest, type Account } from '../../../packages/protocol/src/classroom.ts';
+import type { Account } from '../../../packages/protocol/src/classroom.ts';
 import { ClientError, hash, random } from './repository.ts';
 import { generateLesson, accountModels } from './providers.ts';
 import { deliver } from './teaching/stream.ts';
@@ -452,7 +453,7 @@ export async function localRoutes(
   });
   app.post('/api/ai', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req, reply) => {
     if (guestTutor && !sessions.get(read(req, 'session'))) {
-      const input = aiRequest.parse(req.body);
+      const input = classroomRequest(req.body);
       const ctl = new AbortController();
       reply.raw.once('close', () => ctl.abort());
       return deliver(req, reply, input.task === 'turn', (report) =>
@@ -465,7 +466,7 @@ export async function localRoutes(
       );
     }
     const s = current(req);
-    const input = aiRequest.parse(req.body);
+    const input = classroomRequest(req.body);
     if (input.task === 'read' && !input.image) throw new ClientError('Select handwritten work first.');
     if (!s.allowed || !s.models.length) throw new ClientError('ChatGPT plan access is unavailable.', 403);
     const ctl = new AbortController();

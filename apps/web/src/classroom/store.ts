@@ -1,3 +1,4 @@
+import { checkStudentText } from '../../../../packages/protocol/src/student-safety';
 import { joinMistakes } from '../../../../packages/teacher/src/live/mistakes.ts';
 import {
   LIBRARY_FORMAT,
@@ -345,6 +346,8 @@ export async function request<T>(
 ): Promise<T> {
   if (!connected) throw new Error('This feature requires the connected classroom.');
   const tutorRequest = tutorTab && (url === 'nvidia' || url === 'ai' || url.startsWith('capabilities'));
+  if (url === 'ai' && body && typeof body === 'object' && 'prompt' in body && typeof body.prompt === 'string')
+    checkStudentText(body.prompt);
   const res = await fetch('/api/' + url, {
     ...(tutorRequest ? { redirect: 'error', cache: 'no-store', keepalive: url === 'nvidia' } as const : {}),
     method: body === undefined ? 'GET' : 'POST',

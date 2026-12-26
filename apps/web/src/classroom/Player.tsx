@@ -1,3 +1,4 @@
+import { checkStudentText } from '../../../../packages/protocol/src/student-safety';
 import { savePractice } from './memory/book';
 import { useState, useEffect, useRef, type ReactNode, type PointerEvent as PE } from 'react';
 import {
@@ -402,6 +403,7 @@ export function Player({
     wait(true);
     report('');
     try {
+      checkStudentText(q);
       const a = mode
         ? (
             await request<{ text: string }>(

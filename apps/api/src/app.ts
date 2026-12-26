@@ -1,3 +1,4 @@
+import { classroomRequest, screenText } from './student-safety.ts';
 import { deliver } from './teaching/stream.ts';
 import { turnQueue, eventRoutes } from './teaching/session.ts';
 import { localRoutes } from './local-auth.ts';
@@ -13,7 +14,6 @@ import {
   librarySchema,
   voiceConnection,
   speechRequest,
-  aiRequest,
 } from '../../../packages/protocol/src/classroom.ts';
 import { elevenVoices, providers, synthesize } from './providers.ts';
 import { type Repository, ClientError, random } from './repository.ts';
@@ -251,7 +251,7 @@ export async function makeApp({
     app.post('/api/ai', { config: { rateLimit: { max: 15, timeWindow: '1 minute' } } }, async (req, reply) => {
       const s = await session(req);
       if (!s.token) throw new ClientError('A separate ChatGPT plan authorization is required.', 403);
-      const input = aiRequest.parse(req.body);
+      const input = classroomRequest(req.body);
       if (
         !provider.models.some((m) => (input.model === 'auto' || m.id === input.model) && (!input.image || m.image))
       )
@@ -273,6 +273,7 @@ export async function makeApp({
     app.post('/api/voice', { config: { rateLimit: { max: 32, timeWindow: '1 minute' } } }, async (req, reply) => {
       const { owner } = await session(req);
       const { voice, text } = speechRequest.parse(req.body);
+      screenText(text);
       if (!['gnani', 'elevenlabs'].includes(voice.provider)) throw new ClientError('Choose a hosted voice.');
       let secret: string | undefined;
       if (voice.payer === 'own') secret = await repo!.secret(owner, voice.provider);

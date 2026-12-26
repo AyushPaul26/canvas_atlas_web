@@ -1,3 +1,4 @@
+import { checkStudentText } from '../../../../packages/protocol/src/student-safety';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -551,6 +552,7 @@ function App() {
       wait('Reading material');
       warn('');
       const m = await openMaterial(f, say);
+      for (const page of m.pages) checkStudentText(page);
       attach(m);
       allow(false);
       transcribe('');
@@ -598,6 +600,9 @@ function App() {
     const ctl = new AbortController();
     generation.current = ctl;
     try {
+      checkStudentText(question);
+      checkStudentText(topic);
+      if (doc?.image) checkStudentText(photoText);
       let lesson: Lesson;
       // Checked first, so a full library never spends plan allowance on a lesson it cannot keep.
       if (data.lessons.length >= 40)

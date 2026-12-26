@@ -1,3 +1,4 @@
+import { screenText } from './student-safety.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { speechRequest, voiceConnection, type VoiceKey } from '../../../packages/protocol/src/classroom.ts';
@@ -56,6 +57,7 @@ export function tabSpeech(app: FastifyInstance, engine?: LocalEngine) {
   });
   app.post('/voice', { bodyLimit: 8192 }, async (req, reply) => {
     const { voice, text } = speechRequest.parse(req.body);
+    screenText(text);
     const control = new AbortController();
     reply.raw.once('close', () => control.abort());
     if (voice.provider === 'kokoro') {

@@ -1,3 +1,4 @@
+import { classroomRequest } from '../student-safety.ts';
 // The public live demo: the classroom's guided lessons with student memory, and AI lessons on any topic from a free
 // open model on Groq (see tutor.ts). No ChatGPT sign-in, no local voice, no saved library on the server: every
 // visitor gets a demo class of their own, and the Geniffy and Groq keys stay on this server.
@@ -7,7 +8,7 @@ import fastifyStatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
-import { aiRequest, type Account } from '../../../../packages/protocol/src/classroom.ts';
+import type { Account } from '../../../../packages/protocol/src/classroom.ts';
 import { ClientError } from '../repository.ts';
 import { classRoutes, type ClassSource } from '../memory/routes.ts';
 import { deliver } from '../teaching/stream.ts';
@@ -167,7 +168,7 @@ export async function makeDemoApp(options: {
     const runTurn = turnQueue();
     eventRoutes(app, runTurn, visitor);
     app.post('/api/ai', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
-      const input = aiRequest.parse(req.body);
+      const input = classroomRequest(req.body);
       const own = input.model === NEMOTRON.id ? visitorModel(req) : undefined;
       const selected = input.model === DEMO_MODEL.id ? tutor
         : input.model === SUPER.id ? nemotron
