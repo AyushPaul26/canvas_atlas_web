@@ -1,4 +1,4 @@
-import { studentWarning } from '../../../../../packages/protocol/src/student-safety';
+import { studentWarning } from '../../../../../packages/protocol/src/student-safety.ts';
 import { experimentNow } from './experiment-state';
 import { flag } from '../flags';
 import { stageReady } from '../visuals/stage-ready';

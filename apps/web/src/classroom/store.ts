@@ -1,4 +1,4 @@
-import { checkStudentText } from '../../../../packages/protocol/src/student-safety';
+import { checkStudentText } from '../../../../packages/protocol/src/student-safety.ts';
 import { joinMistakes } from '../../../../packages/teacher/src/live/mistakes.ts';
 import {
   LIBRARY_FORMAT,

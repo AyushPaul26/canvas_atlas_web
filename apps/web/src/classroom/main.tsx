@@ -1,4 +1,4 @@
-import { checkStudentText } from '../../../../packages/protocol/src/student-safety';
+import { checkStudentText } from '../../../../packages/protocol/src/student-safety.ts';
 import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import {

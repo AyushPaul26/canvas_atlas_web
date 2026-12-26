@@ -1,4 +1,4 @@
-import { checkStudentText } from '../../../../packages/protocol/src/student-safety';
+import { checkStudentText } from '../../../../packages/protocol/src/student-safety.ts';
 import { savePractice } from './memory/book';
 import { useState, useEffect, useRef, type ReactNode, type PointerEvent as PE } from 'react';
 import {
